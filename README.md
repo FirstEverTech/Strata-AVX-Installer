@@ -29,6 +29,8 @@ Many current inference binaries target newer CPU instruction sets. Older but sti
 
 This installer builds Strata locally with an AVX instruction-set floor and enables CUDA acceleration for supported NVIDIA GPUs. Model preparation and runtime configuration are automated as part of the same workflow.
 
+This installer targets NVIDIA GPUs only. AVX compatibility is a CPU-side concern and does not imply support for non-NVIDIA GPUs.
+
 > **Important:** AVX compatibility does not mean that every CPU-only operation is accelerated. CPU-side work, memory bandwidth, PCIe transfer speed, available RAM and GPU VRAM all affect the final performance.
 
 ---
@@ -135,6 +137,14 @@ The installer does not install a Windows service. The generated launcher starts 
 | CUDA Toolkit | Latest detected by default | Or choose an installed version with `-CudaVersion` |
 
 **GPU compatibility is checked using compute capability.** The script rejects architectures below `sm_75` unless `-Force` is used. `-Force` bypasses the installer's hardware/disk gate; it cannot make an unsupported GPU or missing CPU instruction set work.
+
+### GPU backend support (NVIDIA only)
+
+The current installer is **NVIDIA CUDA only**. It detects the GPU through `nvidia-smi`, requires compute capability 7.5 (`sm_75`) or newer, and builds Strata with `-DSTRATA_ENABLE_CUDA=ON`.
+
+AMD GPUs are **not** configured by this installer. Strata upstream does ship AMD HIP packages, but they target **RDNA2 (RX 6000) and newer** — and the installer would need a separate detection path, HIP toolchain setup and model-independent build flags. That is out of scope for version 1.0.
+
+**Older AMD cards (RX 580 / Polaris, gfx803) are not supported by Strata at all** on Windows. There is no official ROCm/HIP path for gfx803, and the community workaround requires Linux, patched ROCm and source modifications. For RX 580, use **llama.cpp with Vulkan** on the same GGUF files instead.
 
 ### AVX and AVX2
 
@@ -361,6 +371,11 @@ The script checks CPU instruction flags rather than requiring an Intel CPU brand
 
 Not with the current installer configuration. It explicitly detects NVIDIA GPUs with `nvidia-smi` and builds the CUDA backend.
 
+If you want to run these GGUF files on an AMD GPU:
+
+- **RDNA2+ (RX 6000/7000/9000):** use Strata's official AMD installer or Terminal, which ships HIP packages for these architectures.
+- **Polaris / GCN (RX 580 and older):** Strata does not support gfx803 on Windows. Use **llama.cpp with Vulkan** (`-DGGML_VULKAN=ON`) on the same model files — it is the tested path for these cards.
+
 ### Can I use a GPU older than RTX 20-series?
 
 The current script requires compute capability 7.5 (`sm_75`) or newer. `-Force` bypasses the check but does not add hardware support.
@@ -403,6 +418,8 @@ Known constraints in the current implementation:
 
 - Only the two Qwen4-35B-A3B variants are wired into the model selector.
 - NVIDIA CUDA is the only configured GPU backend.
+- AMD GPUs are not supported by this installer. The CUDA backend is the only configured path; AMD users should use Strata's official AMD packages (RDNA2+) or llama.cpp Vulkan (older cards).
+- RX 580 / Polaris (gfx803) is not supported by Strata on Windows at all. There is no official ROCm/HIP path for this architecture.
 - The installer requires `nvidia-smi` and compute capability 7.5 or newer.
 - A GPU with less than 11 GB VRAM may leave more expert data in system RAM and reduce performance.
 - AVX-only CPU-side work may be slower than on AVX2 systems.
