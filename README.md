@@ -321,6 +321,7 @@ Reported test system:
 - CPU: Intel Xeon E5-1680 v2, overclocked to 4,375 MHz
 - RAM: Corsair Vengeance 32GB DDR3-2400 @ 2333 MHz CL10-12-12-31 Quad-Channel Kit
 - GPU: ASUS TUF Gaming GeForce RTX 4070 Ti 12GB GDDR6X OC, overclocked (+160/+1850 MHz)
+- SSD: Samsung 990 PRO PCIe 4.0 @ 3.0 NVMe M.2 SSD 4TB
 
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
 
