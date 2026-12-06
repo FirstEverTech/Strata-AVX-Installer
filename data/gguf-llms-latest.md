@@ -6,8 +6,8 @@ Latest Update = 2026-12-06
 
 | No. | Model | ID | Quant | Size | Params | Context | Publisher | Files | Date |
 |-----|-------|----|-------|------|--------|---------|-----------|-------|------|
-| 1 | [Qwen4 35B-A3B (IQ4_XS)](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) | qwen4-35b-a3b | UD-IQ4_XS | 32.0 GB | 35B (3B active) | 262K | unsloth | 2 | 2026-12-03 |
-| 2 | [Qwen4 35B-A3B Abliterated (IQ4_XS)](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/main/UD-IQ4_XS) | qwen4-35b-a3b-abliterated | UD-IQ4_XS | 32.0 GB | 35B (3B active) | 262K | SC117 | 2 | 2026-12-04 |
+| 1 | [Qwen4 35B A3B (IQ4_XS)](https://artificialanalysis.ai/models/qwen4-35b-a3b) | qwen4-35b-a3b | UD-IQ4_XS | 32.0 GB | 35B (3B active) | 262K | [unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-03 |
+| 2 | [Qwen4 35B A3B Abliterated (IQ4_XS)](https://artificialanalysis.ai/models/qwen4-35b-a3b) | qwen4-35b-a3b-abliterated | UD-IQ4_XS | 32.0 GB | 35B (3B active) | 262K | [SC117](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-04 |
 
 ## Download Links
 
