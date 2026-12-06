@@ -1,0 +1,53 @@
+# Rename this file to .gitignore in the repository root.
+
+# Local build and generated output
+build/
+build-*/
+out/
+dist/
+release/
+artifacts/
+
+# Strata checkout/build and downloaded runtime data
+Strata-*/
+Strata-data/
+models/
+packs/
+*.gguf
+*.gguf.part
+*.bin
+*.safetensors
+*.pt
+*.pth
+
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# Installer/runtime logs
+install-logs/
+*.log
+*.tmp
+*.temp
+*.part
+
+# Generated run configurations may contain local absolute paths
+q4-avx.json
+q4-abliterated.json
+*-local.json
+
+# Local machine settings
+.env
+.env.*
+*.local
+.vscode/
+.idea/
+
+# Windows noise
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
