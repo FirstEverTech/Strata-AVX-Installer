@@ -335,6 +335,76 @@ Reported test system:
 
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
 
+## 🧬 Model variants explained
+
+The Hugging Face repositories for these models contain many files. They are
+**not different models** — they are the same model stored at different
+precision levels (quantizations), plus one optional add-on (MTP). Choosing a
+variant is a trade-off between **size, speed and quality**.
+
+### What quantization means
+
+The original model is stored in **BF16** (16 bits per weight), about 70 GB for
+this 35B model. Quantization compresses the weights to fewer bits — 8, 6, 5, 4,
+3 or even 2 — so the file becomes smaller and faster to run, at the cost of
+some accuracy. For a Mixture-of-Experts (MoE) model like Qwen4-35B-A3B, the
+quality loss is usually smaller than for a dense model of the same size,
+because only 3B parameters are active per token.
+
+### Reading the file names
+
+| Part of the name | Meaning |
+|---|---|
+| `BF16` | Original 16-bit weights (~70 GB). Reference quality, not practical for most local setups. |
+| `Q8_0` | 8-bit quantization (~35 GB). Almost indistinguishable from BF16. |
+| `Q6_K`, `Q6_K_XL` | 6-bit (~28–32 GB). Very close to original. |
+| `Q5_K_S/M/XL` | 5-bit (~24–28 GB). High quality, needs 24 GB+ VRAM. |
+| `Q4_K_S/M/XL` | 4-bit (~20–24 GB). The classic sweet spot for most users. |
+| `Q3_K_XL`, `IQ3_S`, `IQ3_XXS` | 3-bit (~13–15 GB). Good balance for 12–16 GB VRAM. |
+| `Q2_K_XL`, `IQ2_*` | 2-bit (~9–12 GB). Usable, but noticeable quality loss on hard tasks. |
+| `IQ1_*` | 1-bit (~7–9 GB). Last resort for very small VRAM; not recommended for tool use or agentic workflows. |
+| `UD-` prefix | **Unsloth Dynamic**: important layers keep higher precision, less important ones are compressed more. Usually better quality than a plain Q4/Q3 at a similar size. |
+| `MTP` | **Multi-Token Prediction** — a small separate file that speeds up generation. It is **not** a quantization; it is added next to the model. |
+| `_S` / `_M` / `_XL` | Size within the same bit level: Small, Medium, eXtended Large. |
+| `XXS` < `XS` < `S` < `M` < `NL` | Size order inside the IQ family (XXS is the smallest). |
+
+### What the installer uses
+
+The installer currently configures **`UD-IQ4_XS`** for both the standard and
+abliterated variants. This is a 4-bit Unsloth Dynamic quantization: a good
+balance between quality, size (~32 GB for the full MoE model) and speed on
+systems with 32 GB RAM and 11 GB+ VRAM. It keeps roughly 99% of the original
+model's quality on most tasks.
+
+If you want a different variant, you can download it manually from the same
+Hugging Face repositories and point Strata at it — but the installer's model
+preparation steps (`qwen4_split_gguf.py`, `iq_pack.py`, expert profile) are
+currently written for the IQ4_XS layout. Other variants are **not** wired into
+the installer.
+
+### Quality loss at a glance
+
+Based on independent tests of this model family (AIME25, GPQA-Diamond,
+LiveCodeBench), the approximate retention of the BF16 quality is:
+
+| Variant | Approx. size | Quality retention |
+|---|---|---|
+| BF16 (original) | ~70 GB | 100% (reference) |
+| IQ3_XXS / IQ3_S | ~13–15 GB | ~99% |
+| Q2_K_XL / IQ2_S | ~9–12 GB | ~97% |
+| IQ1_* | ~7–9 GB | Noticeably lower; avoid for reasoning/tool use |
+
+`UD-IQ4_XS` sits above these in quality and is effectively indistinguishable
+from BF16 in everyday use.
+
+### MTP (Multi-Token Prediction)
+
+`MTP` is not a quantized model. It is a small companion file that lets the
+engine draft several tokens ahead and verify them, which can increase
+generation speed. If MTP is available and enabled in the run configuration,
+you may see a noticeable speed-up; if it is missing, the model still works,
+just without drafting.
+
 ## 🔐 Security and Verification
 
 The installer performs several integrity and safety-related operations:
