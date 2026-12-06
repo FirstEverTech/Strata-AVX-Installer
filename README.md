@@ -311,15 +311,15 @@ Performance depends on the model, prompt length, context, GPU offload, VRAM capa
 
 The maintainer reports the following range for the current Qwen4 setup:
 
-| Stage | Reported throughput | Screenshot |
-|---|:---:|---:|
-| Prompt processing / prefill | 400–3,100 tokens/s | <img width="380" alt="image" src="https://github.com/user-attachments/assets/043af8ec-26be-44c9-aebf-8ae787719261" /> |
-| Response generation / decode | 80–190 tokens/s | <img width="380" alt="image" src="https://github.com/user-attachments/assets/575374d1-d72c-41b1-b442-43d7442bfa3b" /> |
+| Stage | Reported throughput | Average speed | Screenshot |
+|---|:---:|---:|---:|
+| Prompt processing / prefill | 400–3,100 tokens/s | 500-1,000 tokens/s | <img width="380" alt="image" src="https://github.com/user-attachments/assets/043af8ec-26be-44c9-aebf-8ae787719261" /> |
+| Response generation / decode | 80–190 tokens/s | 110-130 tokens/s | <img width="380" alt="image" src="https://github.com/user-attachments/assets/575374d1-d72c-41b1-b442-43d7442bfa3b" /> |
 
 Reported test system:
 
 - CPU: Intel Xeon E5-1680 v2, overclocked to 4,375 MHz
-- RAM: Corsair 32GB DDR3-2400 @ 2333 MHz CL10 Quad-Channel Kit
+- RAM: Corsair Vengeance 32GB DDR3-2400 @ 2333 MHz CL10-12-12-31 Quad-Channel Kit
 - GPU: ASUS TUF Gaming GeForce RTX 4070 Ti 12GB GDDR6X OC, overclocked (+160/+1850 MHz)
 
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
