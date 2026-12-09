@@ -1,0 +1,56 @@
+[Cyan]
+[Cyan] SUPPORT DEVELOPMENT
+[Cyan] ===================
+
+ Strata AVX Installer builds the Strata engine on your own PC for CPUs
+ with AVX and deploys large GGUF models fully offline - private, local,
+ with nothing leaving your machine.
+
+ The GGUF model database is continuously updated for accurate model
+ recognition and compatibility across modern and legacy hardware.
+
+ If this tool saved you time, brought a private AI assistant to older
+ hardware, or helped keep local LLM workflows running, please consider
+ supporting development.
+
+[Cyan]
+[Cyan] SUPPORTERS
+[Cyan] ==========
+
+ If you are a company or IT organization using this tool in production
+ environments, you can support development and optionally have your
+ company listed in this section as a supporter.
+
+ This can include:
+ - Company name mention in in-app credits section
+ - Optional listing in GitHub README (Sponsors section)
+ - Optional acknowledgment in GitHub release notes
+
+[Green] - Support Patreon:[Yellow] tinyurl.com/fet-patron[Gray] - press [Black,Gray][T][Gray,Black] key
+[Green] - PayPal Donation:[Yellow] tinyurl.com/fet-paypal[Gray] - press [Black,Gray][P][Gray,Black] key
+[Green] - Buy Me a Coffee:[Yellow] tinyurl.com/fet-coffee[Gray] - press [Black,Gray][C][Gray,Black] key
+[Green] - GitHub Sponsors:[Yellow] tinyurl.com/fet-github[Gray] - press [Black,Gray][G][Gray,Black] key
+
+[Cyan]
+[Cyan] PROJECT IMPACT
+[Cyan] ==============
+
+[Green] - 33,000+ downloads worldwide
+[Green] - Strata AVX engine coverage for CPUs without AVX2
+[Green] - Open-source and free to use
+[Green] - Continuously maintained GGUF model database
+
+[Cyan]
+[Cyan] CAREER OPPORTUNITY
+[Cyan] ==================
+
+ I specialize in Windows deployment, driver automation, hardware
+ compatibility, Microsoft technologies, infrastructure analysis,
+ and custom IT tooling.
+
+ If your organization faces automation, deployment, device management,
+ or local AI and LLM infrastructure challenges, let's discuss how I
+ can help.
+
+[Green] - Business Contact:[Yellow] firstever.tech/contact[Gray] - press [Black,Gray][F][Gray,Black] key
+[Green] - LinkedIn Profile:[Yellow] tinyurl.com/fet-linked[Gray] - press [Black,Gray][L][Gray,Black] key
