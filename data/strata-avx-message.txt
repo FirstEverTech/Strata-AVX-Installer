@@ -2,29 +2,24 @@
 [Cyan] SUPPORT DEVELOPMENT
 [Cyan] ===================
 
- Strata AVX Installer builds the Strata engine on your own PC for CPUs
- with AVX and deploys large GGUF models fully offline - private, local,
- with nothing leaving your machine.
+ Strata AVX Installer builds the Strata engine on your own PC
+ for AVX CPUs and deploys large GGUF models fully offline -
+ private, local, with nothing leaving your machine.
 
- The GGUF model database is continuously updated for accurate model
- recognition and compatibility across modern and legacy hardware.
+ The GGUF model database is continuously updated for accurate
+ model recognition across modern and legacy hardware.
 
- If this tool saved you time, brought a private AI assistant to older
- hardware, or helped keep local LLM workflows running, please consider
- supporting development.
+ If this tool saved you time or brought a private AI assistant
+ to older hardware, please consider supporting development.
 
 [Cyan]
 [Cyan] SUPPORTERS
 [Cyan] ==========
 
- If you are a company or IT organization using this tool in production
- environments, you can support development and optionally have your
- company listed in this section as a supporter.
-
- This can include:
- - Company name mention in in-app credits section
- - Optional listing in GitHub README (Sponsors section)
- - Optional acknowledgment in GitHub release notes
+ Companies and IT organizations using this tool in production
+ environments can support development and be listed here as a
+ supporter: in-app credits, GitHub README (Sponsors section)
+ and release notes acknowledgment.
 
 [Green] - Support Patreon:[Yellow] tinyurl.com/fet-patron[Gray] - press [Black,Gray][T][Gray,Black] key
 [Green] - PayPal Donation:[Yellow] tinyurl.com/fet-paypal[Gray] - press [Black,Gray][P][Gray,Black] key
@@ -37,20 +32,17 @@
 
 [Green] - 33,000+ downloads worldwide
 [Green] - Strata AVX engine coverage for CPUs without AVX2
-[Green] - Open-source and free to use
-[Green] - Continuously maintained GGUF model database
+[Green] - Open-source, free, continuously maintained database
 
 [Cyan]
 [Cyan] CAREER OPPORTUNITY
 [Cyan] ==================
 
  I specialize in Windows deployment, driver automation, hardware
- compatibility, Microsoft technologies, infrastructure analysis,
- and custom IT tooling.
+ compatibility, Microsoft technologies and custom IT tooling.
 
- If your organization faces automation, deployment, device management,
- or local AI and LLM infrastructure challenges, let's discuss how I
- can help.
+ Facing automation, deployment, device management or local AI
+ infrastructure challenges? Let's discuss how I can help.
 
 [Green] - Business Contact:[Yellow] firstever.tech/contact[Gray] - press [Black,Gray][F][Gray,Black] key
 [Green] - LinkedIn Profile:[Yellow] tinyurl.com/fet-linked[Gray] - press [Black,Gray][L][Gray,Black] key
