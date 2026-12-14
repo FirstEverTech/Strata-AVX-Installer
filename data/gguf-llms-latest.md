@@ -15,8 +15,7 @@ Latest Update = 2026-12-14
 | 7 | [Qwen4 35B A3B Unbound (Q4_K_M)](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | qwen4-35b-a3b-unbound | Q4_K_M | 37.31 GB | 56.8B (3.8B active) | 1M | [nokeepai](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | 2 | 2026-12-06 |
 | 8 | [Nanbeige 4.3 3B (Q4_K_M)](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | nanbeige-4.3-3b | Q4_K_M | 2.60 GiB | 3B | 512K | [Nanbeige](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | 1 | 2026-12-08 |
 | 9 | [Qwen4 35B A3B Fable-5 Coding Distilled (Q4_K_M)](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | qwen4-35b-a3b-fable5-coding | Q4_K_M | 22.0 GB | 36B (3B active) | 1M | [banyohavlusu23](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | 2 | 2026-12-13 |
-| 10 | [Qwen3.8 Flash Next Coder (IQ1_M)](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF) | qwen3-8-flash-next-coder | IQ1_M | 58.4 GB | 177B MoE | N/A | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF) | 2 | N/A |
-| 11 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | 2 | 2026-12-14 |
+| 10 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | 2 | 2026-12-14 |
 
 ## Download Links
 
@@ -61,11 +60,6 @@ Latest Update = 2026-12-14
 
 - [Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF/resolve/main/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF-Q4_K_M.gguf)
 - [Qwen4-35B-A3B-PLE-Q8_0.gguf](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-PLE-Q8_0-GGUF/resolve/main/Qwen4-35B-A3B-PLE-Q8_0.gguf)
-
-### qwen3-8-flash-next-coder
-
-- [Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/resolve/main/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00001-of-00002.gguf)
-- [Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf](https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF/resolve/main/IQ1_M/Qwen3.8-Flash-Next-GSQ-RCO-IQ1_M-00002-of-00002.gguf)
 
 ### swift-qwen4-35b-a3b-gsq-rco
 
