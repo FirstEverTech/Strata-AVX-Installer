@@ -165,7 +165,7 @@ Latest maintainer setup: Strata **v0.2.31**, CUDA Toolkit **13.5** (2026-12-15).
 
 | Item | Function |
 |---|---|
-| `Version` / `Based on Strata x` | Installer version; opens the matching Strata release |
+| `Version` / `Built on Strata vX - Engine Y` | Installer version; Strata release and engine version (click opens the release) |
 | Model entries | Start a model (a running one is closed first). `[1]`, `[2]`… = number in the database; `[A]`, `[B]`… = models outside the list |
 | `Trending LLMs on Hugging Face` | Opens the trending GGUF list (most of these models do not work with this engine) |
 | `[MODEL]` `[CHAT]` `[API]` `[CONTEXT]` `[IMAGES]` `[WEB]` `[FILES]` | Live status; `[CONTEXT]` opens the context chooser |
