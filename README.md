@@ -460,8 +460,8 @@ Performance depends on the model, prompt length, context, GPU offload, VRAM capa
 The maintainer reports the following range for the Qwen4-35B-A3B setup:
 
 | Stage | Reported throughput | Average speed |
-|:---:|:---:|:---:|:---:|
-| Prompt processing / prefill | 400-3,800 tokens/s |  1,000-1,800 tokens/s |
+|:---:|:---:|:---:|
+| Prompt processing / prefill | 400-3,800 tokens/s | 1,000-1,800 tokens/s |
 | Response generation / decode | 80-130 tokens/s | 110-125 tokens/s |
 
 Reported test system:
