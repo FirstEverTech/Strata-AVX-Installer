@@ -83,6 +83,7 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 9. [**Installation Layout**](#installation-layout)  
 10. [**Performance**](#performance)  
    10.1 [Maintainer-Reported Result](#maintainer-reported-result)  
+   10.2 [Context Size vs Speed](#context-vs-speed)  
 11. [**Models**](#model-variants-explained)  
    11.1 [Model Database](#model-database)  
    11.2 [Reading the File Names](#reading-the-file-names)  
@@ -194,6 +195,8 @@ Choices: 64K, 128K, 192K, 256K, 384K, 512K, 640K, 768K, 896K, 1M, or a custom va
 | 64 GB or more | up to 1M |
 
 Maintainer observation: 32 GB system, CUDA 13.5, Cyber model at 256K — 23.7 of 31.9 GB RAM in use. Too large a context makes Windows swap to disk and the model becomes much slower.
+
+Measured speed for every context size on a 32 GB system: [10.2](#context-vs-speed). Up to 512K the decode speed stays within 82–95% of the 64K value; above 512K it drops sharply.
 
 <a id="benchmark"></a>
 ### ⏱️ 3.7 Benchmark
@@ -470,6 +473,32 @@ Reported test system:
 - SSD: Samsung 990 PRO 4TB NVMe (Gen4 drive running at PCIe 3.0 x4 on X79)
 
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
+
+<a id="context-vs-speed"></a>
+### 10.2 Context Size vs Speed
+
+Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs each), 2026-12-15. Model `qwen4-35b-a3b-gguf` (UD-IQ4_XS), Strata 0.2.31, engine 0.1.80, installer 2026.12.0001. The context window was changed in the tray menu between runs. Test system: Intel Xeon E5-1680 v2 (AVX), 32 GB RAM, RTX 4070 Ti 12 GB (driver 621.47), Windows 11. Values below are for the 8k prompt.
+
+[graph]
+
+| Context window | Decode t/s | Decode vs 64K | Prefill t/s | Prefill vs 64K |
+|---:|---:|---:|---:|---:|
+| 64K | 124.8 | 100% | 3,633 | 100% |
+| 128K | 118.2 | 95% | 3,820 | 105% |
+| 192K | 115.8 | 93% | 3,689 | 102% |
+| 256K | 110.7 | 89% | 3,069 | 84% |
+| 384K | 102.2 | 82% | 2,337 | 64% |
+| 512K | 106.7 | 85% | 1,846 | 51% |
+| 640K | 77.8 | 62% | 1,506 | 41% |
+| 768K | 67.2 | 54% | 1,415 | 39% |
+| 896K | 49.3 | 40% | 1,110 | 31% |
+| 1M | 38.8 | 31% | 983 | 27% |
+
+- Up to 192K the context size costs at most 7% of the decode speed.
+- Decode stays roughly flat from 256K to 512K; the difference between 384K and 512K is within the run-to-run spread.
+- Above 512K decode drops sharply (−27% from 512K to 640K), and prefill falls gradually from 256K.
+- RAM usage was not recorded during these runs, so the cause of the drop above 512K is not established; swapping on a 32 GB system is a likely candidate.
+- One system, one model, 4 runs per size: treat the numbers as indicative.
 
 [↑ Back to top](#top)
 
