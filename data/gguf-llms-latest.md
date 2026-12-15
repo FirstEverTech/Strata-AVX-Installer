@@ -1,4 +1,4 @@
-# # Top 10 Trending GPT-Generated Unified Format (GGUF) LLMs
+# # Top Trending GPT-Generated Unified Format (GGUF) LLMs
 
 Latest Update = 2026-12-14
 
@@ -12,10 +12,8 @@ Latest Update = 2026-12-14
 | 4 | [Qwen4 35B A3B Uncensored (AD-IQ4_XS)](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | qwen4-35b-a3b-uncensored | AD-IQ4_XS | 35.4 GB | 56.8B (3.8B active) | 1M | [AtomicChat](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | 2 | 2026-12-04 |
 | 5 | [Qwen4 35B A3B Cyber (Q4_K_M)](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | qwen4-35b-a3b-cyber | Q4_K_M | 32.9 GB | 56.8B (3.8B active) | 1M | [sergiogmn](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | 1 | 2026-12-08 |
 | 6 | [Qwen4 35B A3B Abliterated (Mix-31G)](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | qwen4-35b-a3b-abliterated-mix | Mix-31G | 30.9 GB | 56.8B (3.8B active) | 1M | [orcarouter](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | 1 | 2026-12-04 |
-| 7 | [Qwen4 35B A3B Unbound (Q4_K_M)](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | qwen4-35b-a3b-unbound | Q4_K_M | 37.31 GB | 56.8B (3.8B active) | 1M | [nokeepai](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | 2 | 2026-12-06 |
-| 8 | [Nanbeige 4.3 3B (Q4_K_M)](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | nanbeige-4.3-3b | Q4_K_M | 2.60 GiB | 3B | 512K | [Nanbeige](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | 1 | 2026-12-08 |
-| 9 | [Qwen4 35B A3B Fable-5 Coding Distilled (Q4_K_M)](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | qwen4-35b-a3b-fable5-coding | Q4_K_M | 22.0 GB | 36B (3B active) | 1M | [banyohavlusu23](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | 2 | 2026-12-13 |
-| 10 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | 2 | 2026-12-14 |
+| 7 | [Qwen4 35B A3B Fable-5 Coding Distilled (Q4_K_M)](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | qwen4-35b-a3b-fable5-coding | Q4_K_M | 22.0 GB | 36B (3B active) | 1M | [banyohavlusu23](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | 2 | 2026-12-13 |
+| 8 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | 2 | 2026-12-14 |
 
 ## Download Links
 
@@ -46,15 +44,6 @@ Latest Update = 2026-12-14
 ### qwen4-35b-a3b-abliterated-mix
 
 - [Qwen4-35B-A3B-abliterated-Mix-31G.gguf](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF/resolve/main/Qwen4-35B-A3B-abliterated-Mix-31G.gguf)
-
-### qwen4-35b-a3b-unbound
-
-- [Qwen4-35B-A3B-Unbound-Q4_K_M-00001-of-00002.gguf](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF/resolve/main/Q4_K_M/Qwen4-35B-A3B-Unbound-Q4_K_M-00001-of-00002.gguf)
-- [Qwen4-35B-A3B-Unbound-Q4_K_M-00002-of-00002.gguf](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF/resolve/main/Q4_K_M/Qwen4-35B-A3B-Unbound-Q4_K_M-00002-of-00002.gguf)
-
-### nanbeige-4.3-3b
-
-- [Nanbeige4.3-3B-Q4_K_M.gguf](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/resolve/main/Nanbeige4.3-3B-Q4_K_M.gguf)
 
 ### qwen4-35b-a3b-fable5-coding
 
