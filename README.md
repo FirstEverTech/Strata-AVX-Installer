@@ -479,7 +479,7 @@ These are maintainer-reported results, not independently reproduced benchmark fi
 
 Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs each), 2026-12-15. Model `qwen4-35b-a3b-gguf` (UD-IQ4_XS), Strata 0.2.31, engine 0.1.80, installer 2026.12.0001. The context window was changed in the tray menu between runs. Test system: Intel Xeon E5-1680 v2 (AVX), 32 GB RAM, RTX 4070 Ti 12 GB (driver 621.47), Windows 11. Values below are for the 8k prompt.
 
-[graph]
+<img width="2000" height="1080" alt="Performance_Graph" src="https://github.com/user-attachments/assets/29a3baf8-b630-4e50-8cce-e778f297628c" />
 
 | Context window | Decode t/s | Decode vs 64K | Prefill t/s | Prefill vs 64K |
 |---:|---:|---:|---:|---:|
