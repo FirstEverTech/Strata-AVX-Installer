@@ -486,7 +486,7 @@ Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs e
 
 <img width="2000" height="1080" alt="Performance_Graph" src="https://github.com/user-attachments/assets/29a3baf8-b630-4e50-8cce-e778f297628c" />
 
-<br>
+&nbsp;
 
 | Context window | Decode t/s | Decode vs 64K | Prefill t/s | Prefill vs 64K |
 |---:|---:|---:|---:|---:|
