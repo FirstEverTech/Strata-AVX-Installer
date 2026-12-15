@@ -28,6 +28,11 @@
 [![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)
 [![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
+<a href="https://github.com/FirstEverTech">
+  <img width="600" alt="" title="Strata AVX Installer"
+       src="https://github.com/FirstEverTech/FirstEverTech/blob/main/Images/Strata_AVX.png?raw=true" />
+</a>
+
 ## 🔧 Run Local AI on AVX CPUs — No AVX2 Required
 
 **Strata AVX Installer** automates the Windows setup of the [Strata inference engine](https://github.com/Niko1221/Strata), compiling its `q4_lite` engine with `STRATA_ISA_FLOOR=avx` and NVIDIA CUDA. It downloads and prepares Qwen4-35B-A3B GGUF models, writes run configurations, creates desktop shortcuts and adds a notification-area (tray) menu.
