@@ -491,15 +491,10 @@ State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer inst
 | 4 | [Qwen4 35B A3B Uncensored](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | AD-IQ4_XS | 35.4 GB | ✅ Installs |
 | 5 | [Qwen4 35B A3B Cyber](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | Q4_K_M | 32.9 GB | ✅ Installs |
 | 6 | [Qwen4 35B A3B Abliterated Mix](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | Mix-31G | 30.9 GB | ✅ Installs |
-| 7 | [Qwen4 35B A3B Unbound](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | Q4_K_M | 37.31 GB | ❌ Fails (pack) |
-| 8 | [Nanbeige 4.3 3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | Q4_K_M | 2.60 GiB | ❌ Fails (trunk) |
-| 9 | [Qwen4 35B A3B Fable-5 Coding Distilled](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | Q4_K_M | 22.0 GB | ✅ Installs |
-| 10 | [Swift Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + BF16 n-gram | 56.5 GB | ✅ Installs |
+| 7 | [Qwen4 35B A3B Fable-5 Coding Distilled](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | Q4_K_M | 22.0 GB | ✅ Installs |
+| 8 | [Swift Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + BF16 n-gram | 56.5 GB | ✅ Installs |
 
-8 of the 10 models install. A failing model aborts the run, including `-Model all`:
-
-- No. 7 (Unbound): `iq_pack.py` stops with `layer 0: gate and up differ in type`. The engine needs the same quantization type for the gate and up expert tensors.
-- No. 8 (Nanbeige): `this is 'nanbeige', not a qwen4exp file`.
+All 8 database models install. A failing model aborts the run, including `-Model all`.
 
 <a id="reading-the-file-names"></a>
 ### 11.2 Reading the File Names
@@ -604,7 +599,7 @@ No. It needs `strata-vision.exe` and a projector file.
 
 See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
-- Only Qwen4-35B-A3B GGUF files work. Database models No. 7 (Unbound) and No. 8 (Nanbeige) fail to install.
+- Only Qwen4-35B-A3B GGUF files work, and `gate` and `up` expert tensors must use the same quantization type.
 - NVIDIA CUDA only.
 - Interactive runs ask for the install folder even when `-Root` is given.
 - Some switches are lost when the script elevates itself (see [7](#command-line-options)).
@@ -668,7 +663,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ## 🙏 **19. Acknowledgments**
 
 - [Niko1221 / Strata](https://github.com/Niko1221/Strata) — inference engine.
-- GGUF publishers: [unsloth](https://huggingface.co/unsloth), [SC117](https://huggingface.co/SC117), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab), [AtomicChat](https://huggingface.co/AtomicChat), [sergiogmn](https://huggingface.co/sergiogmn), [orcarouter](https://huggingface.co/orcarouter), [nokeepai](https://huggingface.co/nokeepai), [banyohavlusu23](https://huggingface.co/banyohavlusu23), [ukisai](https://huggingface.co/ukisai).
+- GGUF publishers: [unsloth](https://huggingface.co/unsloth), [SC117](https://huggingface.co/SC117), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab), [AtomicChat](https://huggingface.co/AtomicChat), [sergiogmn](https://huggingface.co/sergiogmn), [orcarouter](https://huggingface.co/orcarouter), [banyohavlusu23](https://huggingface.co/banyohavlusu23), [ukisai](https://huggingface.co/ukisai).
 - [Hugging Face](https://huggingface.co/) — model hosting and file metadata.
 - Microsoft, NVIDIA, Python and the open-source build-tool maintainers.
 
