@@ -24,7 +24,7 @@
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/powershell/)
 [![CPU](https://img.shields.io/badge/CPU-AVX%20required-orange?style=flat-square)](#system-requirements)
 [![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)
-[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/models?library=gguf&sort=trending)
+[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)
 [![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)
 [![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
@@ -157,12 +157,14 @@ Latest maintainer setup: Strata **v0.2.31**, CUDA Toolkit **13.5** (2026-12-15).
 - Resumable downloads with size and SHA-256 verification against Hugging Face metadata.
 - Identical files are stored once under `_shared` and hard-linked into model folders.
 - Prepares the 40-block trunk view, expert pack, tokenizer, expert profile and run configuration.
+- `[S]` prepares Strata AVX (engine, tools, tray) without models; add models later by running the installer again or via `Configure Strata AVX`.
 
 <a id="dedicated-launcher"></a>
 ### 🖥️ 3.4 Launcher and Shortcuts
 
 - `launch.ps1` shows colour-coded loading progress and a readiness box with the endpoints.
 - One desktop shortcut per model, with a vendor icon (Hugging Face icon as fallback).
+- `Strata AVX Tray` shortcut on the desktop and in the Start menu.
 - Closing the window or `Ctrl+C` stops the server.
 
 <a id="tray-menu"></a>
@@ -182,12 +184,12 @@ Latest maintainer setup: Strata **v0.2.31**, CUDA Toolkit **13.5** (2026-12-15).
 | `Startup with Windows (ON/OFF)` | Enabled on first installation |
 | `Exit` | Closes the tray menu |
 
-Skip the tray with `-NoTray`. It can be started again from the Start menu (`Strata AVX Tray`).
+Skip the tray with `-NoTray`. It can be started again from the Start menu (`Strata AVX Tray`) or from the desktop shortcut.
 
 <a id="context-window"></a>
 ### 🧠 3.6 Context Window
 
-The installer asks for the context size (Enter = current value, 128K on a new installation). The same value applies to **all installed models** and can be changed later through `[CONTEXT]` in the tray menu; a running model is closed and reloaded.
+The installer asks for the context size (Enter = current value, 128K on a new installation; not asked when `[S]` skips the models). The same value applies to **all installed models** and can be changed later through `[CONTEXT]` in the tray menu; a running model is closed and reloaded.
 
 Choices: 64K, 128K, 192K, 256K, 384K, 512K, 640K, 768K, 896K, 1M, or a custom value from 8192 to 1048576.
 
@@ -242,9 +244,9 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 | Screen | Operation |
 |---|---|
 | 1/7 | Windows check, GitHub connectivity, script self-hash, installer version check |
-| 2/7 | GPU, RAM, CPU, PCIe and disk check |
-| 3/7 | Model selection, install folder |
-| 4/7 | Context window, disk space check, plan |
+| 2/7 | GPU, RAM, CPU and PCIe check; install folder (`INSTALLATION PATH`) and free space |
+| 3/7 | Model selection: numbers, `[A]` all, `[R]` reinstall, `[S]` skip the models; disk space check for the choice |
+| 4/7 | Context window; `READY FOR INSTALLATION` (Enter = start, Ctrl+C = cancel) |
 | 5/7 | Git, Python, Visual Studio Build Tools, CUDA Toolkit |
 | 6/7 | Strata sources, `q4_lite` engine, Python environment, picture reader |
 | 7/7 | Model download and preparation, run configurations, launcher, shortcuts, tray menu |
@@ -269,7 +271,7 @@ The script requests Administrator rights and elevates itself. No Windows service
 | NVIDIA driver | Working `nvidia-smi` | Must support the installed CUDA Toolkit |
 | VRAM | Warning below 11 GB | Less VRAM keeps more experts in RAM |
 | RAM | Warning below 24 GB; 32 GB+ recommended | About 20 GB of experts are held in RAM |
-| Disk | About 18 GB + model download sizes | ≈50 GB for one 32 GB model; about 5 GB for `-Update` |
+| Disk | About 18 GB + model download sizes | ≈50 GB for one 32 GB model; about 5 GB for `-Update`. Checked right after model selection; if it does not fit, the choice is asked again |
 | Internet | Required | GitHub, Hugging Face, package feeds, NVIDIA |
 | Package manager | `winget` | Required for automatic dependency installation |
 | Python | 3.12 by default | `-PythonVersion` |
@@ -637,7 +639,6 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
 - Only Qwen4-35B-A3B GGUF files work, and `gate` and `up` expert tensors must use the same quantization type.
 - NVIDIA CUDA only.
-- Interactive runs ask for the install folder even when `-Root` is given.
 - Some switches are lost when the script elevates itself (see [7](#command-line-options)).
 - Hugging Face folder URLs are rejected.
 - Vision is optional and depends on obtaining `strata-vision.exe`.
@@ -722,25 +723,15 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 
 ---
 
-<a id="author-and-contact"></a>
+<a id="author--contact"></a>
 ## 🧑‍💻 **21. Author & Contact**
 
-<a href="https://www.firstever.tech">
-  <img width="600" alt="" title="FirstEver.tech"
-       src="https://github.com/FirstEverTech/Universal-Intel-Chipset-Updater/blob/main/assets/FirstEverTech-animation.gif" />
-</a>  
+**Marcin Grygiel — FirstEverTech**
 
-<img width="600" alt="Author Photo" title="Marcin Grygiel aka FirstEver and AI" src="https://github.com/user-attachments/assets/452c8553-5059-47c6-9ff9-d73443bb6c06" />  
-
-### **Marcin Grygiel** aka FirstEver
-
-- 🌐 **Website**: [www.firstever.tech](https://www.firstever.tech)
-- 💼 **LinkedIn**: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel/)
-- 🔧 **GitHub**: [FirstEverTech](https://github.com/FirstEverTech)
-- 📧 **Contact**: [Contact Form](https://www.firstever.tech/contact)  
+- GitHub: [FirstEverTech](https://github.com/FirstEverTech)
+- Website: [firstever.tech](https://www.firstever.tech)
+- LinkedIn: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel)
 
 ---
-
-**Note**: This tool is provided as-is for educational and convenience purposes. While we strive for accuracy, always verify critical updates through official channels.
 
 [↑ Back to top](#top)
