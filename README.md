@@ -20,13 +20,11 @@
 <a id="top"></a>
 # 🚀 **Strata AVX Installer**
 
-[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square)](https://www.microsoft.com/windows)
-[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/powershell/)
-[![CPU](https://img.shields.io/badge/CPU-AVX%20required-orange?style=flat-square)](#system-requirements)
-[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)
-[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)
-[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)
-[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
+[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/powershell/)[![CPU](https://img.shields.io/badge/CPU-w/%20AVX-orange?style=flat-square)](#system-requirements)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Universal-Intel-Chipset-Updater/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Universal-Intel-Chipset-Updater/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Universal-Intel-Chipset-Updater?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Universal-Intel-Chipset-Updater)  
+[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/universal-intel-chipset-device-updater?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/universal-intel-chipset-device-updater)[![VirusTotal](https://img.shields.io/badge/VirusTotal-0%2F90-008631?style=flat-square)](https://www.virustotal.com/gui/url/3bb0eb76124abed930e0b00792e4102e9a8884348dc1ba0e47b0437f374462c8?nocache=1)[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
+
+
+
 
 <a href="https://github.com/FirstEverTech">
   <img width="600" alt="" title="Strata AVX Installer"
@@ -724,13 +722,21 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="author--contact"></a>
-## 🧑‍💻 **21. Author & Contact**
+## 🧑‍💻 **24. Author & Contact**
 
-**Marcin Grygiel — FirstEverTech**
+<a href="https://www.firstever.tech">
+  <img width="600" alt="" title="FirstEver.tech"
+       src="https://github.com/FirstEverTech/Universal-Intel-Chipset-Updater/blob/main/assets/FirstEverTech-animation.gif" />
+</a>  
 
-- GitHub: [FirstEverTech](https://github.com/FirstEverTech)
-- Website: [firstever.tech](https://www.firstever.tech)
-- LinkedIn: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel)
+<img width="600" alt="Author Photo" title="Marcin Grygiel aka FirstEver and AI" src="https://github.com/user-attachments/assets/452c8553-5059-47c6-9ff9-d73443bb6c06" />  
+
+### **Marcin Grygiel** aka FirstEver
+
+- 🌐 **Website**: [www.firstever.tech](https://www.firstever.tech)
+- 💼 **LinkedIn**: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel/)
+- 🔧 **GitHub**: [FirstEverTech](https://github.com/FirstEverTech)
+- 📧 **Contact**: [Contact Form](https://www.firstever.tech/contact)  
 
 ---
 
