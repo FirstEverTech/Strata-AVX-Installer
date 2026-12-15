@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strata AVX benchmark 1.0.1 (2026-12-13)
+Strata AVX benchmark 1.0.3 (2026-12-15)
 
 Measures prefill and decode speed (tokens/s) of the model that is currently
 served by a running Strata server (OpenAI-compatible API, default port 8080).
@@ -31,6 +31,7 @@ import json
 import os
 import platform
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -41,7 +42,7 @@ import urllib.request
 import webbrowser
 from datetime import datetime, timezone
 
-BENCH_VERSION = "1.0.1"
+BENCH_VERSION = "1.0.3"
 SCHEMA = 1
 REPO = "FirstEverTech/Strata-AVX-Installer"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -262,13 +263,23 @@ def fmt(v, d=1):
     return "-" if v is None else ("%.*f" % (d, v) if isinstance(v, float) else str(v))
 
 
+def fmt_context(v):
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return "-"
+    short = "%dM" % (n // 1048576) if n % 1048576 == 0 else "%dK" % round(n / 1024.0)
+    return "%s (%d tokens)" % (short, n)
+
+
 def make_report(res):
     m, hw, sw = res["model"], res["hw"], res["sw"]
     L = []
     L.append("# Strata AVX benchmark")
     L.append("")
     L.append("- Date (UTC): %s" % res["date"])
-    L.append("- Model: %s (quant %s, context %s)" % (m.get("id"), fmt(m.get("quant")), fmt(m.get("context"))))
+    L.append("- Model: %s (quant %s)" % (m.get("id"), fmt(m.get("quant"))))
+    L.append("- Context window (configured): %s" % fmt_context(m.get("context")))
     L.append("- CPU: %s (%s)" % (fmt(hw.get("cpu")), fmt(hw.get("isa"))))
     L.append("- GPU: %s, %s MB, driver %s, CC %s" % (fmt(hw.get("gpu")), fmt(hw.get("vram_mb")),
                                                     fmt(hw.get("driver")), fmt(hw.get("cc"))))
@@ -278,7 +289,7 @@ def make_report(res):
     L.append("- Benchmark %s, mode %s, speeds from the %s clock (decode = generated tokens / engine decode time)" % (BENCH_VERSION, res["mode"],
                                                                     res.get("timing_source")))
     L.append("")
-    L.append("| Context | Prompt tokens | Prefill t/s | Prefill time (s) | Decode t/s (median) | Decode min-max | Warm prompt (ms) | Runs |")
+    L.append("| Test size | Prompt tokens | Prefill t/s | Prefill time (s) | Decode t/s (median) | Decode min-max | Warm prompt (ms) | Runs |")
     L.append("|---|---|---|---|---|---|---|---|")
     for label, r in res["results"].items():
         if "skipped" in r:
@@ -358,8 +369,25 @@ def main():
     hw = detect_hardware()
     hw.update({k: v for k, v in (hj.get("hw") or {}).items() if v is not None})
     sw = dict(hj.get("sw") or {})
+    if not sw.get("strata"):
+        # fallback: take the Strata version from the build folder name
+        # (C:\AI\Strata-<version>-avx-cuda-<cuda>) that sits next to the data folder
+        best = None
+        try:
+            for d in os.listdir(os.path.dirname(os.path.dirname(HERE))):
+                mm = re.match(r"^Strata-(\d[\d.]*)-avx-cuda-", d)
+                if mm:
+                    ver = tuple(int(x) for x in mm.group(1).split("."))
+                    if best is None or ver > best[0]:
+                        best = (ver, mm.group(1))
+        except OSError:
+            pass
+        if best:
+            sw["strata"] = best[1]
     mdl = {"id": model, "quant": None, "context": ctx}
     mdl.update({k: v for k, v in (hj.get("model") or {}).items() if v is not None})
+    if ctx:
+        mdl["context"] = int(ctx)  # what the server runs with now; hardware.json can be out of date
 
     r8 = results.get("8k") or {}
     now = datetime.now(timezone.utc)
@@ -390,12 +418,20 @@ def main():
         w.writerows(samples)
     hist = os.path.join(a.out, "history.csv")
     new = not os.path.exists(hist)
+    header = ["date", "model", "mode", "gpu", "cpu", "strata", "decode_tps_8k", "prefill_tps_8k", "id", "context_window"]
+    if not new:
+        with open(hist, "r", encoding="utf-8") as f:
+            old = f.read().splitlines()
+        if old and "context_window" not in old[0]:
+            old[0] = ",".join(header)
+            with open(hist, "w", encoding="utf-8", newline="") as f:
+                f.write("\r\n".join(old) + "\r\n")
     with open(hist, "a", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         if new:
-            w.writerow(["date", "model", "mode", "gpu", "cpu", "strata", "decode_tps_8k", "prefill_tps_8k", "id"])
+            w.writerow(header)
         w.writerow([res["date"], model, a.mode, hw.get("gpu"), hw.get("cpu"), sw.get("strata"),
-                    res["score"]["decode_tps_8k"], res["score"]["prefill_tps_8k"], res["id"]])
+                    res["score"]["decode_tps_8k"], res["score"]["prefill_tps_8k"], res["id"], mdl.get("context")])
 
     print("")
     print(make_report(res))
