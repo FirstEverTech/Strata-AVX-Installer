@@ -24,7 +24,7 @@
 [![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/powershell/)
 [![CPU](https://img.shields.io/badge/CPU-AVX%20required-orange?style=flat-square)](#system-requirements)
 [![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)
-[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)
+[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/models?library=gguf&sort=trending)
 [![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)
 [![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
