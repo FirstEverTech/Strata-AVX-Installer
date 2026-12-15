@@ -722,7 +722,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="author--contact"></a>
-## 🧑‍💻 **24. Author & Contact**
+## 🧑‍💻 **21. Author & Contact**
 
 <a href="https://www.firstever.tech">
   <img width="600" alt="" title="FirstEver.tech"
