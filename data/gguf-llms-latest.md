@@ -91,7 +91,6 @@ The exact modification and its scope vary by publisher.
 - AtomicChat: both AD-IQ4_XS shards are required. The repository also contains optional vision projectors and LoRA files.
 - Cyber: Q4_K_M is a standalone GGUF file. LoRA and imatrix files are separate optional artifacts.
 - OrcaRouter: Mix-31G is a standalone GGUF file.
-- Unbound: Q4_K_M consists of two files; shard 2 contains the embedding table.
 - Qwen3.8 Coder: both IQ1_M shards are required; shard 2 contains the n-gram table.
 - Swift Qwen4 GSQ-RCO: both IQ3_XXS shards are required; shard 2 contains the bundled BF16 n-gram table.
 
