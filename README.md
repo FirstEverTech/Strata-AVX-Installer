@@ -722,15 +722,25 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 
 ---
 
-<a id="author--contact"></a>
+<a id="author-and-contact"></a>
 ## 🧑‍💻 **21. Author & Contact**
 
-**Marcin Grygiel — FirstEverTech**
+<a href="https://www.firstever.tech">
+  <img width="600" alt="" title="FirstEver.tech"
+       src="https://github.com/FirstEverTech/Universal-Intel-Chipset-Updater/blob/main/assets/FirstEverTech-animation.gif" />
+</a>  
 
-- GitHub: [FirstEverTech](https://github.com/FirstEverTech)
-- Website: [firstever.tech](https://www.firstever.tech)
-- LinkedIn: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel)
+<img width="600" alt="Author Photo" title="Marcin Grygiel aka FirstEver and AI" src="https://github.com/user-attachments/assets/452c8553-5059-47c6-9ff9-d73443bb6c06" />  
+
+### **Marcin Grygiel** aka FirstEver
+
+- 🌐 **Website**: [www.firstever.tech](https://www.firstever.tech)
+- 💼 **LinkedIn**: [Marcin Grygiel](https://www.linkedin.com/in/marcin-grygiel/)
+- 🔧 **GitHub**: [FirstEverTech](https://github.com/FirstEverTech)
+- 📧 **Contact**: [Contact Form](https://www.firstever.tech/contact)  
 
 ---
+
+**Note**: This tool is provided as-is for educational and convenience purposes. While we strive for accuracy, always verify critical updates through official channels.
 
 [↑ Back to top](#top)
