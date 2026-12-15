@@ -233,12 +233,13 @@ Maintainer observation: 32 GB system, CUDA 13.5, Cyber model at 256K — 23.7 of
 
 | Screen | Operation |
 |---|---|
-| 1/6 | Windows check, GitHub connectivity, script self-hash, installer version check |
-| 2/6 | GPU, RAM, CPU, PCIe and disk check |
-| 3/6 | Model selection, install folder, context window |
-| 4/6 | Git, Python, Visual Studio Build Tools, CUDA Toolkit |
-| 5/6 | Strata sources, `q4_lite` engine, Python environment, picture reader |
-| 6/6 | Model download and preparation, run configurations, launcher, shortcuts, tray menu |
+| 1/7 | Windows check, GitHub connectivity, script self-hash, installer version check |
+| 2/7 | GPU, RAM, CPU, PCIe and disk check |
+| 3/7 | Model selection, install folder |
+| 4/7 | Context window, disk space check, plan |
+| 5/7 | Git, Python, Visual Studio Build Tools, CUDA Toolkit |
+| 6/7 | Strata sources, `q4_lite` engine, Python environment, picture reader |
+| 7/7 | Model download and preparation, run configurations, launcher, shortcuts, tray menu |
 
 The script requests Administrator rights and elevates itself. No Windows service is installed.
 
@@ -480,22 +481,25 @@ These are maintainer-reported results, not independently reproduced benchmark fi
 <a id="model-database"></a>
 ### 11.1 Model Database
 
-State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md) on 2026-12-14:
+State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer installation test on 2026-12-15:
 
 | No. | Model | Quantization | Download | Maintainer test |
 |:---:|---|---|---:|---|
-| 1 | [Qwen4 35B A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | UD-IQ4_XS | 32.0 GB | — |
-| 2 | [Qwen4 35B A3B Abliterated](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) | UD-IQ4_XS | 32.0 GB | — |
-| 3 | [Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + Q8_0 n-gram | 37.3 GB | — |
-| 4 | [Qwen4 35B A3B Uncensored](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | AD-IQ4_XS | 35.4 GB | — |
-| 5 | [Qwen4 35B A3B Cyber](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | Q4_K_M | 32.9 GB | ✅ Works |
-| 6 | [Qwen4 35B A3B Abliterated Mix](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | Mix-31G | 30.9 GB | — |
-| 7 | [Qwen4 35B A3B Unbound](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | Q4_K_M | 37.31 GB | — |
-| 8 | [Nanbeige 4.3 3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | Q4_K_M | 2.60 GiB | ❌ Not supported |
-| 9 | [Qwen4 35B A3B Fable-5 Coding Distilled](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | Q4_K_M | 22.0 GB | ✅ Works |
-| 10 | [Swift Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + BF16 n-gram | 56.5 GB | — |
+| 1 | [Qwen4 35B A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | UD-IQ4_XS | 32.0 GB | ✅ Installs |
+| 2 | [Qwen4 35B A3B Abliterated](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) | UD-IQ4_XS | 32.0 GB | ✅ Installs |
+| 3 | [Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + Q8_0 n-gram | 37.3 GB | ✅ Installs |
+| 4 | [Qwen4 35B A3B Uncensored](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | AD-IQ4_XS | 35.4 GB | ✅ Installs |
+| 5 | [Qwen4 35B A3B Cyber](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | Q4_K_M | 32.9 GB | ✅ Installs |
+| 6 | [Qwen4 35B A3B Abliterated Mix](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | Mix-31G | 30.9 GB | ✅ Installs |
+| 7 | [Qwen4 35B A3B Unbound](https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF) | Q4_K_M | 37.31 GB | ❌ Fails (pack) |
+| 8 | [Nanbeige 4.3 3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | Q4_K_M | 2.60 GiB | ❌ Fails (trunk) |
+| 9 | [Qwen4 35B A3B Fable-5 Coding Distilled](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | Q4_K_M | 22.0 GB | ✅ Installs |
+| 10 | [Swift Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + BF16 n-gram | 56.5 GB | ✅ Installs |
 
-`—` = no result recorded here. Nanbeige is a different architecture: trunk preparation fails and aborts the run, including `-Model all`.
+8 of the 10 models install. A failing model aborts the run, including `-Model all`:
+
+- No. 7 (Unbound): `iq_pack.py` stops with `layer 0: gate and up differ in type`. The engine needs the same quantization type for the gate and up expert tensors.
+- No. 8 (Nanbeige): `this is 'nanbeige', not a qwen4exp file`.
 
 <a id="reading-the-file-names"></a>
 ### 11.2 Reading the File Names
@@ -600,7 +604,7 @@ No. It needs `strata-vision.exe` and a projector file.
 
 See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
-- Only Qwen4-35B-A3B GGUF files work; Nanbeige in the database does not.
+- Only Qwen4-35B-A3B GGUF files work. Database models No. 7 (Unbound) and No. 8 (Nanbeige) fail to install.
 - NVIDIA CUDA only.
 - Interactive runs ask for the install folder even when `-Root` is given.
 - Some switches are lost when the script elevates itself (see [7](#command-line-options)).
