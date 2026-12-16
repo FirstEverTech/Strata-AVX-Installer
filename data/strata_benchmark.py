@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strata AVX benchmark 1.0.3 (2026-12-15)
+Strata AVX benchmark 1.1.0 (2026-12-16)
 
 Measures prefill and decode speed (tokens/s) of the model that is currently
 served by a running Strata server (OpenAI-compatible API, default port 8080).
@@ -18,7 +18,8 @@ Phases per context size (1k / 8k / 32k tokens):
 Usage (from a terminal, with the model already running):
   <build>\\terminal\\.venv\\Scripts\\python.exe strata_benchmark.py
   ... strata_benchmark.py --mode full
-  ... strata_benchmark.py --submit
+  ... strata_benchmark.py --nick John --publish
+  ... strata_benchmark.py --no-publish
 
 Output (next to this script): benchmark-results\\<stamp>\\
   report.md, results.json, samples.csv, submission.json
@@ -37,14 +38,15 @@ import subprocess
 import sys
 import time
 import urllib.error
-import urllib.parse
 import urllib.request
-import webbrowser
 from datetime import datetime, timezone
 
-BENCH_VERSION = "1.0.3"
+BENCH_VERSION = "1.1.0"
 SCHEMA = 1
 REPO = "FirstEverTech/Strata-AVX-Installer"
+# one line: the .../exec URL of the Apps Script web app that adds results to the issue
+ENDPOINT_URL = "https://raw.githubusercontent.com/%s/main/data/strata-benchmark-endpoint.txt" % REPO
+RESULTS_URL = "https://github.com/%s/issues/1" % REPO
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SIZES = {"1k": 1024, "8k": 8192, "32k": 32768}
@@ -315,8 +317,11 @@ def main():
     ap.add_argument("--mode", choices=sorted(MODES), default="quick")
     ap.add_argument("--timeout", type=float, default=1800.0, help="per request, seconds")
     ap.add_argument("--out", default=os.path.join(HERE, "benchmark-results"))
-    ap.add_argument("--submit", action="store_true", help="copy the result and open the GitHub submission form")
-    ap.add_argument("--yes", action="store_true", help="do not ask before opening the browser")
+    ap.add_argument("--nick", help="name shown in the public results table (default: Anonymous)")
+    pub = ap.add_mutually_exclusive_group()
+    pub.add_argument("--publish", "--submit", dest="publish", action="store_true", default=None,
+                     help="publish the result without asking")
+    pub.add_argument("--no-publish", dest="publish", action="store_false", help="keep the result local")
     a = ap.parse_args()
 
     api = Api(a.host, a.port, a.api_key, a.timeout)
@@ -333,6 +338,8 @@ def main():
         return 2
     print("Strata AVX benchmark %s, mode %s" % (BENCH_VERSION, a.mode))
     print("Model: %s, context: %s" % (model, ctx))
+
+    nick, publish = ask_publish(a.nick, a.publish)
 
     sizes, n_cold, n_warm = MODES[a.mode]
     try:
@@ -437,45 +444,57 @@ def main():
     print(make_report(res))
     print("Elapsed: %d s. Saved to: %s" % (elapsed, folder))
 
-    if a.submit:
-        submit(res, os.path.join(folder, "submission.json"), a.yes)
+    if publish:
+        submit(res, nick, os.path.join(folder, "submission.json"))
     return 0
 
 
-def to_clipboard(text):
-    try:
-        if os.name == "nt":
-            cmd = ["clip"]
-        elif sys.platform == "darwin":
-            cmd = ["pbcopy"]
-        else:
-            cmd = ["xclip", "-selection", "clipboard"]
-        subprocess.run(cmd, input=text.encode("ascii"), check=True, timeout=10)
-        return True
-    except Exception:
-        return False
-
-
-def submit(res, path, assume_yes):
-    text = open(path, "r", encoding="ascii").read()
+def ask_publish(nick, publish):
+    """Both questions are asked before the test starts, so it can run unattended."""
+    interactive = sys.stdin is not None and sys.stdin.isatty()
+    if publish is None:
+        publish = False
+        if interactive:
+            print("")
+            print("The result can be added to the public list: %s" % RESULTS_URL)
+            print("Sent: nick, hardware, software versions, model and speeds.")
+            try:
+                publish = input("Publish the result on GitHub? [Y/n]: ").strip().lower() not in ("n", "no")
+            except EOFError:
+                publish = False
+    if publish and nick is None and interactive:
+        try:
+            nick = input("Nick / name [Enter = Anonymous]: ")
+        except EOFError:
+            nick = None
+    nick = " ".join((nick or "").split())[:32] or "Anonymous"
     print("")
-    print("Submission: %d bytes, id %s. It contains only the hardware, software and speed values above" %
-          (len(text), res["id"]))
-    print("(no host name, user name or paths).")
-    if not assume_yes:
-        if input("Copy it to the clipboard and open the GitHub form? [y/N] ").strip().lower() != "y":
-            print("Not sent. The file is: %s" % path)
-            return
-    copied = to_clipboard(text)
-    title = "Benchmark: %s | %s | %s t/s" % (res["model"]["id"], res["hw"].get("gpu") or "no GPU",
-                                           fmt(res["score"].get("decode_tps_8k")))
-    url = "https://github.com/%s/issues/new?%s" % (REPO, urllib.parse.urlencode(
-        {"template": "benchmark.yml", "title": title}))
-    if copied:
-        print("Copied. Paste it into the form field and press Submit new issue.")
-    else:
-        print("Clipboard unavailable. Open this file and paste its content into the form: %s" % path)
-    webbrowser.open(url)
+    return nick, publish
+
+
+def submit(res, nick, path):
+    print("")
+    if not res["score"].get("decode_tps_8k") or not res["score"].get("prefill_tps_8k"):
+        print("Not published: the 8k test has no complete result.")
+        return
+    try:
+        with urllib.request.urlopen(ENDPOINT_URL, timeout=15) as r:
+            url = r.read().decode("utf-8-sig").strip()
+        if not url.startswith("https://script.google.com/"):
+            raise ValueError("invalid endpoint address")
+        body = json.dumps(dict(res, nick=nick)).encode("utf-8")
+        req = urllib.request.Request(url, data=body, method="POST",
+                                     headers={"Content-Type": "application/json"})
+        print("Publishing as %s ..." % nick, flush=True)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            reply = json.loads(r.read().decode("utf-8"))
+        if not reply.get("ok"):
+            raise RuntimeError(reply.get("error") or "rejected by the server")
+    except Exception as e:
+        print("Not published (%s: %s)" % (type(e).__name__, e))
+        print("The result is saved in: %s" % path)
+        return
+    print("Published: %s" % RESULTS_URL)
 
 
 if __name__ == "__main__":
