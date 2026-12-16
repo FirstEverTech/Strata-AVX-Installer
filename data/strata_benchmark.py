@@ -8,22 +8,11 @@ served by a running Strata server (OpenAI-compatible API, default port 8080).
 Standard library only. Speeds come from the engine's own clock (`timings` in
 the non-streaming reply), not from network timing.
 
-Phases per context size (1k / 8k / 32k tokens):
-  (a discarded warm-up request runs first)
-  cold  - prompt starts with a random nonce, so no prefix is cached;
-          gives prefill t/s and decode t/s at that context depth
-  warm  - the same prompt again; gives decode t/s with a warm cache and the
-          prompt processing time that remains (cache_n shows what was reused)
-
 Usage (from a terminal, with the model already running):
   <build>\\terminal\\.venv\\Scripts\\python.exe strata_benchmark.py
   ... strata_benchmark.py --mode full
   ... strata_benchmark.py --nick John --publish
   ... strata_benchmark.py --no-publish
-
-Output (next to this script): benchmark-results\\<stamp>\\
-  report.md, results.json, samples.csv, submission.json
-and one line appended to benchmark-results\\history.csv
 """
 import argparse
 import csv
@@ -44,19 +33,17 @@ from datetime import datetime, timezone
 BENCH_VERSION = "1.1.0"
 SCHEMA = 1
 REPO = "FirstEverTech/Strata-AVX-Installer"
-# one line: the .../exec URL of the Apps Script web app that adds results to the issue
 ENDPOINT_URL = "https://raw.githubusercontent.com/%s/main/data/strata-benchmark-endpoint.txt" % REPO
 RESULTS_URL = "https://github.com/%s/issues/1" % REPO
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 SIZES = {"1k": 1024, "8k": 8192, "32k": 32768}
 MODES = {
-    # sizes, cold runs, warm runs
     "quick": (["1k", "8k"], 2, 2),
     "full": (["1k", "8k", "32k"], 3, 3),
 }
-GEN_TOKENS = 96          # requested output length per run
-MIN_DECODED = 32         # runs that produce fewer tokens are flagged and ignored for decode stats
+GEN_TOKENS = 96
+MIN_DECODED = 32
 TASK = "Write a long, detailed essay about the history of computing."
 
 _VOCAB = ("system memory kernel buffer thread socket process register cache "
@@ -65,6 +52,225 @@ _VOCAB = ("system memory kernel buffer thread socket process register cache "
           "packet stream queue signal clock cycle branch fetch decode issue "
           "retire block page table index hash tree graph node edge path route "
           "field record column row query plan scan join merge sort split").split()
+
+
+# ---------------------------------------------------------------- WinAPI console (black background + banner)
+
+_ISATTY = bool(getattr(sys.stdout, "isatty", lambda: False)())
+_win = None
+if os.name == "nt" and _ISATTY:
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class COORD(ctypes.Structure):
+            _fields_ = [("X", wintypes.SHORT), ("Y", wintypes.SHORT)]
+
+        class SMALL_RECT(ctypes.Structure):
+            _fields_ = [("Left", wintypes.SHORT), ("Top", wintypes.SHORT),
+                        ("Right", wintypes.SHORT), ("Bottom", wintypes.SHORT)]
+
+        class CONSOLE_SCREEN_BUFFER_INFO(ctypes.Structure):
+            _fields_ = [("dwSize", COORD), ("dwCursorPosition", COORD),
+                        ("wAttributes", wintypes.WORD), ("srWindow", SMALL_RECT),
+                        ("dwMaximumWindowSize", COORD)]
+
+        k32 = ctypes.windll.kernel32
+        STD_OUTPUT_HANDLE = -11
+        h_out = k32.GetStdHandle(STD_OUTPUT_HANDLE)
+        _win = (k32, h_out, COORD, CONSOLE_SCREEN_BUFFER_INFO)
+    except Exception:
+        _win = None
+
+FG_WHITE = 0x0007   # gray/white on black (default)
+FG_BRIGHT = 0x000F  # bright white on black
+FG_YELLOW = 0x000E
+FG_GREEN = 0x000A
+FG_CYAN = 0x000B
+FG_RED = 0x000C
+BG_BLUE = 0x0010    # dark blue background bit
+ATTR_BLUE_WHITE = 0x001F
+ATTR_BLACK_WHITE = 0x000F
+ATTR_BLACK_GRAY = 0x0008
+
+
+def _fill_attr(count, attr, start=0):
+    if not _win:
+        return
+    k32, h_out, COORD, _ = _win
+    import ctypes
+    written = ctypes.wintypes.DWORD(0)
+    c = COORD(start, 0)
+    k32.FillConsoleOutputAttribute(h_out, attr, count, c, ctypes.byref(written))
+
+
+def _fill_chars(char, count, start=0):
+    if not _win:
+        return
+    k32, h_out, COORD, _ = _win
+    import ctypes
+    written = ctypes.wintypes.DWORD(0)
+    c = COORD(start, 0)
+    k32.FillConsoleOutputCharacterW(h_out, ctypes.wintypes.WCHAR(char), count, c, ctypes.byref(written))
+
+
+def _set_attr(attr):
+    if not _win:
+        return
+    k32, h_out, _, _ = _win
+    k32.SetConsoleTextAttribute(h_out, attr)
+
+
+def _paint_entire_screen_black():
+    if not _win:
+        return
+    k32, h_out, COORD, INFO = _win
+    import ctypes
+    info = INFO()
+    if not k32.GetConsoleScreenBufferInfo(h_out, ctypes.byref(info)):
+        return
+    cells = info.dwSize.X * info.dwSize.Y
+    _fill_attr(cells, 0x0000)
+    _fill_chars(" ", cells)
+    _fill_attr(cells, ATTR_BLACK_WHITE)
+    k32.SetConsoleCursorPosition(h_out, COORD(0, 0))
+
+
+def _paint_row_blue(row_y, width):
+    if not _win:
+        return
+    k32, h_out, COORD, _ = _win
+    import ctypes
+    written = ctypes.wintypes.DWORD(0)
+    k32.FillConsoleOutputAttribute(h_out, ATTR_BLUE_WHITE, width, COORD(0, row_y), ctypes.byref(written))
+
+
+def _write_banner_line(row_y, text, fg_attr=FG_WHITE):
+    if not _win:
+        sys.stdout.write(text + "\n")
+        return
+    k32, h_out, COORD, _ = _win
+    import ctypes
+    written = ctypes.wintypes.DWORD(0)
+    k32.SetConsoleCursorPosition(h_out, COORD(0, row_y))
+    attr = BG_BLUE | (fg_attr & 0x0F)
+    _paint_row_blue(row_y, len(text))
+    k32.SetConsoleTextAttribute(h_out, attr)
+    k32.WriteConsoleW(h_out, text, len(text), ctypes.byref(written), None)
+    k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+
+
+def _row(text, inner=71):
+    t = text[:inner]
+    left = (inner - len(t)) // 2
+    return ("**" + ((" " * left) + t).ljust(inner) + "**")
+
+
+def _write_colored_segment(text, attr):
+    if _win:
+        k32, h_out, _, _ = _win
+        import ctypes
+        written = ctypes.wintypes.DWORD(0)
+        k32.SetConsoleTextAttribute(h_out, attr)
+        k32.WriteConsoleW(h_out, text, len(text), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+    else:
+        sys.stdout.write(text)
+    sys.stdout.flush()
+
+
+def show_banner():
+    _paint_entire_screen_black()
+    rows = [
+        ("/" + "*" * 73, FG_WHITE),
+        (_row("STRATA AVX - LOCAL LLM ON YOUR OWN PC"), FG_BRIGHT),
+        (_row("-" * 69), FG_BRIGHT),
+        (_row(""), FG_BRIGHT),
+        (_row("STRATA AVX BENCHMARK - v%s" % BENCH_VERSION), FG_YELLOW),
+        (_row(""), FG_BRIGHT),
+        (_row("Author: Marcin Grygiel / GitHub.com/FirstEverTech"), FG_GREEN),
+        (_row(""), FG_BRIGHT),
+        (_row("Builds Strata for AVX CPUs and runs local GGUF models offline."), FG_BRIGHT),
+        (_row("Measures prompt and generation speed, publishes nothing by default."), FG_BRIGHT),
+        (_row("Use at your own risk."), FG_BRIGHT),
+        (_row(""), FG_BRIGHT),
+        (("*" * 73) + "/", FG_WHITE),
+    ]
+    for y, (text, fg) in enumerate(rows):
+        _write_banner_line(y, text, fg)
+    if _win:
+        k32, h_out, COORD, _ = _win
+        k32.SetConsoleCursorPosition(h_out, COORD(0, len(rows)))
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+    sys.stdout.flush()
+
+
+def show_info_box(model, mode, ctx, out_dir):
+    bar = " " + ("=" * 73)
+    _write_colored_segment("\n" + bar + "\n", FG_GREEN)
+    _write_colored_segment(" [MODEL]     ", FG_GREEN)
+    _write_colored_segment("%s\n\n" % model, ATTR_BLACK_WHITE)
+    _write_colored_segment(" [MODE]      ", FG_BRIGHT)
+    _write_colored_segment("%s\n" % mode, FG_CYAN)
+    _write_colored_segment(" [CONTEXT]   ", FG_BRIGHT)
+    _write_colored_segment("%s tokens\n" % (ctx if ctx is not None else "n/a"), ATTR_BLACK_WHITE)
+    _write_colored_segment(" [RESULTS]   ", FG_BRIGHT)
+    _write_colored_segment("%s\n\n" % out_dir, ATTR_BLACK_WHITE)
+    _write_colored_segment(" [EXIT]      ", FG_BRIGHT)
+    _write_colored_segment("Close this window (or press Ctrl+C) to stop the benchmark.\n", ATTR_BLACK_GRAY)
+    _write_colored_segment(bar + "\n", FG_GREEN)
+
+
+def _write_bracket(tag, text, tag_attr=FG_CYAN, text_attr=ATTR_BLACK_WHITE, newline=False):
+    tail = "\n" if newline else ""
+    if _win:
+        k32, h_out, _, _ = _win
+        import ctypes
+        written = ctypes.wintypes.DWORD(0)
+        k32.SetConsoleTextAttribute(h_out, tag_attr)
+        head = " [" + tag + "]"
+        k32.WriteConsoleW(h_out, head, len(head), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, text_attr)
+        rest = "  " + text + tail
+        k32.WriteConsoleW(h_out, rest, len(rest), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+        sys.stdout.flush()
+    else:
+        sys.stdout.write(" [%s]  %s%s" % (tag, text, tail))
+        sys.stdout.flush()
+
+
+def _write_tagline(tag, text, tag_attr=FG_WHITE, text_attr=ATTR_BLACK_WHITE, newline=False):
+    tail = "\n" if newline else ""
+    if _win:
+        k32, h_out, _, _ = _win
+        import ctypes
+        written = ctypes.wintypes.DWORD(0)
+        k32.SetConsoleTextAttribute(h_out, tag_attr)
+        head = " [" + tag + "]"
+        k32.WriteConsoleW(h_out, head, len(head), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, text_attr)
+        rest = "  " + text + tail
+        k32.WriteConsoleW(h_out, rest, len(rest), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+        sys.stdout.flush()
+    else:
+        sys.stdout.write(" [%s]  %s%s" % (tag, text, tail))
+        sys.stdout.flush()
+
+
+def _status_line(text):
+    _write_bracket(" .. ", text, newline=True)
+
+
+def _read_answer():
+    if sys.stdin is not None and sys.stdin.isatty():
+        try:
+            return input()
+        except EOFError:
+            return ""
+    line = sys.stdin.readline() if sys.stdin is not None else ""
+    return line.rstrip("\r\n")
 
 
 # ---------------------------------------------------------------- HTTP
@@ -110,7 +316,7 @@ class Api:
             "source": "engine" if tm else "wall",
         }
         if out["decode_tps"] is None and out["completion_tokens"] and wall > 0:
-            out["decode_tps"] = out["completion_tokens"] / wall   # fallback, includes prefill
+            out["decode_tps"] = out["completion_tokens"] / wall
             out["source"] = "wall"
         return out
 
@@ -132,7 +338,6 @@ def new_nonce():
 
 
 def calibrate(api, model):
-    """Tokens per filler word, measured on this model's tokenizer."""
     base = api.chat(model, build_messages(new_nonce(), 0), 1)["prompt_tokens"]
     w = 600
     big = api.chat(model, build_messages(new_nonce(), w), 1)["prompt_tokens"]
@@ -170,7 +375,6 @@ def detect_hardware():
             ms.dwLength = ctypes.sizeof(MS)
             ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms))
             hw["ram_gb"] = round(ms.ullTotalPhys / 1024 ** 3)
-            # IsProcessorFeaturePresent: 39 = AVX, 40 = AVX2, 41 = AVX-512F (constants from memory)
             f = ctypes.windll.kernel32.IsProcessorFeaturePresent
             hw["isa"] = "AVX512" if f(41) else "AVX2" if f(40) else "AVX" if f(39) else "no AVX"
         except Exception:
@@ -191,7 +395,6 @@ def detect_hardware():
 
 
 def load_hardware_json():
-    """hardware.json written by the installer: {"hw": {...}, "sw": {...}, "model": {...}}."""
     path = os.path.join(HERE, "hardware.json")
     try:
         with open(path, "r", encoding="utf-8-sig") as f:
@@ -207,8 +410,32 @@ def med(v):
     return round(statistics.median(v), 2) if v else None
 
 
+def _print_run_line(label, kind, i, prompt_tokens, cache_n, prompt_tps, decode_tps, ok):
+    """Wypisuje linię wyniku: 1 spacja, nawias cold=cyan / warm=czerwony,
+    'prom' i 'cach' skrócone o 2 znaki, żeby nie łamało się w oknie 80 kolumn."""
+    tag = "[%s %s %d]" % (label, kind, i)
+    bracket_attr = FG_CYAN if kind == "cold" else FG_RED
+    rest = " prom %s t (cach %s), prefill %s t/s, decode %s t/s%s" % (
+        prompt_tokens, cache_n,
+        "-" if prompt_tps is None else "%.1f" % prompt_tps,
+        "-" if decode_tps is None else "%.1f" % decode_tps,
+        "" if ok else "  (too few tokens, ignored)")
+    if _win:
+        k32, h_out, _, _ = _win
+        import ctypes
+        written = ctypes.wintypes.DWORD(0)
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+        k32.WriteConsoleW(h_out, " ", 1, ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, bracket_attr)
+        k32.WriteConsoleW(h_out, tag, len(tag), ctypes.byref(written), None)
+        k32.SetConsoleTextAttribute(h_out, ATTR_BLACK_WHITE)
+        k32.WriteConsoleW(h_out, rest + "\n", len(rest) + 1, ctypes.byref(written), None)
+        sys.stdout.flush()
+    else:
+        print(" " + tag + rest, flush=True)
+
+
 def run_size(api, model, label, target, base, tpw, n_cold, n_warm, samples):
-    """Returns the per-size summary dict, or {"skipped": reason}."""
     words = int((target - base) / tpw)
     runs = []
 
@@ -217,11 +444,8 @@ def run_size(api, model, label, target, base, tpw, n_cold, n_warm, samples):
         row = dict(r, size=label, kind=kind, index=i, ok=ok)
         samples.append(row)
         runs.append(row)
-        print("  [%s %s %d] prompt %s t (cache %s), prefill %s t/s, decode %s t/s%s" % (
-            label, kind, i, r["prompt_tokens"], r["cache_n"],
-            "-" if r["prompt_tps"] is None else "%.1f" % r["prompt_tps"],
-            "-" if r["decode_tps"] is None else "%.1f" % r["decode_tps"],
-            "" if ok else "  (too few tokens, ignored)"), flush=True)
+        _print_run_line(label, kind, i, r["prompt_tokens"], r["cache_n"],
+                        r["prompt_tps"], r["decode_tps"], ok)
 
     last_messages = None
     try:
@@ -309,6 +533,52 @@ def make_report(res):
     return "\n".join(L)
 
 
+def _print_console_report(res, folder, elapsed):
+    """Konsolowe podsumowanie wg wymaganego układu i kolorów."""
+    m, hw, sw = res["model"], res["hw"], res["sw"]
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+    _write_colored_segment(" # Strata AVX Benchmark\n", ATTR_BLACK_WHITE)
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+    _write_colored_segment(" - Date (UTC): %s\n" % res["date"], FG_YELLOW)
+    _write_colored_segment(" - Model: %s (quant %s)\n" % (m.get("id"), fmt(m.get("quant"))), FG_YELLOW)
+    _write_colored_segment(" - Context window (configured): %s\n" % fmt_context(m.get("context")), FG_YELLOW)
+    _write_colored_segment(" - CPU: %s (%s)\n" % (fmt(hw.get("cpu")), fmt(hw.get("isa"))), FG_YELLOW)
+    _write_colored_segment(" - GPU: %s, %s MB, driver %s, CC %s\n" % (
+        fmt(hw.get("gpu")), fmt(hw.get("vram_mb")), fmt(hw.get("driver")), fmt(hw.get("cc"))), FG_YELLOW)
+    _write_colored_segment(" - RAM: %s GB, OS: %s\n" % (fmt(hw.get("ram_gb")), fmt(hw.get("os"))), FG_YELLOW)
+    _write_colored_segment(" - Strata %s, engine %s, installer %s\n" % (
+        fmt(sw.get("strata")), fmt(sw.get("engine")), fmt(sw.get("installer"))), FG_YELLOW)
+    _write_colored_segment(" - Benchmark %s, mode %s, speeds from the %s clock\n" % (
+        BENCH_VERSION, res["mode"], res.get("timing_source")), FG_YELLOW)
+    _write_colored_segment("   (decode = generated tokens /  engine decode time)\n", FG_YELLOW)
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+    # Tabela wg nowego układu (kolumny z jednostkami), cała zielona
+    _write_colored_segment(" | Siz | Prom | Prefill    | Pre.   | Decode   | Min-Max    | Warm | Run |\n", FG_GREEN)
+    _write_colored_segment(" |-----|------|------------|--------|----------|------------|------|-----|\n", FG_GREEN)
+    for label, r in res["results"].items():
+        if "skipped" in r:
+            _write_colored_segment(" | %s | skipped: %s | | | | | | |\n" % (label, r["skipped"]), FG_GREEN)
+            continue
+        prefill_cell = ("%s t/s" % fmt(r["prefill_tps"])).ljust(10)
+        pre_s_cell = ("%s s" % fmt(r["prefill_s"])).rjust(6)
+        decode_cell = ("%s t/s" % fmt(r["decode_tps"])).ljust(8)
+        warm_val = fmt(r["warm_prompt_ms"], 0)
+        runs_val = str(r["n"])
+        warm_cell = (" %s " % warm_val).center(4)
+        runs_cell = (" %s " % runs_val).center(3)
+        _write_colored_segment(" | %-3s | %4s | %-10s | %s | %-8s | %-10s | %s | %s |\n" % (
+            label, fmt(r["prompt_tokens"], 0), prefill_cell, pre_s_cell,
+            decode_cell, "%s-%s" % (fmt(r["decode_min"]), fmt(r["decode_max"])),
+            warm_cell, runs_cell), FG_GREEN)
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+    sc = res["score"]
+    _write_colored_segment(" Score: decode %s t/s @ 8k, prefill %s t/s @ 8k.  Elapsed: %d s.\n" % (
+        fmt(sc.get("decode_tps_8k")), fmt(sc.get("prefill_tps_8k")), elapsed), FG_YELLOW)
+    short_dir = os.path.join(os.path.basename(os.path.dirname(folder)), os.path.basename(folder))
+    _write_colored_segment(" Saved to: \\%s\n" % short_dir, ATTR_BLACK_GRAY)
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Strata AVX benchmark %s" % BENCH_VERSION)
     ap.add_argument("--host", default="127.0.0.1")
@@ -336,49 +606,44 @@ def main():
     if not model:
         print("The server lists no model.")
         return 2
-    print("Strata AVX benchmark %s, mode %s" % (BENCH_VERSION, a.mode))
-    print("Model: %s, context: %s" % (model, ctx))
 
-    nick, publish = ask_publish(a.nick, a.publish)
+    nick, publish = ask_publish(a.nick, a.publish, model, a.mode, ctx, a.out)
 
     sizes, n_cold, n_warm = MODES[a.mode]
     try:
-        print("Warm-up and calibration ...", flush=True)
+        _status_line("Warm-up and calibration ...")
         api.chat(model, [{"role": "user", "content": "Hi"}], 8)
         base, tpw = calibrate(api, model)
     except Exception as e:
         print("Failed: %s" % e)
         return 2
 
-    # Discarded full-size warm-up: the first long request after a start is slower (decode ~64 vs ~115 t/s seen on 1.0.0)
     try:
-        print("Warm-up (discarded) ...", flush=True)
+        _status_line("Warm-up (discarded) ...")
         api.chat(model, build_messages(new_nonce(), int((SIZES["1k"] - base) / tpw)), GEN_TOKENS)
     except Exception as e:
         print("Warm-up failed: %s" % e)
         return 2
 
+    print("", flush=True)
     samples, results = [], {}
     t_start = time.time()
     for label in sizes:
         target = SIZES[label]
         if ctx and target + GEN_TOKENS + 64 > int(ctx):
             results[label] = {"skipped": "context %s is too small" % ctx}
-            print("  [%s] skipped: context %s is too small" % (label, ctx))
+            print(" [%s] skipped: context %s is too small" % (label, ctx))
             continue
         results[label] = run_size(api, model, label, target, base, tpw, n_cold, n_warm, samples)
         if "skipped" in results[label]:
-            print("  [%s] skipped: %s" % (label, results[label]["skipped"]))
+            print(" [%s] skipped: %s" % (label, results[label]["skipped"]))
     elapsed = round(time.time() - t_start)
 
-    # metadata: hardware.json (installer) overrides auto-detection
     hj = load_hardware_json()
     hw = detect_hardware()
     hw.update({k: v for k, v in (hj.get("hw") or {}).items() if v is not None})
     sw = dict(hj.get("sw") or {})
     if not sw.get("strata"):
-        # fallback: take the Strata version from the build folder name
-        # (C:\AI\Strata-<version>-avx-cuda-<cuda>) that sits next to the data folder
         best = None
         try:
             for d in os.listdir(os.path.dirname(os.path.dirname(HERE))):
@@ -394,7 +659,7 @@ def main():
     mdl = {"id": model, "quant": None, "context": ctx}
     mdl.update({k: v for k, v in (hj.get("model") or {}).items() if v is not None})
     if ctx:
-        mdl["context"] = int(ctx)  # what the server runs with now; hardware.json can be out of date
+        mdl["context"] = int(ctx)
 
     r8 = results.get("8k") or {}
     now = datetime.now(timezone.utc)
@@ -440,35 +705,36 @@ def main():
         w.writerow([res["date"], model, a.mode, hw.get("gpu"), hw.get("cpu"), sw.get("strata"),
                     res["score"]["decode_tps_8k"], res["score"]["prefill_tps_8k"], res["id"], mdl.get("context")])
 
-    print("")
-    print(make_report(res))
-    print("Elapsed: %d s. Saved to: %s" % (elapsed, folder))
+    _print_console_report(res, folder, elapsed)
 
     if publish:
         submit(res, nick, os.path.join(folder, "submission.json"))
     return 0
 
 
-def ask_publish(nick, publish):
-    """Both questions are asked before the test starts, so it can run unattended."""
-    interactive = sys.stdin is not None and sys.stdin.isatty()
+def ask_publish(nick, publish, model, mode, ctx, out_dir):
+    _paint_entire_screen_black()
+    show_banner()
+    _set_attr(ATTR_BLACK_WHITE)
+    show_info_box(model, mode.capitalize(), ctx, out_dir)
+
+    # pusty wiersz między zieloną ramką a [SENT]
+    _write_colored_segment("\n", ATTR_BLACK_WHITE)
+    _write_tagline("SENT", "Nick, hardware, software versions, model and speeds.\n",
+                   tag_attr=FG_CYAN, text_attr=ATTR_BLACK_WHITE)
+
     if publish is None:
         publish = False
-        if interactive:
-            print("")
-            print("The result can be added to the public list: %s" % RESULTS_URL)
-            print("Sent: nick, hardware, software versions, model and speeds.")
-            try:
-                publish = input("Publish the result on GitHub? [Y/n]: ").strip().lower() not in ("n", "no")
-            except EOFError:
-                publish = False
-    if publish and nick is None and interactive:
-        try:
-            nick = input("Nick / name [Enter = Anonymous]: ")
-        except EOFError:
-            nick = None
+        _write_bracket(" .. ", "Publish the result on GitHub? [Y/N]: ")
+        answer = _read_answer().strip().lower()
+        publish = answer in ("y", "yes", "")
+
+    if publish and nick is None:
+        _write_tagline("LINK", RESULTS_URL + "\n", tag_attr=FG_BRIGHT, text_attr=ATTR_BLACK_GRAY)
+        _write_tagline("NICK", "   Your nick/name [Enter = Anonymous]: ", tag_attr=FG_BRIGHT)
+        nick = _read_answer()
+
     nick = " ".join((nick or "").split())[:32] or "Anonymous"
-    print("")
     return nick, publish
 
 
