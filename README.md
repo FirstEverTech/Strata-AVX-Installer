@@ -49,6 +49,31 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 
 > **Important:** AVX compatibility does not mean that every CPU-only operation is accelerated. CPU-side work, memory bandwidth, PCIe transfer speed, available RAM and GPU VRAM all affect performance. Upstream Strata labels the older-CPU build experimental.
 
+## 💖 Support This Project
+
+**Strata AVX Installer** is free and open-source — maintained by a single developer.  
+The model database requires constant updates, compatibility testing across hardware generations is ongoing, and new features are always in development.
+
+[![Patreon](https://img.shields.io/badge/Patreon-Patron-F96854?style=for-the-badge&logo=patreon)](https://www.patreon.com/c/firstevertech/membership)[![GitHub Sponsors](https://img.shields.io/badge/GitHub-Sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors)](https://github.com/sponsors/FirstEverTech)[![PayPal](https://img.shields.io/badge/PayPal-Donate-00457C?style=for-the-badge&logo=paypal)](https://www.paypal.com/donate/?hosted_button_id=48VGDSCNJAPTJ)[![Buy Me a Coffee](https://img.shields.io/badge/Coffee-Donate-FFDD00?style=for-the-badge&logo=buymeacoffee)](https://buymeacoffee.com/firstevertech)[![Ko-fi](https://img.shields.io/badge/Ko--fi-Donate-FF5E5B?style=for-the-badge&logo=kofi)](https://ko-fi.com/firstever)
+
+If this tool saved you time, improved device identification, or helped keep older hardware running — consider supporting development. 🎯 **[Follow on Patreon for free](https://www.patreon.com/FirstEverTech)** — stay updated on new releases and development progress.  
+
+## 🏢 Sponsors
+*No sponsors yet — [be the first and add your company ad!](https://www.patreon.com/c/firstevertech/membership)*
+
+## ❤️ Supporters
+
+A huge thank you to all our supporters – your contributions make a real difference.  
+Your name could be here too. Every bit helps cover development costs and ensures these tools continue to improve.
+<!-- SUPPORTERS_START -->
+- *(supporters list in profile repository)*
+<!-- SUPPORTERS_END -->
+
+## ⭐ Stars
+If this project helped you, please click the "Star" button at the top of this page on GitHub.  
+
+![Star History](assets/stars-graph.svg)
+
 ---
 
 <a id="table_of_contents"></a>
@@ -56,6 +81,7 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 
 1. [**Table of Contents**](#table_of_contents)  
 2. [**Project Status**](#project-status)  
+   2.1 [Release Highlights](#release-highlights)  
 3. [**Key Features**](#key-features)  
    3.1 [Automated Build Environment](#automated-build-environment)  
    3.2 [AVX-Only Engine Build](#avx-only-engine-build)  
@@ -85,13 +111,13 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
    8.8 [Launch](#launch)  
 9. [**Installation Layout**](#installation-layout)  
 10. [**Performance**](#performance)  
-   10.1 [Maintainer-Reported Result](#maintainer-reported-result)  
-   10.2 [Context Size vs Speed](#context-vs-speed)  
+    10.1 [Maintainer-Reported Result](#maintainer-reported-result)  
+    10.2 [Context Size vs Speed](#context-vs-speed)  
 11. [**Models**](#model-variants-explained)  
-   11.1 [Model Database](#model-database)  
-   11.2 [Reading the File Names](#reading-the-file-names)  
-   11.3 [AVX1 Kernels](#avx1-kernels)  
-   11.4 [Custom Models and Manual Download](#custom-models)  
+    11.1 [Model Database](#model-database)  
+    11.2 [Reading the File Names](#reading-the-file-names)  
+    11.3 [AVX1 Kernels](#avx1-kernels)  
+    11.4 [Custom Models and Manual Download](#custom-models)  
 12. [**Security and Verification**](#security-and-verification)  
 13. [**Current Scope**](#current-scope-and-future-model-support)  
 14. [**Frequently Asked Questions**](#frequently-asked-questions)  
@@ -126,6 +152,36 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 | Default API port | 8080 |
 
 Latest maintainer setup: Strata **v0.2.31**, CUDA Toolkit **13.5** (2026-12-15). Newer Strata releases are picked up automatically and are not validated in advance.
+
+[↑ Back to top](#top)
+
+---
+
+<a id="release-highlights"></a>
+### 2.1 Release Highlights
+
+**v2026.12.0001** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0001)
+
+### 🆕 **First Release**
+- **Strata AVX Installer** — automated Windows setup of the [Strata](https://github.com/Niko1221/Strata) inference engine for CPUs with AVX but without AVX2. Builds the `q4_lite` engine with `STRATA_ISA_FLOOR=avx` and NVIDIA CUDA, downloads and prepares Qwen4-35B-A3B GGUF models, writes run configurations, creates desktop shortcuts and adds a notification-area (tray) menu.
+
+### ✨ **Features**
+- **Model database loaded from `data/gguf-llms-latest.md`** — models can be added without a new installer release; a built-in two-model list is the offline fallback.
+- **Universal Intel style screens** — 7-screen installer flow with `[PASS]` / `[WARN]` / `[FAIL]` / `[ .. ]` status lines, self-hash verification and credits screen.
+- **Launcher rewritten as `launch.ps1`** — colour-coded loading progress and a readiness box with the Chat and API endpoints.
+- **Tray menu** — start/stop a model (a running one is closed first), live status (`[MODEL]`, `[CHAT]`, `[API]`, `[CONTEXT]`, `[IMAGES]`, `[WEB]`, `[FILES]`), benchmark, Startup with Windows. Skip it with `-NoTray`.
+- **Context window** — own screen (7 screens in total); choices from 64K to 1M or a custom value; applies to all installed models and can be changed later in the tray menu `[CONTEXT]` (a running model is closed and reloaded).
+- **Benchmark** — `Run LLM Benchmark` in the tray menu runs `strata_benchmark.py`; the script is downloaded from `data/strata_benchmark.py` (the built-in copy is the offline fallback).
+- **Update** — `Update Strata AVX` (or `-Update`) reinstalls into the same folder with the installed models and the newest Strata release, without prompts; at the end it asks whether to delete the previous build folder(s).
+
+### 🩹 **Bugfix**
+- **Fixed: duplicate `-Debug` switch** — `-Debug` is handled via the common parameter (`DebugPreference`), fixing the "parameter defined multiple times" error.
+- **Fixed: existing model files that differ from the current Hugging Face file** — kept with a warning instead of aborting (Strata pins an older revision).
+- **Fixed: models whose list entry has no picture file** — get the default `mmproj-BF16.gguf`.
+- **Fixed: a file already on disk with the same SHA-256 under another name** — linked instead of downloaded again (shard 2 of another quant).
+- **Fixed: missing Hugging Face icon** — the file in the repository is `hugging-face.ico`.
+- **Fixed: clipped buttons of the "Remove installed models" window.**
+- **Fixed: `stars-graph.py` date-axis tick bug** — `FixedLocator` is in `matplotlib.ticker`, not `matplotlib.dates`; the branch runs only when the first star is less than 32 days old.
 
 [↑ Back to top](#top)
 
@@ -208,9 +264,7 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 
 `Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.1.0) against the running model. From a terminal:
 
-```powershell
-<build folder>\terminal\.venv\Scripts\python.exe C:\AI\Strata-data\files\strata_benchmark.py --mode full
-```
+    <build folder>\terminal\.venv\Scripts\python.exe C:\AI\Strata-data\files\strata_benchmark.py --mode full
 
 - `quick` (default): 1k and 8k prompts; `full`: 1k, 8k and 32k.
 - Output in `benchmark-results\<stamp>\`: `report.md` (includes the configured context window), `results.json`, `samples.csv`, `submission.json`; one line is appended to `history.csv`.
@@ -240,15 +294,15 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 <a id="application-overview"></a>
 ## 🖼️ **4. Application Overview**
 
-| Screen | Operation |
-|---|---|
-| 1/7 | Windows check, GitHub connectivity, script self-hash, installer version check |
-| 2/7 | GPU, RAM, CPU and PCIe check; install folder (`INSTALLATION PATH`) and free space |
-| 3/7 | Model selection: numbers, `[A]` all, `[R]` reinstall, `[S]` skip the models; disk space check for the choice |
-| 4/7 | Context window; `READY FOR INSTALLATION` (Enter = start, Ctrl+C = cancel) |
-| 5/7 | Git, Python, Visual Studio Build Tools, CUDA Toolkit |
-| 6/7 | Strata sources, `q4_lite` engine, Python environment, picture reader |
-| 7/7 | Model download and preparation, run configurations, launcher, shortcuts, tray menu |
+| Phase 1 | Phase 2 | Phase 3 | Phase 4 |
+|:---------------:|:--------------:|:-------------------:|:-------------------:|
+| ![Security Check](assets/1-security.png) | ![Hardware Check](assets/2-hardware.png) | ![Model Selection](assets/3-models.png) | ![Context Window](assets/4-context.png) |
+| *Security check and update check* | *Hardware pre-check and install folder* | *Model selection and disk space check* | *Context window and start confirmation* |
+
+| Phase 5 | Phase 6 | Phase 7 | Phase 8 |
+|:---------------:|:--------------:|:-------------------:|:-------------------:|
+| ![Tools](assets/5-tools.png) | ![Engine Build](assets/6-engine.png) | ![Model Download](assets/7-models-download.png) | ![Tray Menu](assets/8-tray.png) |
+| *Git, Python, Build Tools, CUDA Toolkit* | *Strata sources, `q4_lite` engine, Python environment* | *Model download and preparation* | *Launcher, shortcuts, tray menu* |
 
 The script requests Administrator rights and elevates itself. No Windows service is installed.
 
@@ -311,23 +365,19 @@ Get `strata-avx-installer.ps1` from the [latest release](https://github.com/Firs
 
 ### 2. Run from PowerShell
 
-```powershell
-Set-ExecutionPolicy -Scope Process Bypass
-.\strata-avx-installer.ps1
-```
+    Set-ExecutionPolicy -Scope Process Bypass
+    .\strata-avx-installer.ps1
 
 ### 3. Other ways to select models
 
-```powershell
-# several models by number
-.\strata-avx-installer.ps1 -Model "1,5"
+    # several models by number
+    .\strata-avx-installer.ps1 -Model "1,5"
 
-# every model in the database, no prompts
-.\strata-avx-installer.ps1 -Model all -Auto
+    # every model in the database, no prompts
+    .\strata-avx-installer.ps1 -Model all -Auto
 
-# custom model from Hugging Face
-.\strata-avx-installer.ps1 -Model https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
-```
+    # custom model from Hugging Face
+    .\strata-avx-installer.ps1 -Model https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
 
 [↑ Back to top](#top)
 
@@ -388,15 +438,13 @@ Missing tools are installed with `winget`. Newly installed tools may not be visi
 
 The requested release of `https://github.com/Niko1221/Strata.git` is cloned and configured with:
 
-```text
--DSTRATA_ENABLE_CUDA=ON
--DSTRATA_NATIVE_EXPERTS=ON
--DSTRATA_Q6K_EXPERTS=ON
--DSTRATA_BUILD_TESTS=OFF
--DCMAKE_CUDA_ARCHITECTURES=<detected>
--DSTRATA_GEOMETRY=q4_lite
--DSTRATA_ISA_FLOOR=avx
-```
+    -DSTRATA_ENABLE_CUDA=ON
+    -DSTRATA_NATIVE_EXPERTS=ON
+    -DSTRATA_Q6K_EXPERTS=ON
+    -DSTRATA_BUILD_TESTS=OFF
+    -DCMAKE_CUDA_ARCHITECTURES=<detected>
+    -DSTRATA_GEOMETRY=q4_lite
+    -DSTRATA_ISA_FLOOR=avx
 
 <a id="python-environment-and-model-tools"></a>
 ### 8.5 Python Environment and Picture Reader
@@ -427,27 +475,25 @@ The shortcut runs `launch.ps1`, which starts Strata's Python server, opens the b
 
 With the default `-Root C:\AI`:
 
-```text
-C:\AI\
-├── Strata-<version>-avx-cuda-<cuda>\
-│   ├── Strata source checkout
-│   ├── build-q4lite\
-│   ├── terminal\.venv\
-│   ├── vision-reader\
-│   ├── <model id>.json
-│   ├── launch.ps1
-│   └── install-logs\
-│
-└── Strata-data\
-    ├── models\
-    │   ├── _shared\
-    │   └── <model id>\
-    ├── packs\
-    │   └── <model id>\
-    ├── files\          (Files tool folder, benchmark)
-    ├── tray\
-    └── icons\
-```
+    C:\AI\
+    ├── Strata-<version>-avx-cuda-<cuda>\
+    │   ├── Strata source checkout
+    │   ├── build-q4lite\
+    │   ├── terminal\.venv\
+    │   ├── vision-reader\
+    │   ├── <model id>.json
+    │   ├── launch.ps1
+    │   └── install-logs\
+    │
+    └── Strata-data\
+        ├── models\
+        │   ├── _shared\
+        │   └── <model id>\
+        ├── packs\
+        │   └── <model id>\
+        ├── files\          (Files tool folder, benchmark)
+        ├── tray\
+        └── icons\
 
 Installer log: `%ProgramData%\strata_avx_install.log`.
 
@@ -656,10 +702,8 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
 ### 2. Source code
 
-```powershell
-git clone https://github.com/FirstEverTech/Strata-AVX-Installer.git
-cd Strata-AVX-Installer
-```
+    git clone https://github.com/FirstEverTech/Strata-AVX-Installer.git
+    cd Strata-AVX-Installer
 
 A cloned copy that differs from the released file fails the self-hash check; use `-SkipVerify` for development.
 
