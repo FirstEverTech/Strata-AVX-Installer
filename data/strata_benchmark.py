@@ -731,7 +731,7 @@ def ask_publish(nick, publish, model, mode, ctx, out_dir):
 
     if publish and nick is None:
         _write_tagline("LINK", RESULTS_URL + "\n", tag_attr=FG_BRIGHT, text_attr=ATTR_BLACK_GRAY)
-        _write_tagline("NICK", "   Your nick/name [Enter = Anonymous]: ", tag_attr=FG_BRIGHT)
+        _write_tagline("NICK", "Your nick/name [Enter = Anonymous]: ", tag_attr=FG_BRIGHT)
         nick = _read_answer()
 
     nick = " ".join((nick or "").split())[:32] or "Anonymous"
