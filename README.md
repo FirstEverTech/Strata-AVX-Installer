@@ -206,7 +206,7 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 <a id="benchmark"></a>
 ### ⏱️ 3.7 Benchmark
 
-`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.0.3) against the running model. From a terminal:
+`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.1.0) against the running model. From a terminal:
 
 ```powershell
 <build folder>\terminal\.venv\Scripts\python.exe C:\AI\Strata-data\files\strata_benchmark.py --mode full
@@ -214,7 +214,8 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 
 - `quick` (default): 1k and 8k prompts; `full`: 1k, 8k and 32k.
 - Output in `benchmark-results\<stamp>\`: `report.md` (includes the configured context window), `results.json`, `samples.csv`, `submission.json`; one line is appended to `history.csv`.
-- `--submit` copies the result and opens the GitHub submission form.
+- Before the test starts, the script asks whether to publish the result and for a nick (Enter = `Anonymous`). No GitHub account is needed. Published results: [Strata AVX Benchmark Results](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1).
+- `--nick <name>`, `--publish` and `--no-publish` skip the questions.
 
 <a id="update"></a>
 ### 🔄 3.8 Update
@@ -718,6 +719,14 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 - [Model database](data/gguf-llms-latest.md)
 
 [↑ Back to top](#top)
+
+---
+
+## ⭐ Stars History
+
+<p align="center">
+  <img src="assets/stars-graph.svg" alt="Stars History">
+</p>
 
 ---
 
