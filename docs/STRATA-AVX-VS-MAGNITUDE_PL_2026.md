@@ -19,7 +19,7 @@
 
 # Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie
 
-**TL;DR: Na dokładnie tym samym Xeonie E5-1680 v2 z 2013 r. (AVX @ 4,38 GHz) + RTX 4070 Ti + 32 GB DDR3 i tych samych wagach Qwen4-35B-A3B (UD-IQ4_XS) Strata 0.2.33 osiąga 122,3 t/s dekodowania i 3867,3 t/s prefillu przy prompcie 8K (okno kontekstu 128K). Magnitude 0.3.36 osiąga 33,7 t/s dekodowania i 2141,0 t/s prefillu. Oznacza to 3,63× szybsze dekodowanie i 1,81× szybszy prefill na korzyść Straty. W czacie na żywo proste „Hi!” zajęło ~0,6 s na Stracie i ~5,3 s na Magnitude, przy porównywalnej jakości odpowiedzi obu silników.**
+**TL;DR: Na dokładnie tym samym Xeonie E5-1680 v2 z 2013 r. (AVX @ 4,38 GHz) + RTX 4070 Ti + 32 GB DDR3 i tych samych wagach Qwen4-35B-A3B (UD-IQ4_XS) Strata 0.2.33 osiąga 122,3 t/s dekodowania i 3867,3 t/s prefillu przy prompcie 8K (okno kontekstu 128K). Magnitude 0.3.36 osiąga 33,7 t/s dekodowania i 2141,0 t/s prefillu. Oznacza to 3,63× szybsze dekodowanie i 1,81× szybszy prefill na korzyść Straty. W czacie na żywo proste „Hi!” zajęło ~0,3 s na Stracie i ~5,2 s na Magnitude, przy porównywalnej jakości odpowiedzi obu silników.**
 
 ---
 
