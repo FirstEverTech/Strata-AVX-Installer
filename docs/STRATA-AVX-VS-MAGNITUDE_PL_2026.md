@@ -67,7 +67,7 @@ Testy na żywo przeprowadzono na obu silnikach w identycznych warunkach sprzęto
 
 | Prompt / Test | Strata (czas rzeczywisty) | Magnitude (czas rzeczywisty) | Uwagi o jakości i szybkości |
 |---|---:|---:|---|
-| Proste powitanie („Hi!”) | ~0,6 s | ~5,3 s | Krótka odpowiedź; na Magnitude wyraźnie dominuje opóźnienie / TTFT |
+| Proste powitanie („Hi!”) | ~0,3 s | ~5,2 s | Krótka odpowiedź; na Magnitude wyraźnie dominuje opóźnienie / TTFT |
 | Kompletny skrypt Pythona skanujący katalogi (tylko stdlib) | ~23 s (1 461 tokenów @ ~63 t/s) | ~163 s (5 945 tokenów @ ~37 t/s) | Oba silniki wygenerowały poprawny, użyteczny kod; Strata zakończyła ~7× szybciej |
 | Weekendowy plan migracji Win10→Win11 + M365 (tabela Markdown) | ~13 s (1 020 tokenów @ ~78 t/s) | ~77 s (2 482 tokenów @ ~39 t/s) | Strukturalne wyjście; obie tabele były spójne i użyteczne |
 
