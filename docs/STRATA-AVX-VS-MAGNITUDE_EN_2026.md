@@ -84,8 +84,8 @@ For full transparency, the complete unedited live test transcripts (including pr
 
 | Strata AVX (0.2.33) | Magnitude (0.3.36) |
 |:---:|:---:|
-| **Chat log:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Chat log:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
 | ![Strata 0.2.33 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Strata.png) | ![Magnitude 0.3.36 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Magnitide.png) |
+| **Chat log:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Chat log:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
 
 ### Response Quality & Cloud Reference (~120 t/s)
 
