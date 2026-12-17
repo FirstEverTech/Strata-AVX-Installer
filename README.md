@@ -877,14 +877,6 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 
 ---
 
-## ⭐ Stars History
-
-<p align="center">
-  <img src="assets/stars-graph.svg" alt="Stars History">
-</p>
-
----
-
 <a id="author--contact"></a>
 ## 🧑‍💻 **22. Author & Contact**
 
