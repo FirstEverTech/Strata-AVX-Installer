@@ -81,7 +81,7 @@ Approximate word throughput observed in live chat:
 ### Response Quality & Cloud Reference (~120 t/s)
 
 - **Response quality:** Because both setups run the same `Qwen4-35B-A3B` (`UD-IQ4_XS`) GGUF weights, the **quality of responses was comparable and high** across both engines — there were no major quality regressions attributable to Strata's AVX build. The primary difference in daily use is responsiveness and total time-to-completion rather than answer quality.
-- **Comparison against popular cloud models (~120 t/s):** Using ~120 t/s as a typical average generation speed for popular cloud models, Strata 0.2.33 (~122.3 t/s at 8K decode) stays right in that ballpark locally on AVX + RTX 4070 Ti hardware, whereas Magnitude 0.3.36 (33.7 t/s) runs at roughly a quarter of that pace.
+- **Comparison against popular cloud models (~120 t/s):** Using ~120 t/s as the current average generation speed of popular cloud models, Strata 0.2.33 (~122.3 t/s at 8K decode) stays right in that ballpark locally on AVX + RTX 4070 Ti hardware, whereas Magnitude 0.3.36 (33.7 t/s) runs at roughly a quarter of that pace.
 
 ---
 
@@ -98,17 +98,19 @@ Strata remains usable far beyond the 8K test point. On the same hardware the dec
 | 640K | 78 | 1506 |
 | 1M | 39 | 983 |
 
+> Note: the context-scaling runs and the headline benchmark above were separate runs. Small differences at the same context size (e.g. 128K prefill: 3867.3 vs 3820 t/s) are within run-to-run variation (<2%).
+
 ![Context scaling](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Context%20Scaling.png)
 
 ---
 
 ## What the Numbers Mean in Practice
 
-- **Convenience** – Magnitude wins. Download, install, run. No Visual Studio, no CUDA toolkit, no compilation.
-- **Raw throughput on AVX-only hardware** – Strata wins by a wide margin when the engine is compiled specifically for AVX + CUDA, matching roughly ~120 t/s cloud-like generation speeds on short/medium contexts.
-- **Interactive feel** – A 3–4× difference in decode speed is immediately noticeable in chat. Waiting ~5.3 seconds for a short greeting versus ~0.6 seconds changes the experience.
-- **Response quality** – Comparable across both engines on identical model weights; choose based on speed and setup workflow rather than expecting different model intelligence.
-- **Fairness note** – Magnitude’s underlying backend is not named in the app UI. The comparison is therefore “Strata (AVX-tuned) versus Magnitude as shipped,” not versus a hypothetical AVX-tuned Magnitude build.
+* **Convenience** – Magnitude wins. Download, install, run. No Visual Studio, no CUDA toolkit, no compilation.
+* **Raw throughput on AVX-only hardware** – Strata wins by a wide margin when the engine is compiled specifically for AVX + CUDA, matching the current ~120 t/s average speed of popular cloud models on short/medium contexts.
+* **Interactive feel** – A 3–4× difference in decode speed is immediately noticeable in chat. Waiting ~5.3 seconds for a short greeting versus ~0.6 seconds changes the experience.
+* **Response quality** – Comparable across both engines on identical model weights; choose based on speed and setup workflow rather than expecting different model intelligence.
+* **Fairness note** – Magnitude’s underlying backend is not named in the app UI. The comparison is therefore “Strata (AVX-tuned) versus Magnitude as shipped,” not versus a hypothetical AVX-tuned Magnitude build.
 
 ---
 
@@ -116,7 +118,7 @@ Strata remains usable far beyond the 8K test point. On the same hardware the dec
 
 If your priority is the absolute lowest friction to get a local 35B model running, Magnitude is an easy starting point.
 
-If your priority is maximum tokens per second on hardware that only has AVX (the very reason Strata AVX Installer exists), the numbers are clear: on this 13-year-old Xeon + RTX 4070 Ti setup, Strata delivers 3.63× higher decode speed (122.3 vs 33.7 t/s — on par with ~120 t/s popular cloud baselines) and 1.81× higher prefill speed while maintaining comparable response quality.
+If your priority is maximum tokens per second on hardware that only has AVX (the very reason Strata AVX Installer exists), the numbers are clear: on this 13-year-old Xeon + RTX 4070 Ti setup, Strata delivers 3.63× higher decode speed (122.3 vs 33.7 t/s — on par with the current ~120 t/s cloud average) and 1.81× higher prefill speed while maintaining comparable response quality.
 
 Both tools have a place. Choose according to whether you value zero-setup convenience or sustained inference speed more.
 

@@ -81,7 +81,7 @@ Przybliżona przepustowość słów obserwowana w czacie na żywo:
 ### Jakość wypowiedzi i odniesienie do modeli chmurowych (~120 t/s)
 
 - **Jakość wypowiedzi:** Ponieważ oba środowiska korzystają z tych samych wag `Qwen4-35B-A3B` (`UD-IQ4_XS`), **jakość odpowiedzi była porównywalna i wysoka** na obu silnikach — kompilacja pod AVX w Stracie nie obniża jakości samych odpowiedzi. Główna różnica w codziennej pracy dotyczy responsywności i czasu oczekiwania na wynik, a nie „mądrości” modelu.
-- **Porównanie z popularnymi modelami chmurowymi (~120 t/s):** Przyjmując ~120 t/s jako orientacyjną średnią prędkość popularnych modeli chmurowych, Strata 0.2.33 (~122,3 t/s dekodowania przy 8K) pozwala osiągnąć zbliżone tempo lokalnie na zestawie AVX + RTX 4070 Ti, podczas gdy Magnitude 0.3.36 (33,7 t/s) działa na tym samym sprzęcie około czterokrotnie wolniej.
+- **Porównanie z popularnymi modelami chmurowymi (~120 t/s):** Przyjmując ~120 t/s jako obecną średnią prędkość generacji popularnych modeli chmurowych, Strata 0.2.33 (~122,3 t/s dekodowania przy 8K) pozwala osiągnąć zbliżone tempo lokalnie na zestawie AVX + RTX 4070 Ti, podczas gdy Magnitude 0.3.36 (33,7 t/s) działa na tym samym sprzęcie około czterokrotnie wolniej.
 
 ---
 
@@ -98,6 +98,8 @@ Strata pozostaje użyteczna daleko poza punktem testowym 8K. Na tym samym sprzę
 | 640K | 78 | 1506 |
 | 1M | 39 | 983 |
 
+> Uwaga: pomiary skalowania kontekstu i benchmark z sekcji wyżej powstały w osobnych przebiegach. Niewielkie różnice przy tej samej wielkości kontekstu (np. prefill dla 128K: 3867,3 vs 3820 t/s) mieszczą się w granicach zmienności pomiarów między kolejnymi przebiegami (<2%).
+
 ![Skalowanie kontekstu](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Context%20Scaling.png)
 
 ---
@@ -105,7 +107,7 @@ Strata pozostaje użyteczna daleko poza punktem testowym 8K. Na tym samym sprzę
 ## Co oznaczają te liczby w praktyce
 
 - **Wygoda** – wygrywa Magnitude. Pobierz, zainstaluj, uruchom. Bez Visual Studio, bez CUDA Toolkit, bez kompilacji.
-- **Surowa przepustowość na sprzęcie tylko z AVX** – wygrywa Strata z dużą przewagą, gdy silnik jest skompilowany specjalnie pod AVX + CUDA, osiągając w testach poziom zbliżony do ~120 t/s znany z popularnych rozwiązań chmurowych.
+- **Surowa przepustowość na sprzęcie tylko z AVX** – wygrywa Strata z dużą przewagą, gdy silnik jest skompilowany specjalnie pod AVX + CUDA, osiągając w testach poziom zgodny z obecną średnią ~120 t/s popularnych modeli chmurowych.
 - **Odczucie interaktywne** – różnica 3–4× w prędkości dekodowania jest natychmiast zauważalna w czacie. Czekanie ~5,3 s na proste powitanie versus ~0,6 s wyraźnie zmienia komfort pracy.
 - **Jakość odpowiedzi** – porównywalna na obu silnikach przy tych samych wagach modelu; wybór zależy przede wszystkim od pożądanej szybkości i wygody wdrożenia.
 - **Uwaga o sprawiedliwości** – backend Magnitudy nie jest nazwany w interfejsie aplikacji. Porównanie dotyczy więc „Straty (dostrojonej pod AVX) versus Magnitude w wersji dystrybucyjnej”, a nie hipotetycznej Magnitudy skompilowanej pod AVX.
@@ -116,7 +118,7 @@ Strata pozostaje użyteczna daleko poza punktem testowym 8K. Na tym samym sprzę
 
 Jeśli Twoim priorytetem jest najniższy próg wejścia, żeby szybko uruchomić lokalny model 35B bez konfiguracji środowiska — Magnitude jest prostym punktem startu.
 
-Jeśli Twoim priorytetem jest maksymalna liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), liczby są jednoznaczne: na tej 13-letniej platformie Xeon + RTX 4070 Ti Strata zapewnia 3,63× wyższą prędkość dekodowania (122,3 vs 33,7 t/s — w okolicach ~120 t/s modeli chmurowych) i 1,81× wyższą prędkość prefillu przy zachowaniu porównywalnej jakości odpowiedzi.
+Jeśli Twoim priorytetem jest maksymalna liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), liczby są jednoznaczne: na tej 13-letniej platformie Xeon + RTX 4070 Ti Strata zapewnia 3,63× wyższą prędkość dekodowania (122,3 vs 33,7 t/s — w okolicach obecnej średniej ~120 t/s modeli chmurowych) i 1,81× wyższą prędkość prefillu przy zachowaniu porównywalnej jakości odpowiedzi.
 
 Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej cenisz szybki start bez kompilacji, czy stałą prędkość wnioskowania.
 
