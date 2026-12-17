@@ -70,7 +70,7 @@ A user on the upstream Strata tracker noted that Magnitude needs zero compilatio
 | Decode | **122.3 t/s** | 33.7 t/s | **3.63×** |
 | Prefill | **3867.3 t/s** | 2141.0 t/s | **1.81×** |
 
-Live generation of a simple “Hi!” took **~0.6 s** on Strata versus **~5.3 s** on Magnitude. Longer prompts showed the same gap (~3–4× faster sustained throughput with comparable response quality), keeping Strata right around the **~120 t/s** mark typical of popular cloud models — locally, on a 2013 AVX CPU.
+Live generation of a simple “Hi!” took **~0.6 s** on Strata versus **~5.3 s** on Magnitude (the 122.3 t/s figure above is the synthetic 8K-prompt benchmark; live chat runs somewhat slower but keeps the same ~3–4× margin). Longer prompts showed comparable response quality at roughly the same advantage, keeping Strata in the range of the current **~120 t/s average** generation speed of popular cloud models — locally, on a 2013 AVX CPU.
 
 ![Strata AVX vs Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
 
@@ -109,7 +109,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 > **I specialize in Windows deployment, driver automation, hardware compatibility, Microsoft technologies, infrastructure analysis, and custom IT tooling. If your organization faces automation, deployment, device management, or driver management challenges, let's discuss how I can help.**
 >
 > 🔗 **Business Contact:** [firstever.tech/contact](https://www.firstever.tech/contact)  
-> 🔗 **LinkedIn Profile:** [linkedin.com/in/marcin-grygiel](https://linkedin.com/in/marcin-grygiel)
+> 🔗 **LinkedIn Profile:** [linkedin.com/in/marcin-grygiel](https://www.linkedin.com/in/marcin-grygiel)
 
 ---
 
@@ -195,7 +195,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 | Default context | 131,072 tokens (up to 1,048,576) |
 | Default API port | 8080 |
 
-Latest maintainer setup: Strata **v0.2.31**, CUDA Toolkit **13.5** (2026-12-15). Newer Strata releases are picked up automatically and are not validated in advance.
+Latest maintainer setup: Strata **v0.2.33** (head-to-head benchmark platform, 2026-12-17), CUDA Toolkit **13.5**. Newer Strata releases are picked up automatically and are not validated in advance.
 
 [↑ Back to top](#top)
 
@@ -700,7 +700,7 @@ All 8 database models install. A failing model aborts the run, including `-Model
 <a id="avx1-kernels"></a>
 ### 12.3 AVX1 Kernels
 
-Strata v0.2.31 has dedicated AVX1 kernels (`iq_avx1.cpp`) for `IQ4_XS` (gate/up), `IQ4_NL`, `IQ3_XXS`, `IQ3_S`, `IQ2_S` and `Q2_0` (down). Other formats, including `Q4_K_M`, run on ggml-cpu kernels.
+Strata v0.2.31+ has dedicated AVX1 kernels (`iq_avx1.cpp`) for `IQ4_XS` (gate/up), `IQ4_NL`, `IQ3_XXS`, `IQ3_S`, `IQ2_S` and `Q2_0` (down). Other formats, including `Q4_K_M`, run on ggml-cpu kernels.
 
 The installer does not download MTP files and writes `drafting: off` in the run configuration.
 
