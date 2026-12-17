@@ -78,6 +78,15 @@ Approximate word throughput observed in live chat:
 | Strata 0.2.33 | ~92–95 | ~49–61 |
 | Magnitude 0.3.36 | ~25–26 | ~13–17 |
 
+### Full Live Chat Transcripts & Screenshots
+
+For full transparency, the complete unedited live test transcripts (including prompts, internal reasoning / *Thought* blocks, responses, and per-prompt performance metrics) are published in the repository so you can inspect and verify every run yourself:
+
+| Strata AVX (0.2.33) | Magnitude (0.3.36) |
+|:---:|:---:|
+| **Chat log:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Chat log:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
+| ![Strata 0.2.33 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Strata.png) | ![Magnitude 0.3.36 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Magnitide.png) |
+
 ### Response Quality & Cloud Reference (~120 t/s)
 
 - **Response quality:** Because both setups run the same `Qwen4-35B-A3B` (`UD-IQ4_XS`) GGUF weights, the **quality of responses was comparable and high** across both engines — there were no major quality regressions attributable to Strata's AVX build. The primary difference in daily use is responsiveness and total time-to-completion rather than answer quality.
