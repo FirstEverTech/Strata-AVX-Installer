@@ -19,7 +19,7 @@
 
 # Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie
 
-**TL;DR: Na dokładnie tym samym Xeonie E5-1680 v2 z 2013 r. (AVX @ 4,38 GHz) + RTX 4070 Ti + 32 GB DDR3 i tych samych wagach Qwen4-35B-A3B (UD-IQ4_XS) Strata 0.2.33 osiąga 122,3 t/s dekodowania i 3867 t/s prefill przy kontekście 8K. Magnitude 0.3.36 osiąga 33,7 t/s dekodowania i 2141 t/s prefill. To 3,63× szybsze dekodowanie i 1,81× szybszy prefill na korzyść Straty. W prawdziwym czacie proste „Hi!” zajęło ~0,6 s na Stracie i ~5,3 s na Magnitude.**
+**TL;DR: Na dokładnie tym samym Xeonie E5-1680 v2 z 2013 r. (AVX @ 4,38 GHz) + RTX 4070 Ti + 32 GB DDR3 i tych samych wagach Qwen4-35B-A3B (UD-IQ4_XS) Strata 0.2.33 osiąga 122,3 t/s dekodowania i 3867,3 t/s prefillu przy prompcie 8K (okno kontekstu 128K). Magnitude 0.3.36 osiąga 33,7 t/s dekodowania i 2141,0 t/s prefillu. Oznacza to 3,63× szybsze dekodowanie i 1,81× szybszy prefill na korzyść Straty. W czacie na żywo proste „Hi!” zajęło ~0,6 s na Stracie i ~5,3 s na Magnitude, przy porównywalnej jakości odpowiedzi obu silników.**
 
 ---
 
@@ -40,20 +40,20 @@ To nie jest materiał marketingowy. To kontrolowany pomiar na jednej konkretnej 
 | CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), podkręcony do 4,38 GHz, **tylko AVX** (bez AVX2) |
 | GPU | NVIDIA GeForce RTX 4070 Ti 12 GB |
 | RAM | 32 GB DDR3-2333 (quad-channel) |
-| Model | Qwen4-35B-A3B GGUF, quant **UD-IQ4_XS** |
-| Kontekst | 8K / 128K (benchmark) oraz czat na żywo |
+| Model | Qwen4-35B-A3B GGUF, kwantyzacja **UD-IQ4_XS** |
+| Kontekst i benchmark | Okno kontekstu 128K; test benchmarkowy 8K oraz testy na żywo |
 | Silniki | Strata 0.2.33 (zbudowana przez Strata AVX Installer 2026.12.0001) vs Magnitude 0.3.36 (app) |
 
-Binarny Straty skompilowano z `STRATA_ISA_FLOOR=avx` i pełnym wsparciem NVIDIA CUDA. Magnitude użyto w wersji dystrybucyjnej — zero dodatkowych kroków kompilacji.
+Binarny plik Straty skompilowano z `STRATA_ISA_FLOOR=avx` i pełnym wsparciem NVIDIA CUDA. Magnitude użyto w wersji dystrybucyjnej — zero dodatkowych kroków kompilacji.
 
 ---
 
-## Wyniki syntetycznego benchmarku (kontekst 8K)
+## Wyniki syntetycznego benchmarku (prompt 8K, kontekst 128K)
 
 | Metryka | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Stosunek |
 |---|---:|---:|---:|
 | **Prędkość dekodowania** | **122,3 t/s** | 33,7 t/s | **3,63×** |
-| **Prędkość prefill** | **3867,3 t/s** | 2141,0 t/s | **1,81×** |
+| **Prędkość prefillu** | **3867,3 t/s** | 2141,0 t/s | **1,81×** |
 
 ![Benchmark Head-to-Head](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
 
@@ -61,24 +61,27 @@ Pełne wyniki w formie machine-readable oraz kolejne zgłoszenia społeczności 
 
 ---
 
-## Opóźnienie w rzeczywistym użyciu (generacja na żywo)
+## Opóźnienie na żywo, przepustowość i jakość odpowiedzi
 
-Trzy reprezentatywne prompty uruchomiono na obu silnikach w identycznych warunkach.
+Testy na żywo przeprowadzono na obu silnikach w identycznych warunkach sprzętowych i na tym samym modelu — zaczynając od krótkiego powitania („Hi!”), a następnie sprawdzając dłuższe i bardziej złożone prompty. *(Uwaga: osobny zapis szczegółowego porównania promptów przepadł podczas restartu komputera przed zapisaniem historii, więc poniższe zestawienie opiera się na zachowanych pomiarach i obserwacjach z testów na żywo.)*
 
-| Prompt | Strata (czas ściany) | Magnitude (czas ściany) | Uwagi |
+| Prompt / Test | Strata (czas rzeczywisty) | Magnitude (czas rzeczywisty) | Uwagi o jakości i szybkości |
 |---|---:|---:|---|
-| Proste powitanie („Hi!”) | ~0,6 s | ~5,3 s | Krótka odpowiedź, TTFT dominuje na Magnitude |
-| Kompletny skrypt Pythona skanujący katalogi (tylko stdlib) | ~23 s (1 461 tokenów @ ~63 t/s) | ~163 s (5 945 tokenów @ ~37 t/s) | Dłuższa generacja; jakość obu odpowiedzi była wysoka |
-| Weekendowy plan migracji Win10→Win11 + M365 (tabela Markdown) | ~13 s (1 020 tokenów @ ~78 t/s) | ~77 s (2 482 tokenów @ ~39 t/s) | Strukturalne wyjście; obie tabele były użyteczne |
+| Proste powitanie („Hi!”) | ~0,6 s | ~5,3 s | Krótka odpowiedź; na Magnitude wyraźnie dominuje opóźnienie / TTFT |
+| Kompletny skrypt Pythona skanujący katalogi (tylko stdlib) | ~23 s (1 461 tokenów @ ~63 t/s) | ~163 s (5 945 tokenów @ ~37 t/s) | Oba silniki wygenerowały poprawny, użyteczny kod; Strata zakończyła ~7× szybciej |
+| Weekendowy plan migracji Win10→Win11 + M365 (tabela Markdown) | ~13 s (1 020 tokenów @ ~78 t/s) | ~77 s (2 482 tokenów @ ~39 t/s) | Strukturalne wyjście; obie tabele były spójne i użyteczne |
 
-Przybliżona przepustowość słów w czacie na żywo:
+Przybliżona przepustowość słów obserwowana w czacie na żywo:
 
 | Silnik | Słowa angielskie/s | Słowa polskie/s |
 |---|---:|---:|
 | Strata 0.2.33 | ~92–95 | ~49–61 |
 | Magnitude 0.3.36 | ~25–26 | ~13–17 |
 
-Jakość wygenerowanego kodu i planu migracji była porównywalna. Decydującą różnicą była prędkość.
+### Jakość wypowiedzi i odniesienie do modeli chmurowych (~120 t/s)
+
+- **Jakość wypowiedzi:** Ponieważ oba środowiska korzystają z tych samych wag `Qwen4-35B-A3B` (`UD-IQ4_XS`), **jakość odpowiedzi była porównywalna i wysoka** na obu silnikach — kompilacja pod AVX w Stracie nie obniża jakości samych odpowiedzi. Główna różnica w codziennej pracy dotyczy responsywności i czasu oczekiwania na wynik, a nie „mądrości” modelu.
+- **Porównanie z popularnymi modelami chmurowymi (~120 t/s):** Przyjmując ~120 t/s jako orientacyjną średnią prędkość popularnych modeli chmurowych, Strata 0.2.33 (~122,3 t/s dekodowania przy 8K) pozwala osiągnąć zbliżone tempo lokalnie na zestawie AVX + RTX 4070 Ti, podczas gdy Magnitude 0.3.36 (33,7 t/s) działa na tym samym sprzęcie około czterokrotnie wolniej.
 
 ---
 
@@ -102,19 +105,20 @@ Strata pozostaje użyteczna daleko poza punktem testowym 8K. Na tym samym sprzę
 ## Co oznaczają te liczby w praktyce
 
 - **Wygoda** – wygrywa Magnitude. Pobierz, zainstaluj, uruchom. Bez Visual Studio, bez CUDA Toolkit, bez kompilacji.
-- **Surowa przepustowość na sprzęcie tylko z AVX** – wygrywa Strata z dużą przewagą, gdy silnik jest skompilowany specjalnie pod AVX + CUDA.
-- **Odczucie interaktywne** – różnica 3–4× w prędkości dekodowania jest natychmiast zauważalna w czacie. Czekanie pięć sekund na jednoliniowe powitanie versus pół sekundy zmienia doświadczenie.
+- **Surowa przepustowość na sprzęcie tylko z AVX** – wygrywa Strata z dużą przewagą, gdy silnik jest skompilowany specjalnie pod AVX + CUDA, osiągając w testach poziom zbliżony do ~120 t/s znany z popularnych rozwiązań chmurowych.
+- **Odczucie interaktywne** – różnica 3–4× w prędkości dekodowania jest natychmiast zauważalna w czacie. Czekanie ~5,3 s na proste powitanie versus ~0,6 s wyraźnie zmienia komfort pracy.
+- **Jakość odpowiedzi** – porównywalna na obu silnikach przy tych samych wagach modelu; wybór zależy przede wszystkim od pożądanej szybkości i wygody wdrożenia.
 - **Uwaga o sprawiedliwości** – backend Magnitudy nie jest nazwany w interfejsie aplikacji. Porównanie dotyczy więc „Straty (dostrojonej pod AVX) versus Magnitude w wersji dystrybucyjnej”, a nie hipotetycznej Magnitudy skompilowanej pod AVX.
 
 ---
 
 ## Podsumowanie
 
-Jeśli Twoim priorytetem jest absolutnie najniższy próg wejścia, żeby lokalny model 35B w ogóle zaczął działać — Magnitude jest doskonałym wyborem.
+Jeśli Twoim priorytetem jest najniższy próg wejścia, żeby szybko uruchomić lokalny model 35B bez konfiguracji środowiska — Magnitude jest prostym punktem startu.
 
-Jeśli Twoim priorytetem jest maksymalna liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), liczby są jednoznaczne: na tej 13-letniej kombinacji Xeon + nowoczesna karta graficzna Strata dostarcza mniej więcej 3,6× wyższą prędkość generacji i prawie 2× wyższą prędkość prefill.
+Jeśli Twoim priorytetem jest maksymalna liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), liczby są jednoznaczne: na tej 13-letniej platformie Xeon + RTX 4070 Ti Strata zapewnia 3,63× wyższą prędkość dekodowania (122,3 vs 33,7 t/s — w okolicach ~120 t/s modeli chmurowych) i 1,81× wyższą prędkość prefillu przy zachowaniu porównywalnej jakości odpowiedzi.
 
-Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej cenisz czas instalacji, czy sustained inference speed.
+Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej cenisz szybki start bez kompilacji, czy stałą prędkość wnioskowania.
 
 ---
 
