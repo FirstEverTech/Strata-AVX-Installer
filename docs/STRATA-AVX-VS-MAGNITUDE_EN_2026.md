@@ -19,7 +19,7 @@
 
 # Strata AVX vs Magnitude: Head-to-Head on Identical Hardware
 
-**TL;DR: On the exact same 2013 Xeon E5-1680 v2 (AVX @ 4.38 GHz) + RTX 4070 Ti + 32 GB DDR3 and the same Qwen4-35B-A3B (UD-IQ4_XS) weights, Strata 0.2.33 delivers 122.3 t/s decode and 3867.3 t/s prefill at 8K prompt (128K context window). Magnitude 0.3.36 delivers 33.7 t/s decode and 2141.0 t/s prefill — making Strata 3.63× faster in decode and 1.81× faster in prefill. Real-world response time for a short greeting (“Hi!”) was ~0.6 s on Strata versus ~5.3 s on Magnitude, while answer quality remained comparable across both engines.**
+**TL;DR: On the exact same 2013 Xeon E5-1680 v2 (AVX @ 4.38 GHz) + RTX 4070 Ti + 32 GB DDR3 and the same Qwen4-35B-A3B (UD-IQ4_XS) weights, Strata 0.2.33 delivers 122.3 t/s decode and 3867.3 t/s prefill at 8K prompt (128K context window). Magnitude 0.3.36 delivers 33.7 t/s decode and 2141.0 t/s prefill — making Strata 3.63× faster in decode and 1.81× faster in prefill. Real-world response time for a short greeting (“Hi!”) was ~0.3 s on Strata versus ~5.2 s on Magnitude, while answer quality remained comparable across both engines.**
 
 ---
 
