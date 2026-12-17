@@ -84,8 +84,8 @@ Dla pełnej przejrzystości kompletne, nieedytowane zapisy rozmów z testów na 
 
 | Strata AVX (0.2.33) | Magnitude (0.3.36) |
 |:---:|:---:|
-| **Log z czatu:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Log z czatu:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
 | ![Zrzut ekranu z testu na żywo Strata 0.2.33](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Strata.png) | ![Zrzut ekranu z testu na żywo Magnitude 0.3.36](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Magnitide.png) |
+| **Log z czatu:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Log z czatu:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
 
 ### Jakość wypowiedzi i odniesienie do modeli chmurowych (~120 t/s)
 
