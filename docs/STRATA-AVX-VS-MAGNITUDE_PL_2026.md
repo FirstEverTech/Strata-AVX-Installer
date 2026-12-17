@@ -78,6 +78,15 @@ Przybliżona przepustowość słów obserwowana w czacie na żywo:
 | Strata 0.2.33 | ~92–95 | ~49–61 |
 | Magnitude 0.3.36 | ~25–26 | ~13–17 |
 
+### Pełne zapisy rozmów z testów na żywo i zrzuty ekranu
+
+Dla pełnej przejrzystości kompletne, nieedytowane zapisy rozmów z testów na żywo (wraz z promptami, blokami wewnętrznego rozumowania / *Thought*, odpowiedziami oraz metrykami wydajności dla każdego promptu) zostały opublikowane w repozytorium, aby każdy mógł je samodzielnie przeanalizować i zweryfikować:
+
+| Strata AVX (0.2.33) | Magnitude (0.3.36) |
+|:---:|:---:|
+| **Log z czatu:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Log z czatu:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
+| ![Zrzut ekranu z testu na żywo Strata 0.2.33](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Strata.png) | ![Zrzut ekranu z testu na żywo Magnitude 0.3.36](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Magnitide.png) |
+
 ### Jakość wypowiedzi i odniesienie do modeli chmurowych (~120 t/s)
 
 - **Jakość wypowiedzi:** Ponieważ oba środowiska korzystają z tych samych wag `Qwen4-35B-A3B` (`UD-IQ4_XS`), **jakość odpowiedzi była porównywalna i wysoka** na obu silnikach — kompilacja pod AVX w Stracie nie obniża jakości samych odpowiedzi. Główna różnica w codziennej pracy dotyczy responsywności i czasu oczekiwania na wynik, a nie „mądrości” modelu.
