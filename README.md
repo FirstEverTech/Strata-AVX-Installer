@@ -20,14 +20,11 @@
 <a id="top"></a>
 # 🚀 **Strata AVX Installer**
 
-[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/powershell/)[![CPU](https://img.shields.io/badge/CPU-w/%20AVX-orange?style=flat-square)](#system-requirements)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
-[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-0%2F90-008631?style=flat-square)](https://www.virustotal.com/gui/url/3bb0eb76124abed930e0b00792e4102e9a8884348dc1ba0e47b0437f374462c8?nocache=1)[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
-
-
-
+[![Version](https://img.shields.io/badge/Version-2026.12.0001-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
+[![CPU](https://img.shields.io/badge/CPU-w/%20AVX-orange?style=flat-square)](#system-requirements)[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-Pending-008631?style=flat-square)](https://www.virustotal.com/)<!-- TODO: Replace with exact VirusTotal scan URL/badge once SFX EXE is uploaded -->[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
 <a href="https://github.com/FirstEverTech">
-  <img width="600" alt="" title="Strata AVX Installer"
+  <img width="600" alt="Strata AVX Installer" title="Strata AVX Installer"
        src="https://github.com/FirstEverTech/FirstEverTech/blob/main/Images/Strata_AVX.png?raw=true" />
 </a>
 
@@ -48,6 +45,38 @@ Many current inference binaries target newer CPU instruction sets. Older but sti
 This installer builds Strata locally with an AVX instruction-set floor and enables CUDA acceleration for supported NVIDIA GPUs.
 
 > **Important:** AVX compatibility does not mean that every CPU-only operation is accelerated. CPU-side work, memory bandwidth, PCIe transfer speed, available RAM and GPU VRAM all affect performance. Upstream Strata labels the older-CPU build experimental.
+
+---
+
+For detailed comparison articles and technical notes, see:  
+→ **[Strata AVX vs Magnitude: Head-to-Head on Identical Hardware (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)**  
+→ **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
+→ **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**
+
+👉 [Share your feedback or report an issue!](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
+
+---
+
+## 📰 Latest News
+
+<sub>Short updates from the project — newest first.</sub>
+
+### 🆕 17 Dec 2026 - Head-to-head: Strata AVX vs Magnitude on identical hardware
+
+A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt):
+
+| Metric | Strata 0.2.33 | Magnitude 0.3.36 | Advantage |
+|---|---:|---:|---:|
+| Decode | **122.3 t/s** | 33.7 t/s | **3.63×** |
+| Prefill | **3867.3 t/s** | 2141.0 t/s | **1.81×** |
+
+Live generation of a simple “Hi!” took **~0.6 s** on Strata versus **~5.3 s** on Magnitude. Longer prompts showed the same gap (~3–4× faster sustained throughput with comparable response quality), keeping Strata right around the **~120 t/s** mark typical of popular cloud models — locally, on a 2013 AVX CPU.
+
+![Strata AVX vs Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
+
+Magnitude wins on pure convenience (download → run). Strata wins hard on raw speed when compiled specifically for AVX + CUDA — which is exactly why this installer exists. Full write-up: [English](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md) · [Polish](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md). Raw data & community results → [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)
+
+---
 
 ## 💖 Support This Project
 
@@ -74,6 +103,14 @@ If this project helped you, please click the "Star" button at the top of this pa
 
 ![Star History](assets/stars-graph.svg)
 
+## 💼 Career Opportunity
+
+> [!TIP]
+> **I specialize in Windows deployment, driver automation, hardware compatibility, Microsoft technologies, infrastructure analysis, and custom IT tooling. If your organization faces automation, deployment, device management, or driver management challenges, let's discuss how I can help.**
+>
+> 🔗 **Business Contact:** [firstever.tech/contact](https://www.firstever.tech/contact)  
+> 🔗 **LinkedIn Profile:** [linkedin.com/in/marcin-grygiel](https://linkedin.com/in/marcin-grygiel)
+
 ---
 
 <a id="table_of_contents"></a>
@@ -99,6 +136,10 @@ If this project helped you, please click the "Star" button at the top of this pa
    5.3 [AVX and AVX2](#avx-and-avx2)  
    5.4 [Memory and Storage Notes](#memory-and-storage-notes)  
 6. [**Quick Start**](#quick-start)  
+   6.1 [Method 1: SFX Executable (Recommended)](#method-1-sfx-executable-recommended)  
+   6.2 [Method 2: PowerShell Direct](#method-2-powershell-direct)  
+   6.3 [Method 3: PowerShell Gallery](#method-3-powershell-gallery)  
+   6.4 [Model Selection Examples](#model-selection-examples)  
 7. [**Command-Line Options**](#command-line-options)  
 8. [**How It Works**](#how-it-works)  
    8.1 [Security Checks](#security-checks)  
@@ -110,24 +151,27 @@ If this project helped you, please click the "Star" button at the top of this pa
    8.7 [Runtime Configuration](#runtime-configuration)  
    8.8 [Launch](#launch)  
 9. [**Installation Layout**](#installation-layout)  
-10. [**Performance**](#performance)  
-    10.1 [Maintainer-Reported Result](#maintainer-reported-result)  
-    10.2 [Context Size vs Speed](#context-vs-speed)  
-11. [**Models**](#model-variants-explained)  
-    11.1 [Model Database](#model-database)  
-    11.2 [Reading the File Names](#reading-the-file-names)  
-    11.3 [AVX1 Kernels](#avx1-kernels)  
-    11.4 [Custom Models and Manual Download](#custom-models)  
-12. [**Security and Verification**](#security-and-verification)  
-13. [**Current Scope**](#current-scope-and-future-model-support)  
-14. [**Frequently Asked Questions**](#frequently-asked-questions)  
-15. [**Known Issues**](#known-issues)  
-16. [**Download Options**](#download-options)  
-17. [**Contributing**](#contributing)  
-18. [**License**](#license)  
-19. [**Acknowledgments**](#acknowledgments)  
-20. [**Important Links**](#important-links)  
-21. [**Author & Contact**](#author--contact)  
+10. [**Release Structure**](#release-structure)  
+    10.1 [Release Assets](#release-assets)  
+    10.2 [Repository Layout](#repository-layout)  
+11. [**Performance**](#performance)  
+    11.1 [Maintainer-Reported Result](#maintainer-reported-result)  
+    11.2 [Context Size vs Speed](#context-vs-speed)  
+12. [**Models**](#model-variants-explained)  
+    12.1 [Model Database](#model-database)  
+    12.2 [Reading the File Names](#reading-the-file-names)  
+    12.3 [AVX1 Kernels](#avx1-kernels)  
+    12.4 [Custom Models and Manual Download](#custom-models)  
+13. [**Security and Verification**](#security-and-verification)  
+14. [**Current Scope**](#current-scope-and-future-model-support)  
+15. [**Frequently Asked Questions**](#frequently-asked-questions)  
+16. [**Known Issues**](#known-issues)  
+17. [**Download Options**](#download-options)  
+18. [**Contributing**](#contributing)  
+19. [**License**](#license)  
+20. [**Acknowledgments**](#acknowledgments)  
+21. [**Important Links**](#important-links)  
+22. [**Author & Contact**](#author--contact)  
 
 [↑ Back to top](#top)
 
@@ -140,7 +184,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 |---|---|
 | Installer version | 2026.12.0001 (first release) |
 | Operating system | Windows 10/11 x64 |
-| Installer | `strata-avx-installer.ps1`, Windows PowerShell 5.1+ |
+| Installer & SFX package | SFX EXE in GitHub Releases; `src/strata-avx-installer.ps1`, Windows PowerShell 5.1+ |
 | Inference engine | Strata, built from source (latest release tag by default) |
 | Engine geometry | `q4_lite` |
 | CPU instruction floor | `STRATA_ISA_FLOOR=avx` |
@@ -257,7 +301,7 @@ Choices: 64K, 128K, 192K, 256K, 384K, 512K, 640K, 768K, 896K, 1M, or a custom va
 
 Maintainer observation: 32 GB system, CUDA 13.5, Cyber model at 256K — 23.7 of 31.9 GB RAM in use. Too large a context makes Windows swap to disk and the model becomes much slower.
 
-Measured speed for every context size on a 32 GB system: [10.2](#context-vs-speed). Up to 512K the decode speed stays within 82–95% of the 64K value; above 512K it drops sharply.
+Measured speed for every context size on a 32 GB system: [11.2](#context-vs-speed). Up to 512K the decode speed stays within 82–95% of the 64K value; above 512K it drops sharply.
 
 <a id="benchmark"></a>
 ### ⏱️ 3.7 Benchmark
@@ -294,6 +338,7 @@ Measured speed for every context size on a 32 GB system: [10.2](#context-vs-spee
 <a id="application-overview"></a>
 ## 🖼️ **4. Application Overview**
 
+<!-- TODO: Replace with real screenshots once captured -->
 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
 |:---------------:|:--------------:|:-------------------:|:-------------------:|
 | ![Security Check](assets/1-security.png) | ![Hardware Check](assets/2-hardware.png) | ![Model Selection](assets/3-models.png) | ![Context Window](assets/4-context.png) |
@@ -359,25 +404,59 @@ Use a local NTFS drive, preferably an NVMe SSD: models are shared through hard l
 <a id="quick-start"></a>
 ## ⚡ **6. Quick Start**
 
-### 1. Download the installer
+<a id="method-1-sfx-executable-recommended"></a>
+### 6.1 Method 1: SFX Executable (Recommended)
 
-Get `strata-avx-installer.ps1` from the [latest release](https://github.com/FirstEverTech/Strata-AVX-Installer/releases).
+Download the SFX installer `.exe` (and matching `.sha256` file) from the [latest release](https://github.com/FirstEverTech/Strata-AVX-Installer/releases), then run it as Administrator:
 
-### 2. Run from PowerShell
+```batch
+# Run the released SFX executable as Administrator:
+Strata-AVX-Installer-<version>.exe
+```
 
-    Set-ExecutionPolicy -Scope Process Bypass
-    .\strata-avx-installer.ps1
+<a id="method-2-powershell-direct"></a>
+### 6.2 Method 2: PowerShell Direct
 
-### 3. Other ways to select models
+```powershell
+# Run PowerShell as Administrator from src/ (or downloaded script):
+Set-ExecutionPolicy -Scope Process Bypass
+.\src\strata-avx-installer.ps1
+```
 
-    # several models by number
-    .\strata-avx-installer.ps1 -Model "1,5"
+<a id="method-3-powershell-gallery"></a>
+### 6.3 Method 3: PowerShell Gallery
 
-    # every model in the database, no prompts
-    .\strata-avx-installer.ps1 -Model all -Auto
+Install directly from PowerShell Gallery (run PowerShell as Administrator):
 
-    # custom model from Hugging Face
-    .\strata-avx-installer.ps1 -Model https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
+```powershell
+Install-Script -Name strata-avx-installer
+```
+
+Update an existing PowerShell Gallery installation:
+
+```powershell
+Update-Script -Name strata-avx-installer
+```
+
+Run the installed script:
+
+```powershell
+strata-avx-installer
+```
+
+<a id="model-selection-examples"></a>
+### 6.4 Model Selection Examples
+
+```powershell
+# Several models by number
+.\src\strata-avx-installer.ps1 -Model "1,5"
+
+# Every model in the database, unattended
+.\src\strata-avx-installer.ps1 -Model all -Auto
+
+# Custom model from Hugging Face
+.\src\strata-avx-installer.ps1 -Model [https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF)
+```
 
 [↑ Back to top](#top)
 
@@ -501,13 +580,39 @@ Installer log: `%ProgramData%\strata_avx_install.log`.
 
 ---
 
+<a id="release-structure"></a>
+## 📦 **10. Release Structure**
+
+<a id="release-assets"></a>
+### 10.1 Release Assets
+
+Each GitHub Release publishes:
+- **SFX EXE installer** (`.exe`) — self-extracting installer package
+- **SHA-256 checksum file** (`.sha256`) — for verifying the release asset integrity
+
+<a id="repository-layout"></a>
+### 10.2 Repository Layout
+
+Key files and folders in the repository:
+- `src/strata-avx-installer.ps1` — main PowerShell installer script
+- `src/strata-avx-installer.ver` — version metadata
+- `data/gguf-llms-latest.md` — model database
+- `data/strata_benchmark.py` — benchmark script
+- `docs/` — technical guides and comparison articles (`STRATA-AVX-VS-MAGNITUDE_EN_2026.md`, `STRATA-AVX-VS-MAGNITUDE_PL_2026.md`)
+- `assets/` — screenshots, graphs and visual assets
+- `LICENSE.txt`, `CONTRIBUTING.md`, `KNOWN_ISSUES.md`
+
+[↑ Back to top](#top)
+
+---
+
 <a id="performance"></a>
-## 📊 **10. Performance**
+## 📊 **11. Performance**
 
 Performance depends on the model, prompt length, context, GPU offload, VRAM capacity, system RAM bandwidth, PCIe link and engine version. Do not compare prefill and decode figures as if they measured the same operation.
 
 <a id="maintainer-reported-result"></a>
-### 10.1 Maintainer-Reported Result
+### 11.1 Maintainer-Reported Result
 
 The maintainer reports the following range for the Qwen4-35B-A3B setup:
 
@@ -527,7 +632,7 @@ Reported test system:
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
 
 <a id="context-vs-speed"></a>
-### 10.2 Context Size vs Speed
+### 11.2 Context Size vs Speed
 
 Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs each), 2026-12-15. Model `qwen4-35b-a3b-gguf` (UD-IQ4_XS), Strata 0.2.31, engine 0.1.80, installer 2026.12.0001. The context window was changed in the tray menu between runs. Test system: Intel Xeon E5-1680 v2 (AVX), 32 GB RAM, RTX 4070 Ti 12 GB (driver 621.47), Windows 11. Values below are for the 8k prompt.
 
@@ -559,10 +664,10 @@ Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs e
 ---
 
 <a id="model-variants-explained"></a>
-## 🧬 **11. Models**
+## 🧬 **12. Models**
 
 <a id="model-database"></a>
-### 11.1 Model Database
+### 12.1 Model Database
 
 State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer installation test on 2026-12-15:
 
@@ -580,7 +685,7 @@ State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer inst
 All 8 database models install. A failing model aborts the run, including `-Model all`.
 
 <a id="reading-the-file-names"></a>
-### 11.2 Reading the File Names
+### 12.2 Reading the File Names
 
 | Part of the name | Meaning |
 |---|---|
@@ -593,14 +698,14 @@ All 8 database models install. A failing model aborts the run, including `-Model
 | `mmproj` | Picture projector |
 
 <a id="avx1-kernels"></a>
-### 11.3 AVX1 Kernels
+### 12.3 AVX1 Kernels
 
 Strata v0.2.31 has dedicated AVX1 kernels (`iq_avx1.cpp`) for `IQ4_XS` (gate/up), `IQ4_NL`, `IQ3_XXS`, `IQ3_S`, `IQ2_S` and `Q2_0` (down). Other formats, including `Q4_K_M`, run on ggml-cpu kernels.
 
 The installer does not download MTP files and writes `drafting: off` in the run configuration.
 
 <a id="custom-models"></a>
-### 11.4 Custom Models and Manual Download
+### 12.4 Custom Models and Manual Download
 
 **Custom model:** `-Model` accepts `https://huggingface.co/<repo>` (all `.gguf` files in the repository root except `mmproj`) or a single `.gguf` file URL. Folder URLs are not supported, so split models in subfolders cannot be installed this way. The model must be Qwen4-35B-A3B.
 
@@ -611,7 +716,7 @@ The installer does not download MTP files and writes `drafting: off` in the run 
 ---
 
 <a id="security-and-verification"></a>
-## 🔐 **12. Security and Verification**
+## 🔐 **13. Security and Verification**
 
 - Script self-hash verification against the release asset (see [8.1](#security-checks)).
 - HTTPS for GitHub and Hugging Face.
@@ -626,7 +731,7 @@ The installer does not download MTP files and writes `drafting: off` in the run 
 ---
 
 <a id="current-scope-and-future-model-support"></a>
-## 🧩 **13. Current Scope**
+## 🧩 **14. Current Scope**
 
 The engine is compiled for the `q4_lite` geometry and the preparation steps are Qwen4-specific. A new Qwen4-35B-A3B quantization can be added to the model database; another model family needs a different engine shape and preparation workflow. "All GGUF models supported" is not true.
 
@@ -635,7 +740,7 @@ The engine is compiled for the `q4_lite` geometry and the preparation steps are 
 ---
 
 <a id="frequently-asked-questions"></a>
-## ❓ **14. Frequently Asked Questions**
+## ❓ **15. Frequently Asked Questions**
 
 ### Does this require AVX2?
 
@@ -678,7 +783,7 @@ No. It needs `strata-vision.exe` and a projector file.
 ---
 
 <a id="known-issues"></a>
-## 🐛 **15. Known Issues**
+## 🐛 **16. Known Issues**
 
 See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
@@ -694,27 +799,31 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 ---
 
 <a id="download-options"></a>
-## 📥 **16. Download Options**
+## 📥 **17. Download Options**
 
-### 1. GitHub Release
+### 1. SFX Executable & SHA-256 (Recommended)
 
-[Releases](https://github.com/FirstEverTech/Strata-AVX-Installer/releases): `strata-avx-installer.ps1` with its `.sha256` file.
+Download the SFX installer `.exe` and matching `.sha256` file from [Releases](https://github.com/FirstEverTech/Strata-AVX-Installer/releases).
 
-### 2. Source code
+### 2. PowerShell Gallery
 
-    git clone https://github.com/FirstEverTech/Strata-AVX-Installer.git
-    cd Strata-AVX-Installer
+Install-Script -Name strata-avx-installer
+strata-avx-installer
 
-A cloned copy that differs from the released file fails the self-hash check; use `-SkipVerify` for development.
+### 3. Source Code (`src/`)
 
-No prebuilt engine binary is included; Strata is built on the target PC.
+git clone https://github.com/FirstEverTech/Strata-AVX-Installer.git
+cd Strata-AVX-Installer
+.\src\strata-avx-installer.ps1
+
+A modified copy that differs from the released file fails the self-hash check; use `-SkipVerify` for testing/development. No prebuilt engine binary is included; Strata is built on the target PC.
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="contributing"></a>
-## 🤝 **17. Contributing**
+## 🤝 **18. Contributing**
 
 Contributions are welcome, especially:
 
@@ -731,7 +840,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Do
 ---
 
 <a id="license"></a>
-## 📄 **18. License**
+## 📄 **19. License**
 
 The installer repository is licensed under the MIT License; see [LICENSE.txt](LICENSE.txt). Strata and other third-party components remain subject to their own licenses. Model weights are distributed by their respective publishers under their own terms; this repository does not relicense them.
 
@@ -740,7 +849,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="acknowledgments"></a>
-## 🙏 **19. Acknowledgments**
+## 🙏 **20. Acknowledgments**
 
 - [Niko1221 / Strata](https://github.com/Niko1221/Strata) — inference engine.
 - GGUF publishers: [unsloth](https://huggingface.co/unsloth), [SC117](https://huggingface.co/SC117), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab), [AtomicChat](https://huggingface.co/AtomicChat), [sergiogmn](https://huggingface.co/sergiogmn), [orcarouter](https://huggingface.co/orcarouter), [banyohavlusu23](https://huggingface.co/banyohavlusu23), [ukisai](https://huggingface.co/ukisai).
@@ -752,7 +861,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="important-links"></a>
-## 🔗 **20. Important Links**
+## 🔗 **21. Important Links**
 
 - [Repository](https://github.com/FirstEverTech/Strata-AVX-Installer)
 - [Releases](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)
@@ -761,6 +870,8 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 - [Strata upstream](https://github.com/Niko1221/Strata)
 - [Strata releases](https://github.com/Niko1221/Strata/releases)
 - [Model database](data/gguf-llms-latest.md)
+- [Strata AVX vs Magnitude (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)
+- [Strata AVX vs Magnitude (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)
 
 [↑ Back to top](#top)
 
@@ -775,7 +886,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="author--contact"></a>
-## 🧑‍💻 **21. Author & Contact**
+## 🧑‍💻 **22. Author & Contact**
 
 <img width="600" alt="Author Photo" title="Marcin Grygiel aka FirstEver and AI" src="https://github.com/user-attachments/assets/452c8553-5059-47c6-9ff9-d73443bb6c06" />  
 
@@ -787,5 +898,12 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 - 📧 **Contact**: [Contact Form](https://www.firstever.tech/contact)  
 
 ---
+
+> **⚠️ Disclaimer**  
+> All tools and projects provided by FirstEver Technology are shared **"as-is"** for educational, research, and convenience purposes only.  
+> 
+> While I strive for accuracy, security, and reliability, **you assume full responsibility** for verifying compatibility and functionality in your specific environment. Always cross-check critical updates, patches, or system modifications through **official vendor channels** before deployment in production.  
+> 
+> I believe in full transparency—source code, methodologies, and supporting databases (where applicable) are open for community review, auditing, and contributions.
 
 [↑ Back to top](#top)
