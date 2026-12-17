@@ -1,0 +1,123 @@
+<p align="left">
+  <a href="https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md">🇬🇧 English</a> |
+  <a href="https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇵🇱 Polski</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=de&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇩🇪 Deutsch</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=fr&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇫🇷 Français</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=es&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇪🇸 Español</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=pt&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇧🇷 Português</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=nl&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇳🇱 Nederlands</a>
+  <br>
+  <a href="https://translate.google.com/translate?sl=pl&tl=zh-CN&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇨🇳 中文</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=ja&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇯🇵 日本語</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=ko&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇰🇷 한국어</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=it&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇮🇹 Italiano</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=tr&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇹🇷 Türkçe</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=ar&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇸🇦 العربية</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=hi&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇮🇳 हिन्दी</a> |
+  <a href="https://translate.google.com/translate?sl=pl&tl=ru&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md">🇷🇺 Русский</a>
+</p>
+
+# Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie
+
+**TL;DR: Na dokładnie tym samym Xeonie E5-1680 v2 z 2013 r. (AVX @ 4,38 GHz) + RTX 4070 Ti + 32 GB DDR3 i tych samych wagach Qwen4-35B-A3B (UD-IQ4_XS) Strata 0.2.33 osiąga 122,3 t/s dekodowania i 3867 t/s prefill przy kontekście 8K. Magnitude 0.3.36 osiąga 33,7 t/s dekodowania i 2141 t/s prefill. To 3,63× szybsze dekodowanie i 1,81× szybszy prefill na korzyść Straty. W prawdziwym czacie proste „Hi!” zajęło ~0,6 s na Stracie i ~5,3 s na Magnitude.**
+
+---
+
+## Po co powstało to porównanie
+
+17 grudnia 2026 na trackerze upstream Straty pojawiła się dyskusja. Jeden z użytkowników zwrócił uwagę, że Magnitude nie wymaga żadnej kompilacji i „po prostu działa”. To uczciwy i ważny argument — wygoda ma znaczenie.
+
+Dlatego zainstalowałem Magnitude 0.3.36 na tej samej maszynie, na której już działa Strata AVX Installer, wczytałem identyczny plik modelu i uruchomiłem zarówno wbudowany benchmark, jak i testy generacji na żywo.
+
+To nie jest materiał marketingowy. To kontrolowany pomiar na jednej konkretnej konfiguracji sprzętowej, żeby właściciele systemów tylko z AVX mogli podjąć świadomą decyzję.
+
+---
+
+## Platforma testowa
+
+| Komponent | Specyfikacja |
+|---|---|
+| CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), podkręcony do 4,38 GHz, **tylko AVX** (bez AVX2) |
+| GPU | NVIDIA GeForce RTX 4070 Ti 12 GB |
+| RAM | 32 GB DDR3-2333 (quad-channel) |
+| Model | Qwen4-35B-A3B GGUF, quant **UD-IQ4_XS** |
+| Kontekst | 8K / 128K (benchmark) oraz czat na żywo |
+| Silniki | Strata 0.2.33 (zbudowana przez Strata AVX Installer 2026.12.0001) vs Magnitude 0.3.36 (app) |
+
+Binarny Straty skompilowano z `STRATA_ISA_FLOOR=avx` i pełnym wsparciem NVIDIA CUDA. Magnitude użyto w wersji dystrybucyjnej — zero dodatkowych kroków kompilacji.
+
+---
+
+## Wyniki syntetycznego benchmarku (kontekst 8K)
+
+| Metryka | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Stosunek |
+|---|---:|---:|---:|
+| **Prędkość dekodowania** | **122,3 t/s** | 33,7 t/s | **3,63×** |
+| **Prędkość prefill** | **3867,3 t/s** | 2141,0 t/s | **1,81×** |
+
+![Benchmark Head-to-Head](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
+
+Pełne wyniki w formie machine-readable oraz kolejne zgłoszenia społeczności znajdują się w [issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1).
+
+---
+
+## Opóźnienie w rzeczywistym użyciu (generacja na żywo)
+
+Trzy reprezentatywne prompty uruchomiono na obu silnikach w identycznych warunkach.
+
+| Prompt | Strata (czas ściany) | Magnitude (czas ściany) | Uwagi |
+|---|---:|---:|---|
+| Proste powitanie („Hi!”) | ~0,6 s | ~5,3 s | Krótka odpowiedź, TTFT dominuje na Magnitude |
+| Kompletny skrypt Pythona skanujący katalogi (tylko stdlib) | ~23 s (1 461 tokenów @ ~63 t/s) | ~163 s (5 945 tokenów @ ~37 t/s) | Dłuższa generacja; jakość obu odpowiedzi była wysoka |
+| Weekendowy plan migracji Win10→Win11 + M365 (tabela Markdown) | ~13 s (1 020 tokenów @ ~78 t/s) | ~77 s (2 482 tokenów @ ~39 t/s) | Strukturalne wyjście; obie tabele były użyteczne |
+
+Przybliżona przepustowość słów w czacie na żywo:
+
+| Silnik | Słowa angielskie/s | Słowa polskie/s |
+|---|---:|---:|
+| Strata 0.2.33 | ~92–95 | ~49–61 |
+| Magnitude 0.3.36 | ~25–26 | ~13–17 |
+
+Jakość wygenerowanego kodu i planu migracji była porównywalna. Decydującą różnicą była prędkość.
+
+---
+
+## Skalowanie kontekstu (tylko Strata)
+
+Strata pozostaje użyteczna daleko poza punktem testowym 8K. Na tym samym sprzęcie krzywa dekodowania utrzymuje się względnie płasko do ~512K, po czym pojawia się wyraźniejszy spadek (prawdopodobnie związany z presją na pamięć przy 32 GB RAM):
+
+| Kontekst | Decode t/s | Prefill t/s |
+|---:|---:|---:|
+| 64K | 125 | 3633 |
+| 128K | 118 | 3820 |
+| 256K | 111 | 3069 |
+| 512K | 107 | 1846 |
+| 640K | 78 | 1506 |
+| 1M | 39 | 983 |
+
+![Skalowanie kontekstu](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Context%20Scaling.png)
+
+---
+
+## Co oznaczają te liczby w praktyce
+
+- **Wygoda** – wygrywa Magnitude. Pobierz, zainstaluj, uruchom. Bez Visual Studio, bez CUDA Toolkit, bez kompilacji.
+- **Surowa przepustowość na sprzęcie tylko z AVX** – wygrywa Strata z dużą przewagą, gdy silnik jest skompilowany specjalnie pod AVX + CUDA.
+- **Odczucie interaktywne** – różnica 3–4× w prędkości dekodowania jest natychmiast zauważalna w czacie. Czekanie pięć sekund na jednoliniowe powitanie versus pół sekundy zmienia doświadczenie.
+- **Uwaga o sprawiedliwości** – backend Magnitudy nie jest nazwany w interfejsie aplikacji. Porównanie dotyczy więc „Straty (dostrojonej pod AVX) versus Magnitude w wersji dystrybucyjnej”, a nie hipotetycznej Magnitudy skompilowanej pod AVX.
+
+---
+
+## Podsumowanie
+
+Jeśli Twoim priorytetem jest absolutnie najniższy próg wejścia, żeby lokalny model 35B w ogóle zaczął działać — Magnitude jest doskonałym wyborem.
+
+Jeśli Twoim priorytetem jest maksymalna liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), liczby są jednoznaczne: na tej 13-letniej kombinacji Xeon + nowoczesna karta graficzna Strata dostarcza mniej więcej 3,6× wyższą prędkość generacji i prawie 2× wyższą prędkość prefill.
+
+Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej cenisz czas instalacji, czy sustained inference speed.
+
+---
+
+*Autor: Marcin Grygiel aka FirstEver ([LinkedIn](https://www.linkedin.com/in/marcin-grygiel))*  
+*Data testu: 17 grudnia 2026*  
+*Pełny log benchmarku: [FirstEverTech/Strata-AVX-Installer#1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)*
