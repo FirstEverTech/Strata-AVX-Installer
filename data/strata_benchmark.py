@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strata AVX benchmark 1.1.0 (2026-12-16)
+Strata AVX benchmark 1.2.0 (2026-12-16)
 
 Measures prefill and decode speed (tokens/s) of the model that is currently
 served by a running Strata server (OpenAI-compatible API, default port 8080).
@@ -13,6 +13,8 @@ Usage (from a terminal, with the model already running):
   ... strata_benchmark.py --mode full
   ... strata_benchmark.py --nick John --publish
   ... strata_benchmark.py --no-publish
+  ... strata_benchmark.py --port 8010 --gpu-layers 99
+  ... strata_benchmark.py --engine-name ik_llama.cpp --engine-version abc1234
 """
 import argparse
 import csv
@@ -25,13 +27,14 @@ import re
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-BENCH_VERSION = "1.1.0"
-SCHEMA = 1
+BENCH_VERSION = "1.2.0"
+SCHEMA = 2
 REPO = "FirstEverTech/Strata-AVX-Installer"
 ENDPOINT_URL = "https://raw.githubusercontent.com/%s/main/data/strata-benchmark-endpoint.txt" % REPO
 RESULTS_URL = "https://github.com/%s/issues/1" % REPO
@@ -179,18 +182,20 @@ def _write_colored_segment(text, attr):
     sys.stdout.flush()
 
 
-def show_banner():
+def show_banner(engine_name):
+    strata = engine_name == "Strata"
     _paint_entire_screen_black()
     rows = [
         ("/" + "*" * 73, FG_WHITE),
-        (_row("STRATA AVX - LOCAL LLM ON YOUR OWN PC"), FG_BRIGHT),
+        (_row("STRATA AVX - LOCAL LLM ON YOUR OWN PC" if strata else "LOCAL LLM ON YOUR OWN PC"), FG_BRIGHT),
         (_row("-" * 69), FG_BRIGHT),
         (_row(""), FG_BRIGHT),
-        (_row("STRATA AVX BENCHMARK - v%s" % BENCH_VERSION), FG_YELLOW),
+        (_row(("STRATA AVX BENCHMARK - v%s" if strata else "LOCAL LLM BENCHMARK - v%s") % BENCH_VERSION), FG_YELLOW),
         (_row(""), FG_BRIGHT),
         (_row("Author: Marcin Grygiel / GitHub.com/FirstEverTech"), FG_GREEN),
         (_row(""), FG_BRIGHT),
-        (_row("Builds Strata for AVX CPUs and runs local GGUF models offline."), FG_BRIGHT),
+        (_row("Builds Strata for AVX CPUs and runs local GGUF models offline." if strata
+              else "Benchmarks a local OpenAI-compatible inference server."), FG_BRIGHT),
         (_row("Measures prompt and generation speed, publishes nothing by default."), FG_BRIGHT),
         (_row("Use at your own risk."), FG_BRIGHT),
         (_row(""), FG_BRIGHT),
@@ -293,6 +298,13 @@ class Api:
 
     def models(self):
         return self._req("/v1/models", timeout=15)
+
+    def props(self):
+        try:
+            p = self._req("/props", timeout=10)
+            return p if isinstance(p, dict) else {}
+        except Exception:
+            return {}
 
     def chat(self, model, messages, max_tokens):
         body = {"model": model, "messages": messages, "max_tokens": max_tokens,
@@ -404,6 +416,100 @@ def load_hardware_json():
         return {}
 
 
+# ---------------------------------------------------------------- engine
+
+def detect_engine(props, entry, name=None, version=None):
+    build = str(props.get("build_info") or "").strip()
+    owner = str(entry.get("owned_by") or "").lower()
+    eng = {"engine": "unknown", "engine_version": None, "engine_commit": None}
+    llama = re.match(r"^(b\d+)(?:-([0-9a-fA-F]+))?", build)
+    if build.lower().startswith("strata") or owner == "strata":
+        eng["engine"] = "Strata"
+        eng["engine_version"] = build[6:].strip() or None if build.lower().startswith("strata") else None
+    elif llama or owner == "llamacpp":
+        eng["engine"] = "llama.cpp"
+        if llama:
+            eng["engine_version"], eng["engine_commit"] = llama.group(1), llama.group(2)
+    elif build:
+        eng["engine_version"] = build[:48]
+    if name:
+        if name.lower() != eng["engine"].lower():
+            eng["engine_version"], eng["engine_commit"] = None, None
+        eng["engine"] = "Strata" if name.lower() == "strata" else name
+    if version:
+        eng["engine_version"] = version
+    return eng
+
+
+def engine_label(res):
+    v = res.get("engine_version")
+    if res["engine"] == "Strata":
+        v = res["sw"].get("strata") or v
+    return res["engine"] + (" " + str(v) if v else "")
+
+
+# ---------------------------------------------------------------- memory
+
+def memory_status():
+    """(available RAM, total RAM, committed) in GB, or None."""
+    gb = 1024.0 ** 3
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MS(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            ms = MS()
+            ms.dwLength = ctypes.sizeof(MS)
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(ms)):
+                return None
+            return (ms.ullAvailPhys / gb, ms.ullTotalPhys / gb,
+                    (ms.ullTotalPageFile - ms.ullAvailPageFile) / gb)
+        info = {}
+        with open("/proc/meminfo") as f:
+            for line in f:
+                k, v = line.split(":", 1)
+                info[k] = int(v.split()[0]) * 1024
+        return (info["MemAvailable"] / gb, info["MemTotal"] / gb, info.get("Committed_AS", 0) / gb)
+    except Exception:
+        return None
+
+
+class MemoryWatch:
+    """Samples system memory while a test size runs; keeps the lowest available value."""
+
+    def __init__(self, enabled):
+        self.before = memory_status() if enabled else None
+        self.low = self.before[0] if self.before else None
+        self._stop = threading.Event()
+        self._t = threading.Thread(target=self._loop, daemon=True)
+        if self.before:
+            self._t.start()
+
+    def _loop(self):
+        while not self._stop.wait(0.5):
+            m = memory_status()
+            if m:
+                self.low = min(self.low, m[0])
+
+    def finish(self):
+        if not self.before:
+            return None
+        self._stop.set()
+        self._t.join()
+        after = memory_status() or self.before
+        low = min(self.low, after[0])
+        limit = min(2.0, self.before[1] * 0.07)
+        return {"available_before_gb": round(self.before[0], 1), "available_min_gb": round(low, 1),
+                "available_after_gb": round(after[0], 1), "committed_before_gb": round(self.before[2], 1),
+                "committed_after_gb": round(after[2], 1), "total_gb": round(self.before[1], 1),
+                "pressure": low < limit}
+
+
 # ---------------------------------------------------------------- stats
 
 def med(v):
@@ -472,6 +578,7 @@ def run_size(api, model, label, target, base, tpw, n_cold, n_warm, samples):
         "target_tokens": target,
         "prompt_tokens": med([r["prompt_tokens"] for r in cold if r["prompt_tokens"]]),
         "prefill_tps": med(pre),
+        "prefill_max": round(max(pre), 2) if pre else None,
         "prefill_s": med([r["prompt_ms"] / 1000.0 for r in cold if r["prompt_ms"]]),
         "decode_tps": med(dec),
         "decode_min": round(min(dec), 2) if dec else None,
@@ -498,10 +605,60 @@ def fmt_context(v):
     return "%s (%d tokens)" % (short, n)
 
 
+def warnings_for(res):
+    out = []
+    if res.get("timing_source") == "wall":
+        out.append("Speeds from wall clock, not engine clock. Not comparable with engine-timed runs.")
+    for label, r in res["results"].items():
+        m = r.get("memory")
+        if m and m["pressure"]:
+            out.append("RAM pressure detected @ %s prompt: %.1f of %.1f GB available at the lowest point. "
+                       "Possibly measured while swapping." % (label, m["available_min_gb"], m["total_gb"]))
+    return out
+
+
+def table_lines(results, max_width=79):
+    """Console table. Column widths follow the content; if the table is wider than the
+    console, padding and then decimals are given up, widest offenders first."""
+    rows = [(k, r) for k, r in results.items() if "skipped" not in r]
+
+    def num(v, d):
+        return "-" if v is None else "%.*f" % (d, v)
+
+    def build(tight, pre_d, mm_d, unit):
+        head = ["Siz", "Prom", "Prefill", "Pre.", "Decode", "Min-Max", "Warm", "Run"]
+        align = ["<", ">", "<", ">", "<", "^", "^", "^"]
+        body = [[k, num(r["prompt_tokens"], 0), num(r["prefill_tps"], pre_d) + unit,
+                 num(r["prefill_s"], 1) + " s", num(r["decode_tps"], 1) + unit,
+                 "%s-%s" % (num(r["decode_min"], mm_d), num(r["decode_max"], mm_d)),
+                 num(r["warm_prompt_ms"], 0), str(r["n"])] for k, r in rows]
+        pad = [0 if i in tight else 1 for i in range(8)]
+        width = [max([len(head[i]) + 2] + [len(b[i]) + 2 * pad[i] for b in body]) for i in range(8)]
+
+        def line(cells, is_head):
+            out = []
+            for i, x in enumerate(cells):
+                p = 1 if is_head else pad[i]
+                inner = width[i] - 2 * p
+                out.append(" " * p + format(x, "%s%d" % ("<" if is_head else align[i], inner)) + " " * p)
+            return " |" + "|".join(out) + "|"
+
+        return [line(head, True), " |" + "|".join("-" * w for w in width) + "|"] + [line(b, False) for b in body]
+
+    every = set(range(8))
+    for opts in [(set(), 1, 1, " t/s"), ({5}, 1, 1, " t/s"), ({5}, 0, 1, " t/s"), ({5}, 0, 0, " t/s"),
+                 (every, 0, 0, " t/s"), (every, 0, 0, "")]:
+        lines = build(*opts)
+        if max(map(len, lines)) <= max_width:
+            break
+    return lines
+
+
 def make_report(res):
     m, hw, sw = res["model"], res["hw"], res["sw"]
     L = []
-    L.append("# Strata AVX benchmark")
+    L.append("# Strata AVX benchmark" if res["engine"] == "Strata"
+             else "# Local LLM benchmark - engine: %s" % engine_label(res))
     L.append("")
     L.append("- Date (UTC): %s" % res["date"])
     L.append("- Model: %s (quant %s)" % (m.get("id"), fmt(m.get("quant"))))
@@ -510,8 +667,9 @@ def make_report(res):
     L.append("- GPU: %s, %s MB, driver %s, CC %s" % (fmt(hw.get("gpu")), fmt(hw.get("vram_mb")),
                                                     fmt(hw.get("driver")), fmt(hw.get("cc"))))
     L.append("- RAM: %s GB, OS: %s" % (fmt(hw.get("ram_gb")), fmt(hw.get("os"))))
-    L.append("- Strata %s, engine %s, installer %s" % (fmt(sw.get("strata")), fmt(sw.get("engine")),
-                                                       fmt(sw.get("installer"))))
+    L.append("- Engine: %s%s" % (engine_label(res),
+             ", commit %s" % res["engine_commit"] if res.get("engine_commit") else ""))
+    L.append("- GPU layers: %s" % (res["gpu_layers"] if res.get("gpu_layers") is not None else "not reported"))
     L.append("- Benchmark %s, mode %s, speeds from the %s clock (decode = generated tokens / engine decode time)" % (BENCH_VERSION, res["mode"],
                                                                     res.get("timing_source")))
     L.append("")
@@ -527,8 +685,17 @@ def make_report(res):
             fmt(r["warm_prompt_ms"], 0), r["n"]))
     L.append("")
     sc = res["score"]
-    L.append("**Score (ranking key): decode %s t/s at 8k context, prefill %s t/s at 8k.**" % (
-        fmt(sc.get("decode_tps_8k")), fmt(sc.get("prefill_tps_8k"))))
+    ctx = fmt_context(m.get("context"))
+    L.append("**Score (median, ranking key): decode %s t/s, prefill %s t/s @ 8k prompt, context window %s.**" % (
+        fmt(sc.get("decode_tps_8k")), fmt(sc.get("prefill_tps_8k")), ctx))
+    L.append("")
+    for label, r in res["results"].items():
+        if "skipped" not in r:
+            L.append("- Best (max) @ %s prompt: decode %s t/s, prefill %s t/s" % (
+                label, fmt(r["decode_max"]), fmt(r["prefill_max"])))
+    for w in warnings_for(res):
+        L.append("")
+        L.append("\u26a0 " + w)
     L.append("")
     return "\n".join(L)
 
@@ -537,7 +704,7 @@ def _print_console_report(res, folder, elapsed):
     """Konsolowe podsumowanie wg wymaganego układu i kolorów."""
     m, hw, sw = res["model"], res["hw"], res["sw"]
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
-    _write_colored_segment(" # Strata AVX Benchmark\n", ATTR_BLACK_WHITE)
+    _write_colored_segment(" # %s\n" % ("Strata AVX Benchmark" if res["engine"] == "Strata" else "Local LLM Benchmark"), ATTR_BLACK_WHITE)
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
     _write_colored_segment(" - Date (UTC): %s\n" % res["date"], FG_YELLOW)
     _write_colored_segment(" - Model: %s (quant %s)\n" % (m.get("id"), fmt(m.get("quant"))), FG_YELLOW)
@@ -546,37 +713,50 @@ def _print_console_report(res, folder, elapsed):
     _write_colored_segment(" - GPU: %s, %s MB, driver %s, CC %s\n" % (
         fmt(hw.get("gpu")), fmt(hw.get("vram_mb")), fmt(hw.get("driver")), fmt(hw.get("cc"))), FG_YELLOW)
     _write_colored_segment(" - RAM: %s GB, OS: %s\n" % (fmt(hw.get("ram_gb")), fmt(hw.get("os"))), FG_YELLOW)
-    _write_colored_segment(" - Strata %s, engine %s, installer %s\n" % (
-        fmt(sw.get("strata")), fmt(sw.get("engine")), fmt(sw.get("installer"))), FG_YELLOW)
+    _write_colored_segment(" - Engine: %s%s\n" % (engine_label(res),
+        ", GPU layers %s" % res["gpu_layers"] if res.get("gpu_layers") is not None else ""), FG_YELLOW)
     _write_colored_segment(" - Benchmark %s, mode %s, speeds from the %s clock\n" % (
         BENCH_VERSION, res["mode"], res.get("timing_source")), FG_YELLOW)
     _write_colored_segment("   (decode = generated tokens /  engine decode time)\n", FG_YELLOW)
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
-    # Tabela wg nowego układu (kolumny z jednostkami), cała zielona
-    _write_colored_segment(" | Siz | Prom | Prefill    | Pre.   | Decode   | Min-Max    | Warm | Run |\n", FG_GREEN)
-    _write_colored_segment(" |-----|------|------------|--------|----------|------------|------|-----|\n", FG_GREEN)
+    for line in table_lines(res["results"]):
+        _write_colored_segment(line + "\n", FG_GREEN)
     for label, r in res["results"].items():
         if "skipped" in r:
-            _write_colored_segment(" | %s | skipped: %s | | | | | | |\n" % (label, r["skipped"]), FG_GREEN)
-            continue
-        prefill_cell = ("%s t/s" % fmt(r["prefill_tps"])).ljust(10)
-        pre_s_cell = ("%s s" % fmt(r["prefill_s"])).rjust(6)
-        decode_cell = ("%s t/s" % fmt(r["decode_tps"])).ljust(8)
-        warm_val = fmt(r["warm_prompt_ms"], 0)
-        runs_val = str(r["n"])
-        warm_cell = (" %s " % warm_val).center(4)
-        runs_cell = (" %s " % runs_val).center(3)
-        _write_colored_segment(" | %-3s | %4s | %-10s | %s | %-8s | %-10s | %s | %s |\n" % (
-            label, fmt(r["prompt_tokens"], 0), prefill_cell, pre_s_cell,
-            decode_cell, "%s-%s" % (fmt(r["decode_min"]), fmt(r["decode_max"])),
-            warm_cell, runs_cell), FG_GREEN)
+            _write_colored_segment(" [%s] skipped: %s\n" % (label, r["skipped"]), FG_YELLOW)
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
     sc = res["score"]
     _write_colored_segment(" Score: decode %s t/s @ 8k, prefill %s t/s @ 8k.  Elapsed: %d s.\n" % (
         fmt(sc.get("decode_tps_8k")), fmt(sc.get("prefill_tps_8k")), elapsed), FG_YELLOW)
+    r8 = res["results"].get("8k") or {}
+    if r8.get("decode_max"):
+        _write_colored_segment(" Best:  decode %s t/s @ 8k, prefill %s t/s @ 8k.\n" % (
+            fmt(r8["decode_max"]), fmt(r8.get("prefill_max"))), FG_YELLOW)
+    for w in warnings_for(res):
+        _write_colored_segment(" [WARN] %s\n" % w, FG_RED)
     short_dir = os.path.join(os.path.basename(os.path.dirname(folder)), os.path.basename(folder))
     _write_colored_segment(" Saved to: \\%s\n" % short_dir, ATTR_BLACK_GRAY)
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
+
+
+def append_history(path, row):
+    """Appends a row; columns missing from an older file are added at the end."""
+    fields, old = [], []
+    if os.path.exists(path):
+        with open(path, "r", newline="", encoding="utf-8") as f:
+            rd = csv.DictReader(f)
+            fields = list(rd.fieldnames or [])
+            old = list(rd)
+    merged = fields + [k for k in row if k not in fields]
+    if merged == fields:
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            csv.DictWriter(f, fieldnames=fields).writerow(row)
+        return
+    with open(path + ".tmp", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, fieldnames=merged, extrasaction="ignore")
+        w.writeheader()
+        w.writerows(old + [row])
+    os.replace(path + ".tmp", path)
 
 
 def main():
@@ -592,6 +772,9 @@ def main():
     pub.add_argument("--publish", "--submit", dest="publish", action="store_true", default=None,
                      help="publish the result without asking")
     pub.add_argument("--no-publish", dest="publish", action="store_false", help="keep the result local")
+    ap.add_argument("--engine-name", help="override the detected engine name")
+    ap.add_argument("--engine-version", help="override the detected engine version")
+    ap.add_argument("--gpu-layers", help="offload setting of the server (-ngl), recorded in the result")
     a = ap.parse_args()
 
     api = Api(a.host, a.port, a.api_key, a.timeout)
@@ -602,12 +785,16 @@ def main():
         return 2
     entry = (info.get("data") or [{}])[0]
     model = entry.get("id")
-    ctx = entry.get("context_length") or entry.get("max_model_len")
+    props = api.props()
+    ctx = (entry.get("context_length") or entry.get("max_model_len")
+           or (props.get("default_generation_settings") or {}).get("n_ctx"))
+    eng = detect_engine(props, entry, a.engine_name, a.engine_version)
+    is_strata = eng["engine"] == "Strata"
     if not model:
         print("The server lists no model.")
         return 2
 
-    nick, publish = ask_publish(a.nick, a.publish, model, a.mode, ctx, a.out)
+    nick, publish = ask_publish(a.nick, a.publish, model, a.mode, ctx, a.out, eng["engine"])
 
     sizes, n_cold, n_warm = MODES[a.mode]
     try:
@@ -634,16 +821,23 @@ def main():
             results[label] = {"skipped": "context %s is too small" % ctx}
             print(" [%s] skipped: context %s is too small" % (label, ctx))
             continue
+        watch = MemoryWatch(a.host in ("127.0.0.1", "localhost", "::1"))
         results[label] = run_size(api, model, label, target, base, tpw, n_cold, n_warm, samples)
+        mem = watch.finish()
+        if mem:
+            results[label]["memory"] = mem
         if "skipped" in results[label]:
             print(" [%s] skipped: %s" % (label, results[label]["skipped"]))
     elapsed = round(time.time() - t_start)
 
+    # hardware.json describes the Strata install; it must not label another engine's run
     hj = load_hardware_json()
+    if not is_strata:
+        hj = {"hw": hj.get("hw")}
     hw = detect_hardware()
     hw.update({k: v for k, v in (hj.get("hw") or {}).items() if v is not None})
     sw = dict(hj.get("sw") or {})
-    if not sw.get("strata"):
+    if is_strata and not sw.get("strata"):
         best = None
         try:
             for d in os.listdir(os.path.dirname(os.path.dirname(HERE))):
@@ -668,6 +862,8 @@ def main():
         "date": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "elapsed_s": elapsed,
         "timing_source": samples[0]["source"] if samples else None,
         "script_sha256": hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:16],
+        "engine": eng["engine"], "engine_version": eng["engine_version"], "engine_commit": eng["engine_commit"],
+        "gpu_layers": a.gpu_layers,
         "model": mdl, "hw": hw, "sw": sw, "results": results,
         "score": {"decode_tps_8k": r8.get("decode_tps"), "prefill_tps_8k": r8.get("prefill_tps")},
     }
@@ -688,22 +884,11 @@ def main():
         w = csv.DictWriter(f, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
         w.writerows(samples)
-    hist = os.path.join(a.out, "history.csv")
-    new = not os.path.exists(hist)
-    header = ["date", "model", "mode", "gpu", "cpu", "strata", "decode_tps_8k", "prefill_tps_8k", "id", "context_window"]
-    if not new:
-        with open(hist, "r", encoding="utf-8") as f:
-            old = f.read().splitlines()
-        if old and "context_window" not in old[0]:
-            old[0] = ",".join(header)
-            with open(hist, "w", encoding="utf-8", newline="") as f:
-                f.write("\r\n".join(old) + "\r\n")
-    with open(hist, "a", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        if new:
-            w.writerow(header)
-        w.writerow([res["date"], model, a.mode, hw.get("gpu"), hw.get("cpu"), sw.get("strata"),
-                    res["score"]["decode_tps_8k"], res["score"]["prefill_tps_8k"], res["id"], mdl.get("context")])
+    append_history(os.path.join(a.out, "history.csv"), {
+        "date": res["date"], "model": model, "mode": a.mode, "gpu": hw.get("gpu"), "cpu": hw.get("cpu"),
+        "strata": sw.get("strata"), "decode_tps_8k": res["score"]["decode_tps_8k"],
+        "prefill_tps_8k": res["score"]["prefill_tps_8k"], "id": res["id"], "context_window": mdl.get("context"),
+        "engine": res["engine"], "engine_version": res["engine_version"], "gpu_layers": a.gpu_layers})
 
     _print_console_report(res, folder, elapsed)
 
@@ -712,9 +897,8 @@ def main():
     return 0
 
 
-def ask_publish(nick, publish, model, mode, ctx, out_dir):
-    _paint_entire_screen_black()
-    show_banner()
+def ask_publish(nick, publish, model, mode, ctx, out_dir, engine_name):
+    show_banner(engine_name)
     _set_attr(ATTR_BLACK_WHITE)
     show_info_box(model, mode.capitalize(), ctx, out_dir)
 
@@ -725,9 +909,12 @@ def ask_publish(nick, publish, model, mode, ctx, out_dir):
 
     if publish is None:
         publish = False
-        _write_bracket(" .. ", "Publish the result on GitHub? [Y/N]: ")
-        answer = _read_answer().strip().lower()
-        publish = answer in ("y", "yes", "")
+        if sys.stdin is not None and sys.stdin.isatty():
+            _write_bracket(" .. ", "Publish the result on GitHub? [Y/N]: ")
+            try:
+                publish = input().strip().lower() in ("y", "yes", "")
+            except EOFError:
+                publish = False
 
     if publish and nick is None:
         _write_tagline("LINK", RESULTS_URL + "\n", tag_attr=FG_BRIGHT, text_attr=ATTR_BLACK_GRAY)
@@ -739,9 +926,18 @@ def ask_publish(nick, publish, model, mode, ctx, out_dir):
 
 
 def submit(res, nick, path):
-    print("")
+    try:
+        _submit(res, nick, path)
+    finally:
+        print("")
+
+
+def _submit(res, nick, path):
     if not res["score"].get("decode_tps_8k") or not res["score"].get("prefill_tps_8k"):
-        print("Not published: the 8k test has no complete result.")
+        print(" Not published: the 8k test has no complete result.")
+        return
+    if res.get("timing_source") != "engine":
+        print(" Not published: the server returns no engine timings (wall clock only).")
         return
     try:
         with urllib.request.urlopen(ENDPOINT_URL, timeout=15) as r:
@@ -751,16 +947,16 @@ def submit(res, nick, path):
         body = json.dumps(dict(res, nick=nick)).encode("utf-8")
         req = urllib.request.Request(url, data=body, method="POST",
                                      headers={"Content-Type": "application/json"})
-        print("Publishing as %s ..." % nick, flush=True)
+        print(" Publishing as %s ..." % nick, flush=True)
         with urllib.request.urlopen(req, timeout=60) as r:
             reply = json.loads(r.read().decode("utf-8"))
         if not reply.get("ok"):
             raise RuntimeError(reply.get("error") or "rejected by the server")
     except Exception as e:
-        print("Not published (%s: %s)" % (type(e).__name__, e))
-        print("The result is saved in: %s" % path)
+        print(" Not published (%s: %s)" % (type(e).__name__, e))
+        print(" The result is saved in: %s" % path)
         return
-    print("Published: %s" % RESULTS_URL)
+    print(" Published: %s" % RESULTS_URL)
 
 
 if __name__ == "__main__":
