@@ -67,7 +67,7 @@ Live tests were run on both engines under identical hardware and model condition
 
 | Prompt / Test | Strata wall-clock | Magnitude wall-clock | Quality & speed notes |
 |---|---:|---:|---|
-| Simple greeting (“Hi!”) | ~0.6 s | ~5.3 s | Short response; Magnitude suffers noticeably higher latency/TTFT |
+| Simple greeting (“Hi!”) | ~0.3 s | ~5.2 s | Short response; Magnitude suffers noticeably higher latency/TTFT |
 | Complete Python directory-scanner script (stdlib only) | ~23 s (1 461 tokens @ ~63 t/s) | ~163 s (5 945 tokens @ ~37 t/s) | Both produced high-quality, functional code; Strata finished ~7× faster |
 | Weekend Win10→Win11 + M365 migration plan (Markdown table) | ~13 s (1 020 tokens @ ~78 t/s) | ~77 s (2 482 tokens @ ~39 t/s) | Both generated clear, structured migration tables of comparable quality |
 
