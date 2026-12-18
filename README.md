@@ -51,7 +51,9 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 For detailed comparison articles and technical notes, see:  
 → **[Strata AVX vs Magnitude: Head-to-Head on Identical Hardware (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)**  
 → **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
-→ **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**
+→ **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
+→ **[Test: Does AVX2 matter for local LLM inference?
+ (#2)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/2)**
 
 👉 [Share your feedback or report an issue!](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
