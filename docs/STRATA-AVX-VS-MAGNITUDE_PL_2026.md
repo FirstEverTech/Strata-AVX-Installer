@@ -40,7 +40,7 @@ To pomiar na jednym systemie, a nie kontrolowane badanie laboratoryjne. Jego cel
 | CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), podkręcony do 4375 MHz, **tylko AVX** (bez AVX2). Raport benchmarku drukuje napis Intela „@ 3.00GHz” (zegar bazowy) |
 | Płyta główna | ASUS P9X79 Pro (Intel X79, PCIe 3.0) |
 | GPU | ASUS TUF Gaming GeForce RTX 4070 Ti 12 GB GDDR6X OC, podkręcony (+160 / +1850 MHz); według benchmarku: 12282 MB, sterownik 621.47, compute capability 8.9 |
-| RAM | 32 GB DDR3, 4 moduły, quad-channel (zestaw Corsair Vengeance DDR3-2400; ustawienie BIOS 2333 MHz CL10-12-12-31; raport benchmarku podaje 1866 MHz) |
+| RAM | 32 GB DDR3, 4 moduły, quad-channel, 2333 MHz CL10-11-11-28 CR2 (zestaw Corsair Vengeance DDR3-2400). Raport benchmarku drukuje 1866 MHz, co jest błędnym odczytem Windows |
 | System | Windows 11 |
 | Model | Qwen4-35B-A3B GGUF, kwantyzacja **UD-IQ4_XS** (ten sam plik dla obu silników) |
 | Benchmark | `strata_benchmark.py` v1.2.1, tryb `quick` (prompty 1K i 8K, po 4 przebiegi: 2 zimne + 2 ciepłe), okno kontekstu 131072 tokenów (128K), prędkości z zegara silnika |
@@ -173,7 +173,7 @@ Zmierzone osobno 15 grudnia 2026 przy użyciu `strata_benchmark.py` 1.0.3 (tryb 
 - Jeden system, jeden plik modelu, cztery przebiegi benchmarku na rozmiar (2 zimne + 2 ciepłe), jeden przebieg na prompt na żywo. Rozrzut między przebiegami widać w kolumnach min–max, ale nie oszacowano go inaczej.
 - Konfiguracja offloadu obu silników (warstwy / eksperci na GPU vs CPU), typ KV cache, flash attention, liczba wątków, rozmiary batchy.
 - Ustawienia próbkowania i rozumowania (thinking) obu interfejsów; prompty systemowe obu interfejsów.
-- Raport benchmarku Magnitude nie wykrył kwantyzacji („quant -”) i identyfikuje model jako `local:qwen4-35b-a3b-iq4_xs:177c4638b254`. To, że oba silniki wczytały ten sam plik GGUF, jest deklaracją autora; porównania SHA-256 nie ma w raporcie.
+- Raport benchmarku Magnitude nie wykrył kwantyzacji („quant -”) i identyfikuje model jako `local:qwen4-35b-a3b-iq4_xs:177c4638b254`. Oba silniki wczytały ten sam plik GGUF (potwierdzone przez autora); sam raport nie zawiera hasha pliku.
 - Zużycie RAM podczas przebiegów skalowania kontekstu.
 - Backend Magnitude nie jest nazwany w interfejsie aplikacji, więc porównanie dotyczy „Straty (dostrojonej pod AVX) versus Magnitude w wersji dystrybucyjnej”, a nie hipotetycznej Magnitude skompilowanej pod AVX.
 

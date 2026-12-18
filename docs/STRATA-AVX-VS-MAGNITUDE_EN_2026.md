@@ -40,7 +40,7 @@ This is a single-system measurement, not a controlled laboratory study. Its purp
 | CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), overclocked to 4,375 MHz, **AVX only** (no AVX2). The benchmark report prints the Intel brand string “@ 3.00GHz” (base clock) |
 | Motherboard | ASUS P9X79 Pro (Intel X79, PCIe 3.0) |
 | GPU | ASUS TUF Gaming GeForce RTX 4070 Ti 12 GB GDDR6X OC, overclocked (+160 / +1850 MHz); reported by the benchmark: 12282 MB, driver 621.47, compute capability 8.9 |
-| RAM | 32 GB DDR3, 4 modules, quad-channel (Corsair Vengeance DDR3-2400 kit; BIOS setting 2333 MHz CL10-12-12-31; the benchmark report lists 1866 MHz) |
+| RAM | 32 GB DDR3, 4 modules, quad-channel, 2333 MHz CL10-11-11-28 CR2 (Corsair Vengeance DDR3-2400 kit). The benchmark report prints 1866 MHz, which is a Windows misreading |
 | OS | Windows 11 |
 | Model | Qwen4-35B-A3B GGUF, quant **UD-IQ4_XS** (same file for both engines) |
 | Benchmark | `strata_benchmark.py` v1.2.1, mode `quick` (1K and 8K prompts, 4 runs each: 2 cold + 2 warm), context window 131072 tokens (128K), speeds from the engine clock |
@@ -173,7 +173,7 @@ Measured separately on 15 December 2026 with `strata_benchmark.py` 1.0.3 (mode `
 - One system, one model file, four benchmark runs per size (2 cold + 2 warm), one run per live prompt. Run-to-run spread is visible in the min–max columns but was not otherwise estimated.
 - Offload configuration of both engines (layers / experts on GPU vs CPU), KV-cache type, flash attention, thread count, batch sizes.
 - Sampling settings and reasoning (thinking) settings of both front-ends; system prompts of both front-ends.
-- Magnitude's benchmark report could not detect the quantization (“quant -”) and identifies the model as `local:qwen4-35b-a3b-iq4_xs:177c4638b254`. That both engines loaded the same GGUF file is the maintainer's statement; a SHA-256 comparison is not part of the report.
+- Magnitude's benchmark report could not detect the quantization (“quant -”) and identifies the model as `local:qwen4-35b-a3b-iq4_xs:177c4638b254`. Both engines loaded the same GGUF file (confirmed by the maintainer); the report itself contains no file hash.
 - RAM usage during the context-scaling runs.
 - Magnitude's underlying backend is not named in the app UI, so the comparison is “Strata (AVX-tuned) versus Magnitude as shipped”, not versus a hypothetical AVX-tuned Magnitude build.
 
