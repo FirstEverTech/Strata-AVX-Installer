@@ -19,7 +19,7 @@
 
 # Strata AVX vs Magnitude: Head-to-Head on Identical Hardware
 
-**TL;DR: On the exact same 2013 Xeon E5-1680 v2 (AVX @ 4.38 GHz) + RTX 4070 Ti + 32 GB DDR3 and the same Qwen4-35B-A3B (UD-IQ4_XS) weights, Strata 0.2.33 delivers 122.3 t/s decode and 3867.3 t/s prefill at 8K prompt (128K context window). Magnitude 0.3.36 delivers 33.7 t/s decode and 2141.0 t/s prefill — making Strata 3.63× faster in decode and 1.81× faster in prefill. Real-world response time for a short greeting (“Hi!”) was ~0.3 s on Strata versus ~5.2 s on Magnitude, while answer quality remained comparable across both engines.**
+**TL;DR: On the same machine (Xeon E5-1680 v2, AVX only, 4.38 GHz + RTX 4070 Ti 12 GB + 32 GB DDR3) and the same GGUF file (Qwen4-35B-A3B, UD-IQ4_XS), each engine's own benchmark gives Strata 0.2.33 a decode speed of 122.3 t/s and a prefill speed of 3867.3 t/s at an 8K prompt (128K context window), versus 33.7 t/s and 2141.0 t/s for Magnitude 0.3.36 (3.63× and 1.81×). In three live chat prompts (one run each) the per-token decode speed ratio was 3.53×, 1.71× and 2.00×. For a short greeting (“Hi!”) the reasoning phase shown in the chat UI took 0.3 s on Strata versus 5.2 s on Magnitude. Total times for the longer prompts differ by more than the decode ratio (~7× and ~5.9×), mostly because Magnitude generated 2.4–4.1× more tokens. Single system, single run per live prompt: treat all figures as indicative.**
 
 ---
 
@@ -27,9 +27,9 @@
 
 On 17 December 2026 a discussion started on the upstream Strata issue tracker. One user pointed out that Magnitude requires no compilation and “just works.” That is a fair and important point — convenience matters.
 
-I therefore installed Magnitude 0.3.36 on the same machine that already runs Strata AVX Installer, loaded the identical model file, and ran both the built-in benchmark and live generation tests.
+I therefore installed Magnitude 0.3.36 on the same machine that already runs Strata AVX Installer, loaded the same GGUF file, and ran each engine's built-in benchmark plus three live generation prompts.
 
-This is not a marketing exercise. It is a controlled measurement on one specific hardware configuration so that owners of AVX-only systems can make an informed choice.
+This is a single-system measurement, not a controlled laboratory study. Its purpose is to give owners of AVX-only systems concrete numbers, together with a list of what was and was not recorded (see [Limitations](#limitations--what-was-not-recorded)).
 
 ---
 
@@ -37,23 +37,28 @@ This is not a marketing exercise. It is a controlled measurement on one specific
 
 | Component | Specification |
 |---|---|
-| CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), overclocked to 4.38 GHz, **AVX only** (no AVX2) |
-| GPU | NVIDIA GeForce RTX 4070 Ti 12 GB |
-| RAM | 32 GB DDR3-2333 (quad-channel) |
-| Model | Qwen4-35B-A3B GGUF, quant **UD-IQ4_XS** |
-| Context & Benchmark | 128K context window; 8K benchmark prompt and live chat tests |
-| Engines | Strata 0.2.33 (built by Strata AVX Installer 2026.12.0001) vs Magnitude 0.3.36 (app) |
+| CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), overclocked to 4,375 MHz, **AVX only** (no AVX2) |
+| Motherboard | ASUS P9X79 Pro (Intel X79, PCIe 3.0) |
+| GPU | ASUS TUF Gaming GeForce RTX 4070 Ti 12 GB GDDR6X OC, overclocked (+160 / +1850 MHz) |
+| RAM | 32 GB DDR3 (Corsair Vengeance DDR3-2400 kit running at 2333 MHz CL10-12-12-31, quad-channel) |
+| OS | Windows 11 |
+| Model | Qwen4-35B-A3B GGUF, quant **UD-IQ4_XS** (same file for both engines) |
+| Benchmark setup | 8K prompt, 128K context window |
+| Live tests | 3 prompts, 1 run each, 17 December 2026 |
+| Engines | Strata 0.2.33 (built by Strata AVX Installer 2026.12.0001) vs Magnitude 0.3.36 (as distributed) |
 
-The Strata binary was compiled with `STRATA_ISA_FLOOR=avx` and full NVIDIA CUDA support. Magnitude was used as distributed — zero extra compilation steps.
+The Strata binary was compiled with `STRATA_ISA_FLOOR=avx` and NVIDIA CUDA support (CUDA Toolkit 13.5). Magnitude was used as distributed, with no extra compilation steps. The NVIDIA driver version was recorded only for the 15 December context-scaling runs (621.47), not for the 17 December comparison.
 
 ---
 
-## Synthetic Benchmark Results (8K Prompt, 128K Context)
+## Synthetic Benchmark Results (8K Prompt, 128K Context Window)
 
 | Metric | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Ratio |
 |---|---:|---:|---:|
 | **Decode speed** | **122.3 t/s** | 33.7 t/s | **3.63×** |
 | **Prefill speed** | **3867.3 t/s** | 2141.0 t/s | **1.81×** |
+
+Each engine was measured with its own benchmark tool (Strata: `strata_benchmark.py`; Magnitude: its built-in benchmark). The two tools' definitions of decode and prefill speed were not cross-validated, and the number of runs for the Magnitude benchmark was not recorded.
 
 ![Benchmark Head-to-Head](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
 
@@ -61,78 +66,119 @@ Full machine-readable results and additional community submissions live in [issu
 
 ---
 
-## Real-World Latency, Throughput & Response Quality
+## Live Tests (Latency, Throughput, Total Time)
 
-Live tests were run on both engines under identical hardware and model conditions, starting with a quick greeting (“Hi!”) followed by multi-prompt generation checks. *(Note: a separate side-by-side prompt log was lost during a system reboot before archiving, so the summary below reflects the preserved live measurements and observations.)*
+Three prompts were run once on each engine: a short greeting (“Hi!”), a complete Python directory-scanner script (standard library only), and a weekend Win10→Win11 + M365 migration plan (Markdown table). All values below are copied from the published logs ([Strata](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md), [Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md)) unless marked *derived*. *(A separate side-by-side prompt log was lost during a system reboot before archiving; this section relies only on the preserved logs.)*
 
-| Prompt / Test | Strata wall-clock | Magnitude wall-clock | Quality & speed notes |
-|---|---:|---:|---|
-| Simple greeting (“Hi!”) | ~0.6 s | ~5.3 s | Short response; Magnitude suffers noticeably higher latency/TTFT |
-| Complete Python directory-scanner script (stdlib only) | ~23 s (1 461 tokens @ ~63 t/s) | ~163 s (5 945 tokens @ ~37 t/s) | Both produced high-quality, functional code; Strata finished ~7× faster |
-| Weekend Win10→Win11 + M365 migration plan (Markdown table) | ~13 s (1 020 tokens @ ~78 t/s) | ~77 s (2 482 tokens @ ~39 t/s) | Both generated clear, structured migration tables of comparable quality |
+**Reasoning phase (“Thought” time shown by each chat UI):**
 
-Approximate word throughput observed in live chat:
-
-| Engine | English words/s | Polish words/s |
+| Prompt | Strata 0.2.33 | Magnitude 0.3.36 |
 |---|---:|---:|
-| Strata 0.2.33 | ~92–95 | ~49–61 |
-| Magnitude 0.3.36 | ~25–26 | ~13–17 |
+| Simple greeting (“Hi!”) | **0.3 s** | **5.2 s** |
+| Python directory-scanner script | 1.6 s | 109.3 s |
+| Migration plan (Markdown table) | 0.8 s | 39.1 s |
+
+**Output length, decode speed and total time:**
+
+| Prompt | Metric | Strata 0.2.33 | Magnitude 0.3.36 | Ratio |
+|---|---|---:|---:|---:|
+| “Hi!” | Output tokens | 48 | 118 | 2.5× |
+| “Hi!” | Decode speed | 70.6 t/s | 20 t/s | 3.53× |
+| “Hi!” | Total time | ≈0.7 s *(derived)* | 8.3 s (TTFT 2.4 s) | — |
+| Script | Output tokens | 1,461 | 5,945 | 4.07× |
+| Script | Decode speed | 63.2 t/s | 37 t/s | 1.71× |
+| Script | Total time | ≈23 s *(derived)* | 163.2 s (TTFT 1.5 s) | ≈7.1× |
+| Migration plan | Output tokens | 1,020 | 2,482 | 2.43× |
+| Migration plan | Decode speed | 77.9 t/s | 39 t/s | 2.00× |
+| Migration plan | Total time | ≈13 s *(derived)* | 76.9 s (TTFT 12.5 s) | ≈5.9× |
+
+*Derived* = output tokens ÷ decode speed. The Strata log records only token count and tok/s; it contains no total time and no TTFT, so TTFT cannot be compared between the engines. Token counts are as reported by each application.
+
+**How to read these numbers:**
+
+- The like-for-like engine comparison is decode speed per token: 3.53×, 1.71× and 2.00×. On the two long generations it is 1.7–2.0×.
+- The larger total-time ratios (≈7.1× and ≈5.9×) combine decode speed with a different amount of generated text. With identical weights, Magnitude produced 2.4–4.1× more tokens and spent far longer in its reasoning phase. The logs do not show why (system prompt, chat template and sampling settings of the two front-ends were not compared).
+- For the migration plan the Magnitude log shows a prefill of 6,073 tokens at 488 t/s with 271 tokens cached, which accounts for the 12.5 s TTFT.
+- Live decode speeds do not match the synthetic benchmark: Strata ran at 63.2–77.9 t/s live versus 122.3 t/s in its benchmark, and Magnitude ran at 37–39 t/s on the long prompts versus 33.7 t/s in its benchmark. The cause was not investigated.
 
 ### Full Live Chat Transcripts & Screenshots
 
-For full transparency, the complete unedited live test transcripts (including prompts, internal reasoning / *Thought* blocks, responses, and per-prompt performance metrics) are published in the repository so you can inspect and verify every run yourself:
+The complete live-test transcripts (prompts, reasoning / *Thought* blocks, responses and per-prompt metrics) are published in the repository so every run can be inspected. The only change made to them is the removal of one stray `[cite: N]` marker at the end of each file.
 
 | Strata AVX (0.2.33) | Magnitude (0.3.36) |
 |:---:|:---:|
 | ![Strata 0.2.33 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Strata.png) | ![Magnitude 0.3.36 live test screenshot](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Test_Magnitide.png) |
 | **Chat log:** [TEST_STRATA_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_STRATA_LOG.md) | **Chat log:** [TEST_MAGNITUDE_LOG.md](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/TEST_MAGNITUDE_LOG.md) |
 
-### Response Quality & Cloud Reference (~120 t/s)
+### Response Quality
 
-- **Response quality:** Because both setups run the same `Qwen4-35B-A3B` (`UD-IQ4_XS`) GGUF weights, the **quality of responses was comparable and high** across both engines — there were no major quality regressions attributable to Strata's AVX build. The primary difference in daily use is responsiveness and total time-to-completion rather than answer quality.
-- **Comparison against popular cloud models (~120 t/s):** Using ~120 t/s as the current average generation speed of popular cloud models, Strata 0.2.33 (~122.3 t/s at 8K decode) stays right in that ballpark locally on AVX + RTX 4070 Ti hardware, whereas Magnitude 0.3.36 (33.7 t/s) runs at roughly a quarter of that pace.
+Response quality was not scored. What was checked:
+
+- **Python script:** both scripts were executed afterwards on the same directory tree and printed identical totals (51,880 files, 1,254.05 MB). Both are functionally correct on this check. Magnitude's script is more elaborate (argparse options, bounded heap for the largest files, size per extension); Strata's is simpler.
+- **Migration plan:** both engines produced a four-phase plan with three tasks, duration, risk and mitigation per phase. Strata's output contains one stray CJK token (“迁移”) inside an English sentence; no such token appears in Magnitude's output.
+
+Conclusion for these three prompts: no quality difference that would change the practical outcome was observed, but one run per prompt is not enough to show equal quality, or to rule out an effect of the AVX build.
 
 ---
 
 ## Context Scaling (Strata only)
 
-Strata remains usable far beyond the 8K test point. On the same hardware the decode curve stays relatively flat until ~512K, after which a sharper drop appears (likely memory-pressure related on a 32 GB system):
+Measured separately on 15 December 2026 with `strata_benchmark.py` 1.0.3 (mode `quick`, 8K prompt, 4 runs per size), Strata **0.2.31**, engine 0.1.80, installer 2026.12.0001, NVIDIA driver 621.47, Windows 11. The context window was changed in the tray menu between runs. Decode stays within 82–95% of the 64K value up to 512K, then drops sharply:
 
-| Context | Decode t/s | Prefill t/s |
-|---:|---:|---:|
-| 64K | 125 | 3633 |
-| 128K | 118 | 3820 |
-| 256K | 111 | 3069 |
-| 512K | 107 | 1846 |
-| 640K | 78 | 1506 |
-| 1M | 39 | 983 |
+| Context window | Decode t/s | Decode vs 64K | Prefill t/s | Prefill vs 64K |
+|---:|---:|---:|---:|---:|
+| 64K | 124.8 | 100% | 3,633 | 100% |
+| 128K | 118.2 | 95% | 3,820 | 105% |
+| 192K | 115.8 | 93% | 3,689 | 102% |
+| 256K | 110.7 | 89% | 3,069 | 84% |
+| 384K | 102.2 | 82% | 2,337 | 64% |
+| 512K | 106.7 | 85% | 1,846 | 51% |
+| 640K | 77.8 | 62% | 1,506 | 41% |
+| 768K | 67.2 | 54% | 1,415 | 39% |
+| 896K | 49.3 | 40% | 1,110 | 31% |
+| 1M | 38.8 | 31% | 983 | 27% |
 
-> Note: the context-scaling runs and the headline benchmark above were separate runs. Small differences at the same context size (e.g. 128K prefill: 3867.3 vs 3820 t/s) are within run-to-run variation (<2%).
+> The 128K row (8K prompt, 128K window) and the headline benchmark above use the same prompt and window settings, but come from different Strata versions and days (0.2.31 on 15 December vs 0.2.33 on 17 December). The differences are −3.4% for decode (118.2 vs 122.3 t/s) and −1.2% for prefill (3,820 vs 3,867.3 t/s). They cannot be attributed to run-to-run variation alone.
+>
+> RAM usage was not recorded during the scaling runs, so the cause of the drop above 512K is not established; swapping on a 32 GB system is a candidate.
 
 ![Context scaling](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Context%20Scaling.png)
+
+---
+
+## Limitations / What Was Not Recorded
+
+- One system, one model file, one run per live prompt. No variance estimate.
+- Number of runs for the Magnitude benchmark; exact `strata_benchmark.py` version and run count for the 17 December Strata benchmark.
+- Whether the two benchmark tools define decode and prefill speed identically.
+- Offload configuration of both engines (layers / experts on GPU vs CPU), KV-cache type, flash attention, thread count, batch sizes.
+- Sampling settings and reasoning (thinking) settings of both front-ends; system prompts of both front-ends.
+- SHA-256 of the GGUF file on the Magnitude side, and the NVIDIA driver version for the 17 December runs.
+- RAM usage during the context-scaling runs.
+- Magnitude's underlying backend is not named in the app UI, so the comparison is “Strata (AVX-tuned) versus Magnitude as shipped”, not versus a hypothetical AVX-tuned Magnitude build.
 
 ---
 
 ## What the Numbers Mean in Practice
 
 * **Convenience** – Magnitude wins. Download, install, run. No Visual Studio, no CUDA toolkit, no compilation.
-* **Raw throughput on AVX-only hardware** – Strata wins by a wide margin when the engine is compiled specifically for AVX + CUDA, matching the current ~120 t/s average speed of popular cloud models on short/medium contexts.
-* **Interactive feel** – A 3–4× difference in decode speed is immediately noticeable in chat. Waiting ~5.3 seconds for a short greeting versus ~0.6 seconds changes the experience.
-* **Response quality** – Comparable across both engines on identical model weights; choose based on speed and setup workflow rather than expecting different model intelligence.
-* **Fairness note** – Magnitude’s underlying backend is not named in the app UI. The comparison is therefore “Strata (AVX-tuned) versus Magnitude as shipped,” not versus a hypothetical AVX-tuned Magnitude build.
+* **Per-token speed on this AVX-only system** – Strata was faster in every measurement: 3.63× (synthetic decode benchmark) and 1.7–3.5× (live decode speed).
+* **Time to a finished answer** – on the two long prompts Strata finished in ≈1/7 and ≈1/6 of Magnitude's time. Roughly 2× of that comes from decode speed; the rest comes from Magnitude generating more tokens and from its longer reasoning phase.
+* **Short replies** – for “Hi!” the reasoning phase took 0.3 s on Strata versus 5.2 s on Magnitude (Magnitude's total was 8.3 s, including a 2.4 s TTFT).
+* **Response quality** – no practical difference was observed in three prompts (see [Response Quality](#response-quality)); this is not a scored evaluation.
 
 ---
 
 ## Conclusion
 
-If your priority is the absolute lowest friction to get a local 35B model running, Magnitude is an easy starting point.
+If your priority is the lowest friction to get a local 35B model running, Magnitude is an easy starting point.
 
-If your priority is maximum tokens per second on hardware that only has AVX (the very reason Strata AVX Installer exists), the numbers are clear: on this 13-year-old Xeon + RTX 4070 Ti setup, Strata delivers 3.63× higher decode speed (122.3 vs 33.7 t/s — on par with the current ~120 t/s cloud average) and 1.81× higher prefill speed while maintaining comparable response quality.
+If your priority is tokens per second on hardware that only has AVX (the reason Strata AVX Installer exists), then on this Xeon E5-1680 v2 + RTX 4070 Ti system Strata 0.2.33 decoded 3.63× faster in the synthetic benchmark (122.3 vs 33.7 t/s) and 1.7–3.5× faster in live chat, with 1.81× higher prefill speed in the benchmark. Results come from one system with the limitations listed above, and community submissions in [issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1) are the way to confirm or contradict them.
 
 Both tools have a place. Choose according to whether you value zero-setup convenience or sustained inference speed more.
 
 ---
 
 *Author: Marcin Grygiel aka FirstEver ([LinkedIn](https://www.linkedin.com/in/marcin-grygiel))*  
-*Test date: 17 December 2026*  
+*Test dates: 17 December 2026 (benchmark and live tests), 15 December 2026 (context scaling)*  
 *Full benchmark log: [FirstEverTech/Strata-AVX-Installer#1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)*

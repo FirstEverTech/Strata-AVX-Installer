@@ -3,6 +3,8 @@
 - **Engine:** Magnitude 0.3.36 (as shipped)
 - **Model:** Qwen4-35B-A3B (`UD-IQ4_XS`)
 - **Hardware:** Intel Xeon E5-1680 v2 (AVX, no AVX2) + NVIDIA RTX 4070 Ti + 32 GB DDR3
+- **Test date:** 17 December 2026
+- **Notes:** Transcript as recorded (a stray `[cite: N]` marker at the end of the file was removed). *Thought* = reasoning phase shown by the UI. Metrics as reported by the application: prefill, decode, TTFT and total time.
 
 ---
 
@@ -702,4 +704,3 @@ print(r.files, r.total_bytes / (1024 * 1024), "MB")
 - Budget a 2-week parallel run (server read-only, no deletions) before you retire it.
 
 **Metrics:** `Prefill 6,073 tokens at 488 tok/s (271 cached) · Decode 2,482 tokens at 39 tok/s · TTFT 12.5s · 76.9s total`
-~~~~~[cite: 3]

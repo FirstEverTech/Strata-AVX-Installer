@@ -3,6 +3,8 @@
 - **Engine:** Strata 0.2.33 (built via Strata AVX Installer)
 - **Model:** Qwen4-35B-A3B (`UD-IQ4_XS`)
 - **Hardware:** Intel Xeon E5-1680 v2 (AVX, no AVX2) + NVIDIA RTX 4070 Ti + 32 GB DDR3
+- **Test date:** 17 December 2026
+- **Notes:** Transcript as recorded (a stray `[cite: N]` marker at the end of the file was removed). *Thought* = reasoning phase shown by the UI. The Strata UI reports only token count and tok/s per answer: no TTFT, prefill or total time.
 
 ---
 
@@ -223,4 +225,3 @@ Want me to save this to a file, or extend it (e.g., add JSON output, a `--depth`
 Want me to turn this into a printable checklist, or add a detailed hour-by-hour schedule for Saturday?
 
 **Metrics:** `1,020 tokens · 77.9 tok/s`
-~~~~~[cite: 2]
