@@ -341,12 +341,12 @@ Measured speed for every context size on a 32 GB system: [11.2](#context-vs-spee
 <!-- TODO: Replace with real screenshots once captured -->
 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
 |:---------------:|:--------------:|:-------------------:|:-------------------:|
-| ![Security Check](assets/1-security.png) | ![Hardware Check](assets/2-hardware.png) | ![Model Selection](assets/3-models.png) | ![Context Window](assets/4-context.png) |
+| ![Security Check](assets/1.png) | ![Hardware Check](assets/2.png) | ![Model Selection](assets/3.png) | ![Context Window](assets/4.png) |
 | *Security check and update check* | *Hardware pre-check and install folder* | *Model selection and disk space check* | *Context window and start confirmation* |
 
 | Phase 5 | Phase 6 | Phase 7 | Phase 8 |
 |:---------------:|:--------------:|:-------------------:|:-------------------:|
-| ![Tools](assets/5-tools.png) | ![Engine Build](assets/6-engine.png) | ![Model Download](assets/7-models-download.png) | ![Tray Menu](assets/8-tray.png) |
+| ![Tools](assets/5.png) | ![Engine Build](assets/6.png) | ![Model Download](assets/7.png) | ![Tray Menu](assets/8.png) |
 | *Git, Python, Build Tools, CUDA Toolkit* | *Strata sources, `q4_lite` engine, Python environment* | *Model download and preparation* | *Launcher, shortcuts, tray menu* |
 
 The script requests Administrator rights and elevates itself. No Windows service is installed.
