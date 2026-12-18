@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Local LLM benchmark 1.3.0 (2026-12-18)
+Local LLM benchmark 1.4.1 (2026-12-18)
 
 Measures prefill and decode speed (tokens/s) of the model that is currently
-served by a running Strata server (OpenAI-compatible API, default port 8080).
+served by a running local inference server (OpenAI-compatible API by default).
 Standard library only. Speeds come from the engine's own clock (`timings` in
 the non-streaming reply), not from network timing.
 
@@ -18,6 +18,10 @@ Usage (from a terminal, with the model already running):
   ... strata_benchmark.py --runtime ollama --port 11434
   ... strata_benchmark.py --runtime lm-studio --port 1234
   ... strata_benchmark.py --runtime jan --port 1337 --api-key YOUR_KEY
+  ... strata_benchmark.py --model local:qwen4-35b-a3b-iq4_xs:177c4638b254
+  ... strata_benchmark.py --host 127.0.0.1 --port 10100 --api-prefix /inference \
+        --engine-name Magnitude --engine-version local --no-publish
+  ... strata_benchmark.py --cpu-kernels "AVX-2"
 """
 import argparse
 import csv
@@ -36,7 +40,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-BENCH_VERSION = "1.3.0"
+BENCH_VERSION = "1.4.1"
 SCHEMA = 2  # Keep schema 2: Code_1.1.1.gs already accepts it.
 REPO = "FirstEverTech/Strata-AVX-Installer"
 ENDPOINT_URL = "https://raw.githubusercontent.com/%s/main/data/strata-benchmark-endpoint.txt" % REPO
@@ -268,7 +272,7 @@ def _write_tagline(tag, text, tag_attr=FG_WHITE, text_attr=ATTR_BLACK_WHITE, new
 
 
 def _status_line(text):
-    _write_bracket(" .. ", text, newline=True)
+    _write_bracket(" .. ", text, tag_attr=FG_GREEN, newline=True)
 
 
 def _read_answer():
@@ -286,21 +290,24 @@ def _read_answer():
 class Api:
     """Small runtime adapters. All timings are taken from the runtime response.
 
-    OpenAI-compatible runtimes: Strata, llama.cpp, KoboldCpp, Jan and LocalAI.
+    OpenAI-compatible runtimes: Strata, llama.cpp, KoboldCpp, Jan, LocalAI,
+    and Magnitude (with --api-prefix /inference).
     Native APIs: Ollama and LM Studio.
     """
-    def __init__(self, host, port, key, timeout, runtime="auto"):
+    def __init__(self, host, port, key, timeout, runtime="auto", api_prefix=""):
         self.base = "http://%s:%d" % (host, port)
         self.key = key
         self.timeout = timeout
         self.runtime = runtime
+        self.api_prefix = api_prefix.rstrip("/")
+        self.num_ctx = None  # explicit context for Ollama / LM Studio
 
     def _req(self, path, body=None, timeout=None):
         headers = {"Content-Type": "application/json"}
         if self.key:
             headers["Authorization"] = "Bearer " + self.key
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        req = urllib.request.Request(self.base + path, data=data, headers=headers,
+        req = urllib.request.Request(self.base + self.api_prefix + path, data=data, headers=headers,
                                      method="POST" if body is not None else "GET")
         with urllib.request.urlopen(req, timeout=timeout or self.timeout) as r:
             return json.loads(r.read().decode("utf-8", "replace"))
@@ -343,9 +350,12 @@ class Api:
     def chat(self, model, messages, max_tokens):
         t0 = time.perf_counter()
         if self.runtime == "ollama":
+            opts = {"temperature": 0, "num_predict": max_tokens}
+            if self.num_ctx:
+                opts["num_ctx"] = self.num_ctx
             reply = self._req("/api/chat", {
                 "model": model, "messages": messages, "stream": False,
-                "options": {"temperature": 0, "num_predict": max_tokens}
+                "options": opts
             })
             wall = time.perf_counter() - t0
             prompt_n = self._number(reply.get("prompt_eval_count"))
@@ -365,8 +375,12 @@ class Api:
             # LM Studio v1 exposes engine-side input/output counts and decode tok/s,
             # but not prompt-processing duration. Prefill is intentionally left N/A.
             user_text = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "user")
-            reply = self._req("/api/v1/chat", {"model": model, "input": user_text,
-                "temperature": 0, "max_output_tokens": max_tokens, "stream": False, "store": False})
+            body = {"model": model, "input": user_text,
+                    "temperature": 0, "max_output_tokens": max_tokens,
+                    "stream": False, "store": False}
+            if self.num_ctx:
+                body["context_length"] = self.num_ctx
+            reply = self._req("/api/v1/chat", body)
             wall = time.perf_counter() - t0
             stats = reply.get("stats") or {}
             prompt_n = self._number(stats.get("input_tokens"))
@@ -736,7 +750,7 @@ def table_lines(results, max_width=79):
 def make_report(res):
     m, hw, sw = res["model"], res["hw"], res["sw"]
     L = []
-    L.append("# Local LLM benchmark 1.3.0 - engine: %s" % engine_label(res))
+    L.append("# Local LLM benchmark 1.4.1 - engine: %s" % engine_label(res))
     L.append("")
     L.append("- Date (UTC): %s" % res["date"])
     L.append("- Model: %s (quant %s)" % (m.get("id"), fmt(m.get("quant"))))
@@ -748,6 +762,8 @@ def make_report(res):
     L.append("- Engine: %s%s" % (engine_label(res),
              ", commit %s" % res["engine_commit"] if res.get("engine_commit") else ""))
     L.append("- GPU layers: %s" % (res["gpu_layers"] if res.get("gpu_layers") is not None else "not reported"))
+    if res.get("cpu_kernels"):
+        L.append("- CPU expert kernels: %s" % res["cpu_kernels"])
     L.append("- Benchmark %s, mode %s, speeds from the %s clock (decode = generated tokens / engine decode time)" % (BENCH_VERSION, res["mode"],
                                                                     res.get("timing_source")))
     L.append("")
@@ -793,6 +809,8 @@ def _print_console_report(res, folder, elapsed):
     _write_colored_segment(" - RAM: %s GB, OS: %s\n" % (fmt(hw.get("ram_gb")), fmt(hw.get("os"))), FG_YELLOW)
     _write_colored_segment(" - Engine: %s%s\n" % (engine_label(res),
         ", GPU layers %s" % res["gpu_layers"] if res.get("gpu_layers") is not None else ""), FG_YELLOW)
+    if res.get("cpu_kernels"):
+        _write_colored_segment(" - CPU expert kernels: %s\n" % res["cpu_kernels"], FG_YELLOW)
     _write_colored_segment(" - Runtime API: %s, model SHA-256: %s\n" % (res.get("runtime_api", "openai-compatible"), res.get("model_sha256") or "not recorded"), FG_YELLOW)
     _write_colored_segment(" - Benchmark %s, mode %s, speeds from the %s clock\n" % (
         BENCH_VERSION, res["mode"], res.get("timing_source")), FG_YELLOW)
@@ -853,25 +871,43 @@ def main():
     pub.add_argument("--no-publish", dest="publish", action="store_false", help="keep the result local")
     ap.add_argument("--runtime", choices=["auto", "strata", "llama.cpp", "lm-studio", "ollama", "koboldcpp", "jan", "localai"],
                     default="auto", help="runtime/API adapter (default: auto/OpenAI-compatible)")
+    ap.add_argument("--api-prefix", default="",
+                    help="API path prefix, e.g. /inference for Magnitude")
+    ap.add_argument("--model", help="model id to benchmark (default: first listed)")
     ap.add_argument("--engine-name", help="override the detected engine name")
     ap.add_argument("--engine-version", help="override the detected engine version")
     ap.add_argument("--gpu-layers", help="offload setting of the server, recorded only; does not configure it")
+    ap.add_argument("--cpu-kernels", help="actual CPU expert kernel line reported by the engine, e.g. 'AVX-2'")
     ap.add_argument("--model-file", help="path to the exact GGUF file; SHA-256 is calculated")
     ap.add_argument("--model-sha256", help="SHA-256 of the exact model file (if --model-file is not supplied)")
     a = ap.parse_args()
 
     runtime_api = a.runtime if a.runtime in ("ollama", "lm-studio") else "openai"
-    api = Api(a.host, a.port, a.api_key, a.timeout, runtime_api)
+    api = Api(a.host, a.port, a.api_key, a.timeout, runtime_api, a.api_prefix)
     try:
         info = api.models()
     except Exception as e:
         print("Cannot reach the server at %s (%s). Start the model first." % (api.base, e))
         return 2
-    entry = (info.get("data") or [{}])[0]
+    models_list = info.get("data") or []
+    if a.model:
+        matches = [m for m in models_list if m.get("id") == a.model]
+        if not matches:
+            print("Model %r not found. Available: %s" % (a.model, [m.get("id") for m in models_list]))
+            return 2
+        entry = matches[0]
+    else:
+        entry = models_list[0] if models_list else {}
     model = entry.get("id")
     props = api.props()
     ctx = (entry.get("context_length") or entry.get("max_model_len")
            or (props.get("default_generation_settings") or {}).get("n_ctx"))
+    if a.runtime == "ollama":
+        # Ollama defaults num_ctx to 4096; force at least enough for the 32K test
+        # so the 8K and 32K prompts are not silently truncated.
+        api.num_ctx = max(int(ctx or 0), 32768 + GEN_TOKENS + 64)
+    elif a.runtime == "lm-studio":
+        api.num_ctx = int(ctx) if ctx else None
     eng = detect_engine(props, entry, a.engine_name, a.engine_version, a.runtime)
     is_strata = eng["engine"] == "Strata"
     if not model:
@@ -914,7 +950,9 @@ def main():
             print(" [%s] skipped: %s" % (label, results[label]["skipped"]))
     elapsed = round(time.time() - t_start)
 
-    # hardware.json describes the Strata install; it must not label another engine's run
+    # hardware.json describes the Strata install. For non-Strata engines we keep
+    # hw (CPU/RAM/GPU are the same machine) but drop sw and model, which are
+    # Strata-specific.
     hj = load_hardware_json()
     if not is_strata:
         hj = {"hw": hj.get("hw")}
@@ -957,7 +995,9 @@ def main():
                           else "mixed" if samples else None),
         "script_sha256": hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:16],
         "engine": eng["engine"], "engine_version": eng["engine_version"], "engine_commit": eng["engine_commit"],
-        "gpu_layers": a.gpu_layers, "model_sha256": model_sha256, "runtime_api": runtime_api,
+        "gpu_layers": a.gpu_layers, "cpu_kernels": a.cpu_kernels or None,
+        "model_sha256": model_sha256, "runtime_api": runtime_api,
+        "api_prefix": a.api_prefix or "",
         "model": mdl, "hw": hw, "sw": sw, "results": results,
         "score": {"decode_tps_8k": r8.get("decode_tps"), "prefill_tps_8k": r8.get("prefill_tps")},
     }
@@ -999,20 +1039,20 @@ def ask_publish(nick, publish, model, mode, ctx, out_dir, engine_name):
     # pusty wiersz między zieloną ramką a [SENT]
     _write_colored_segment("\n", ATTR_BLACK_WHITE)
     _write_tagline("SENT", "Nick, hardware, software versions, model and speeds.\n",
-                   tag_attr=FG_CYAN, text_attr=ATTR_BLACK_WHITE)
+                   tag_attr=FG_GREEN, text_attr=ATTR_BLACK_WHITE)
 
     if publish is None:
         publish = False
         if sys.stdin is not None and sys.stdin.isatty():
-            _write_bracket(" .. ", "Publish the result on GitHub? [Y/N]: ")
+            _write_bracket(" .. ", "Publish the result on GitHub? [Y/N]: ", tag_attr=FG_GREEN)
             try:
                 publish = input().strip().lower() in ("y", "yes", "")
             except EOFError:
                 publish = False
 
     if publish and nick is None:
-        _write_tagline("LINK", RESULTS_URL + "\n", tag_attr=FG_BRIGHT, text_attr=ATTR_BLACK_GRAY)
-        _write_tagline("NICK", "Your nick/name [Enter = Anonymous]: ", tag_attr=FG_BRIGHT)
+        _write_tagline("LINK", RESULTS_URL + "\n", tag_attr=FG_GREEN, text_attr=ATTR_BLACK_GRAY)
+        _write_tagline("NICK", "Your nick/name [Enter = Anonymous]: ", tag_attr=FG_GREEN)
         nick = _read_answer()
 
     nick = " ".join((nick or "").split())[:32] or "Anonymous"
