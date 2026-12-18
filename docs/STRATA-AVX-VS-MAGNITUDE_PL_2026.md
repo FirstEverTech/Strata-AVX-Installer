@@ -19,7 +19,7 @@
 
 # Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie
 
-**TL;DR: Na tej samej maszynie (Xeon E5-1680 v2, tylko AVX, 4,38 GHz + RTX 4070 Ti 12 GB + 32 GB DDR3) i tym samym pliku GGUF (Qwen4-35B-A3B, UD-IQ4_XS) benchmark każdego z silników daje Stracie 0.2.33 prędkość dekodowania 122,3 t/s i prefillu 3867,3 t/s przy prompcie 8K (okno kontekstu 128K), wobec 33,7 t/s i 2141,0 t/s dla Magnitude 0.3.36 (3,63× i 1,81×). W trzech promptach w czacie na żywo (po jednym przebiegu) stosunek prędkości dekodowania na token wyniósł 3,53×, 1,71× i 2,00×. Przy krótkim powitaniu („Hi!”) faza rozumowania widoczna w interfejsie czatu trwała 0,3 s na Stracie wobec 5,2 s na Magnitude. Całkowite czasy dla dłuższych promptów różnią się bardziej niż prędkość dekodowania (~7× i ~5,9×), głównie dlatego, że Magnitude wygenerował 2,4–4,1× więcej tokenów. Jeden system, jeden przebieg na prompt na żywo: wszystkie liczby traktuj orientacyjnie.**
+**TL;DR: Na tej samej maszynie (Xeon E5-1680 v2, tylko AVX, 4,38 GHz + RTX 4070 Ti 12 GB + 32 GB DDR3) i tym samym pliku GGUF (Qwen4-35B-A3B, UD-IQ4_XS) ten sam benchmark (v1.2.1, tryb quick, prompt 8K, okno kontekstu 128K) daje Stracie 0.2.33 prędkość dekodowania 122,2 t/s i prefillu 3867,3 t/s, wobec 33,7 t/s i 1781,0 t/s dla Magnitude 0.3.36 (3,63× i 2,17×). W trzech promptach w czacie na żywo (po jednym przebiegu) stosunek prędkości dekodowania na token wyniósł 3,53×, 1,71× i 2,00×. Przy krótkim powitaniu („Hi!”) faza rozumowania widoczna w interfejsie czatu trwała 0,3 s na Stracie wobec 5,2 s na Magnitude. Całkowite czasy dla dłuższych promptów różnią się bardziej niż prędkość dekodowania (~7× i ~5,9×), głównie dlatego, że Magnitude wygenerował 2,4–4,1× więcej tokenów. Jeden system, cztery przebiegi benchmarku na rozmiar, jeden przebieg na prompt na żywo: wszystkie liczby traktuj orientacyjnie.**
 
 ---
 
@@ -27,7 +27,7 @@
 
 17 grudnia 2026 na trackerze upstream Straty pojawiła się dyskusja. Jeden z użytkowników zwrócił uwagę, że Magnitude nie wymaga żadnej kompilacji i „po prostu działa”. To uczciwy i ważny argument — wygoda ma znaczenie.
 
-Dlatego zainstalowałem Magnitude 0.3.36 na tej samej maszynie, na której już działa Strata AVX Installer, wczytałem ten sam plik GGUF i uruchomiłem wbudowany benchmark każdego silnika oraz trzy prompty generacji na żywo.
+Dlatego zainstalowałem Magnitude 0.3.36 na tej samej maszynie, na której już działa Strata AVX Installer, wczytałem ten sam plik GGUF i uruchomiłem ten sam benchmark na obu silnikach oraz trzy prompty generacji na żywo.
 
 To pomiar na jednym systemie, a nie kontrolowane badanie laboratoryjne. Jego celem jest podanie właścicielom systemów tylko z AVX konkretnych liczb wraz z listą tego, co zostało i czego nie zostało zapisane (patrz [Ograniczenia](#ograniczenia--czego-nie-zapisano)).
 
@@ -37,28 +37,50 @@ To pomiar na jednym systemie, a nie kontrolowane badanie laboratoryjne. Jego cel
 
 | Komponent | Specyfikacja |
 |---|---|
-| CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), podkręcony do 4375 MHz, **tylko AVX** (bez AVX2) |
+| CPU | Intel Xeon E5-1680 v2 (Ivy Bridge-EP, 2013), podkręcony do 4375 MHz, **tylko AVX** (bez AVX2). Raport benchmarku drukuje napis Intela „@ 3.00GHz” (zegar bazowy) |
 | Płyta główna | ASUS P9X79 Pro (Intel X79, PCIe 3.0) |
-| GPU | ASUS TUF Gaming GeForce RTX 4070 Ti 12 GB GDDR6X OC, podkręcony (+160 / +1850 MHz) |
-| RAM | 32 GB DDR3 (zestaw Corsair Vengeance DDR3-2400 pracujący z 2333 MHz CL10-12-12-31, quad-channel) |
+| GPU | ASUS TUF Gaming GeForce RTX 4070 Ti 12 GB GDDR6X OC, podkręcony (+160 / +1850 MHz); według benchmarku: 12282 MB, sterownik 621.47, compute capability 8.9 |
+| RAM | 32 GB DDR3, 4 moduły, quad-channel (zestaw Corsair Vengeance DDR3-2400; ustawienie BIOS 2333 MHz CL10-12-12-31; raport benchmarku podaje 1866 MHz) |
 | System | Windows 11 |
 | Model | Qwen4-35B-A3B GGUF, kwantyzacja **UD-IQ4_XS** (ten sam plik dla obu silników) |
-| Ustawienia benchmarku | Prompt 8K, okno kontekstu 128K |
+| Benchmark | `strata_benchmark.py` v1.2.1, tryb `quick` (prompty 1K i 8K, po 4 przebiegi: 2 zimne + 2 ciepłe), okno kontekstu 131072 tokenów (128K), prędkości z zegara silnika |
 | Testy na żywo | 3 prompty, po 1 przebiegu, 17 grudnia 2026 |
 | Silniki | Strata 0.2.33 (zbudowana przez Strata AVX Installer 2026.12.0001) vs Magnitude 0.3.36 (wersja dystrybucyjna) |
 
-Binarny plik Straty skompilowano z `STRATA_ISA_FLOOR=avx` i wsparciem NVIDIA CUDA (CUDA Toolkit 13.5). Magnitude użyto w wersji dystrybucyjnej, bez dodatkowych kroków kompilacji. Wersję sterownika NVIDIA zapisano tylko dla przebiegów skalowania kontekstu z 15 grudnia (621.47), nie dla porównania z 17 grudnia.
+Binarny plik Straty skompilowano z `STRATA_ISA_FLOOR=avx` i wsparciem NVIDIA CUDA (CUDA Toolkit 13.5). Magnitude użyto w wersji dystrybucyjnej, bez dodatkowych kroków kompilacji. W obu przebiegach z 17 grudnia użyto sterownika 621.47.
 
 ---
 
 ## Wyniki syntetycznego benchmarku (prompt 8K, okno kontekstu 128K)
 
-| Metryka | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Stosunek |
-|---|---:|---:|---:|
-| **Prędkość dekodowania** | **122,3 t/s** | 33,7 t/s | **3,63×** |
-| **Prędkość prefillu** | **3867,3 t/s** | 2141,0 t/s | **1,81×** |
+Oba silniki zmierzono tym samym benchmarkiem: `strata_benchmark.py` v1.2.1, tryb `quick` (prompty 1K i 8K, po 4 przebiegi: 2 zimne + 2 ciepłe), okno kontekstu 131072 tokenów (128K). Prędkości pochodzą z zegara silnika (decode = wygenerowane tokeny ÷ czas dekodowania silnika). Do liczb nagłówkowych użyto linii *Score* z narzędzia. Po sprawdzeniu z liniami poszczególnych przebiegów jest to mediana czterech przebiegów dla dekodowania i średnia z dwóch zimnych przebiegów dla prefillu (ciepłe przebiegi trafiają w cache promptu, więc ich prefill nie jest miarodajny).
 
-Każdy silnik zmierzono jego własnym narzędziem benchmarkowym (Strata: `strata_benchmark.py`; Magnitude: wbudowany benchmark). Definicje prędkości dekodowania i prefillu w obu narzędziach nie zostały wzajemnie zweryfikowane, a liczba przebiegów benchmarku Magnitude nie została zapisana.
+| Prompt 8K, *Score* | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Stosunek |
+|---|---:|---:|---:|
+| **Prędkość dekodowania** | **122,2 t/s** | 33,7 t/s | **3,63×** |
+| **Prędkość prefillu** | **3867,3 t/s** | 1781,0 t/s | **2,17×** |
+
+| Prompt 1K, *Score* | Strata 0.2.33 (AVX) | Magnitude 0.3.36 | Stosunek |
+|---|---:|---:|---:|
+| Prędkość dekodowania | 123,6 t/s | 32,7 t/s | 3,78× |
+| Prędkość prefillu | 1852,5 t/s | 749,5 t/s | 2,47× |
+
+Linia *Best* narzędzia (najlepszy pojedynczy przebieg, prompt 8K) daje dekodowanie 123,5 vs 41,1 t/s (3,00×) i prefill 3872,3 vs 2141,0 t/s (1,81×).
+
+Wartości poszczególnych przebiegów, prompt 8K (tak jak drukuje narzędzie):
+
+| Przebieg | Decode Strata | Prefill Strata | Decode Magnitude | Prefill Magnitude |
+|---|---:|---:|---:|---:|
+| cold 1 | 114,4 t/s | 3872,3 t/s | 30,9 t/s | 1420,9 t/s |
+| cold 2 | 123,5 t/s | 3862,3 t/s | 27,3 t/s | 2141,0 t/s |
+| warm 1 | 122,2 t/s | n/d (prompt w cache) | 36,5 t/s | n/d (prompt w cache) |
+| warm 2 | 122,3 t/s | n/d (prompt w cache) | 41,1 t/s | n/d (prompt w cache) |
+
+Dwa zimne przebiegi prefillu Straty różnią się o 0,3%; Magnitude o 1,5× (1420,9 vs 2141,0 t/s). Dekodowanie wahało się w zakresie 114,4–123,5 t/s na Stracie i 27,3–41,1 t/s na Magnitude. Przebiegi wykonano 17 grudnia 2026 o 03:23:35 UTC (Strata) i 13:28:13 UTC (Magnitude).
+
+| Wynik benchmarku Strata 0.2.33 | Wynik benchmarku Magnitude 0.3.36 |
+|:---:|:---:|
+| ![Wynik benchmarku Strata](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Benchmark_Strata_20261217.png) | ![Wynik benchmarku Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Benchmark_Magnitude_20261217.png) |
 
 ![Benchmark Head-to-Head](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
 
@@ -99,7 +121,7 @@ Trzy prompty uruchomiono po jednym razie na każdym silniku: krótkie powitanie 
 - Porównaniem silników „jabłka do jabłek” jest prędkość dekodowania na token: 3,53×, 1,71× i 2,00×. Na dwóch długich generacjach wynosi ona 1,7–2,0×.
 - Większe stosunki czasów całkowitych (≈7,1× i ≈5,9×) łączą prędkość dekodowania z inną ilością wygenerowanego tekstu. Przy identycznych wagach Magnitude wygenerował 2,4–4,1× więcej tokenów i znacznie dłużej przebywał w fazie rozumowania. Logi nie pokazują dlaczego (prompt systemowy, szablon czatu i ustawienia próbkowania obu interfejsów nie były porównywane).
 - Dla planu migracji log Magnitude pokazuje prefill 6 073 tokenów z prędkością 488 t/s przy 271 tokenach w cache, co odpowiada TTFT 12,5 s.
-- Prędkości na żywo nie zgadzają się z benchmarkiem syntetycznym: Strata działała na żywo z 63,2–77,9 t/s wobec 122,3 t/s w benchmarku, a Magnitude na długich promptach z 37–39 t/s wobec 33,7 t/s w benchmarku. Przyczyny nie zbadano.
+- Prędkość dekodowania Straty na żywo (63,2–77,9 t/s) jest wyraźnie niższa niż jej wynik w benchmarku (122,2 t/s); przyczyny nie zbadano. Prędkość dekodowania Magnitude na długich promptach (37–39 t/s) jest zgodna z jej ciepłymi przebiegami benchmarku (36,5 i 41,1 t/s) i wyższa niż w przebiegach zimnych (30,9 i 27,3 t/s).
 
 ### Pełne zapisy rozmów z testów na żywo i zrzuty ekranu
 
@@ -138,7 +160,7 @@ Zmierzone osobno 15 grudnia 2026 przy użyciu `strata_benchmark.py` 1.0.3 (tryb 
 | 896K | 49,3 | 40% | 1 110 | 31% |
 | 1M | 38,8 | 31% | 983 | 27% |
 
-> Wiersz 128K (prompt 8K, okno 128K) i nagłówkowy benchmark powyżej używają tych samych ustawień promptu i okna, ale pochodzą z różnych wersji Straty i z różnych dni (0.2.31 z 15 grudnia vs 0.2.33 z 17 grudnia). Różnice wynoszą −3,4% dla dekodowania (118,2 vs 122,3 t/s) i −1,2% dla prefillu (3 820 vs 3867,3 t/s). Nie można ich przypisać wyłącznie zmienności między przebiegami.
+> Wiersz 128K (prompt 8K, okno 128K) i nagłówkowy benchmark powyżej używają tych samych ustawień promptu i okna, ale pochodzą z różnych wersji Straty, różnych wersji skryptu benchmarku i z różnych dni (0.2.31 / 1.0.3 z 15 grudnia vs 0.2.33 / 1.2.1 z 17 grudnia). Różnice wynoszą −3,3% dla dekodowania (118,2 vs 122,2 t/s) i −1,2% dla prefillu (3 820 vs 3867,3 t/s). Nie można ich przypisać wyłącznie zmienności między przebiegami.
 >
 > Zużycia RAM podczas przebiegów skalowania nie zapisano, więc przyczyna spadku powyżej 512K nie jest ustalona; swapowanie na systemie z 32 GB jest jednym z kandydatów.
 
@@ -148,12 +170,10 @@ Zmierzone osobno 15 grudnia 2026 przy użyciu `strata_benchmark.py` 1.0.3 (tryb 
 
 ## Ograniczenia / czego nie zapisano
 
-- Jeden system, jeden plik modelu, jeden przebieg na prompt na żywo. Brak oszacowania wariancji.
-- Liczba przebiegów benchmarku Magnitude; dokładna wersja `strata_benchmark.py` i liczba przebiegów benchmarku Straty z 17 grudnia.
-- Czy oba narzędzia benchmarkowe definiują prędkość dekodowania i prefillu identycznie.
+- Jeden system, jeden plik modelu, cztery przebiegi benchmarku na rozmiar (2 zimne + 2 ciepłe), jeden przebieg na prompt na żywo. Rozrzut między przebiegami widać w kolumnach min–max, ale nie oszacowano go inaczej.
 - Konfiguracja offloadu obu silników (warstwy / eksperci na GPU vs CPU), typ KV cache, flash attention, liczba wątków, rozmiary batchy.
 - Ustawienia próbkowania i rozumowania (thinking) obu interfejsów; prompty systemowe obu interfejsów.
-- SHA-256 pliku GGUF po stronie Magnitude oraz wersja sterownika NVIDIA dla przebiegów z 17 grudnia.
+- Raport benchmarku Magnitude nie wykrył kwantyzacji („quant -”) i identyfikuje model jako `local:qwen4-35b-a3b-iq4_xs:177c4638b254`. To, że oba silniki wczytały ten sam plik GGUF, jest deklaracją autora; porównania SHA-256 nie ma w raporcie.
 - Zużycie RAM podczas przebiegów skalowania kontekstu.
 - Backend Magnitude nie jest nazwany w interfejsie aplikacji, więc porównanie dotyczy „Straty (dostrojonej pod AVX) versus Magnitude w wersji dystrybucyjnej”, a nie hipotetycznej Magnitude skompilowanej pod AVX.
 
@@ -173,7 +193,7 @@ Zmierzone osobno 15 grudnia 2026 przy użyciu `strata_benchmark.py` 1.0.3 (tryb 
 
 Jeśli Twoim priorytetem jest najniższy próg wejścia, żeby uruchomić lokalny model 35B, Magnitude jest prostym punktem startu.
 
-Jeśli Twoim priorytetem jest liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), to na tym systemie Xeon E5-1680 v2 + RTX 4070 Ti Strata 0.2.33 dekodowała 3,63× szybciej w benchmarku syntetycznym (122,3 vs 33,7 t/s) i 1,7–3,5× szybciej w czacie na żywo, z 1,81× wyższą prędkością prefillu w benchmarku. Wyniki pochodzą z jednego systemu z ograniczeniami wymienionymi powyżej, a zgłoszenia społeczności w [issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1) pozwalają je potwierdzić lub podważyć.
+Jeśli Twoim priorytetem jest liczba tokenów na sekundę na sprzęcie, który ma tylko AVX (dokładnie dlatego powstał Strata AVX Installer), to na tym systemie Xeon E5-1680 v2 + RTX 4070 Ti Strata 0.2.33 dekodowała 3,63× szybciej w benchmarku syntetycznym (122,2 vs 33,7 t/s) i 1,7–3,5× szybciej w czacie na żywo, z 2,17× wyższą prędkością prefillu w benchmarku. Wyniki pochodzą z jednego systemu z ograniczeniami wymienionymi powyżej, a zgłoszenia społeczności w [issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1) pozwalają je potwierdzić lub podważyć.
 
 Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej cenisz szybki start bez kompilacji, czy stałą prędkość wnioskowania.
 
@@ -182,3 +202,4 @@ Oba narzędzia mają swoje miejsce. Wybierz w zależności od tego, czy bardziej
 *Autor: Marcin Grygiel aka FirstEver ([LinkedIn](https://www.linkedin.com/in/marcin-grygiel))*  
 *Daty testów: 17 grudnia 2026 (benchmark i testy na żywo), 15 grudnia 2026 (skalowanie kontekstu)*  
 *Pełny log benchmarku: [FirstEverTech/Strata-AVX-Installer#1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)*
+*Korekty, 18 grudnia 2026: stosunek prefillu poprawiony z 1,81× na 2,17× (wcześniejsza liczba porównywała wynik Straty z najlepszym pojedynczym przebiegiem Magnitude); dekodowanie Straty poprawione z 122,3 na 122,2 t/s zgodnie z wydrukiem narzędzia; czasy dla „Hi!” ujednolicono do wartości fazy rozumowania z logów; oba silniki zmierzono tym samym benchmarkiem v1.2.1.*
