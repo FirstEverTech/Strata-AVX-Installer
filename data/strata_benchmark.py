@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Strata AVX benchmark 1.2.0 (2026-12-16)
+Local LLM benchmark 1.3.0 (2026-12-18)
 
 Measures prefill and decode speed (tokens/s) of the model that is currently
 served by a running Strata server (OpenAI-compatible API, default port 8080).
@@ -14,7 +14,10 @@ Usage (from a terminal, with the model already running):
   ... strata_benchmark.py --nick John --publish
   ... strata_benchmark.py --no-publish
   ... strata_benchmark.py --port 8010 --gpu-layers 99
-  ... strata_benchmark.py --engine-name ik_llama.cpp --engine-version abc1234
+  ... strata_benchmark.py --runtime llama.cpp --engine-version b1234
+  ... strata_benchmark.py --runtime ollama --port 11434
+  ... strata_benchmark.py --runtime lm-studio --port 1234
+  ... strata_benchmark.py --runtime jan --port 1337 --api-key YOUR_KEY
 """
 import argparse
 import csv
@@ -33,8 +36,8 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-BENCH_VERSION = "1.2.0"
-SCHEMA = 2
+BENCH_VERSION = "1.3.0"
+SCHEMA = 2  # Keep schema 2: Code_1.1.1.gs already accepts it.
 REPO = "FirstEverTech/Strata-AVX-Installer"
 ENDPOINT_URL = "https://raw.githubusercontent.com/%s/main/data/strata-benchmark-endpoint.txt" % REPO
 RESULTS_URL = "https://github.com/%s/issues/1" % REPO
@@ -278,13 +281,19 @@ def _read_answer():
     return line.rstrip("\r\n")
 
 
-# ---------------------------------------------------------------- HTTP
+# ---------------------------------------------------------------- HTTP / runtime adapters
 
 class Api:
-    def __init__(self, host, port, key, timeout):
+    """Small runtime adapters. All timings are taken from the runtime response.
+
+    OpenAI-compatible runtimes: Strata, llama.cpp, KoboldCpp, Jan and LocalAI.
+    Native APIs: Ollama and LM Studio.
+    """
+    def __init__(self, host, port, key, timeout, runtime="auto"):
         self.base = "http://%s:%d" % (host, port)
         self.key = key
         self.timeout = timeout
+        self.runtime = runtime
 
     def _req(self, path, body=None, timeout=None):
         headers = {"Content-Type": "application/json"}
@@ -297,36 +306,98 @@ class Api:
             return json.loads(r.read().decode("utf-8", "replace"))
 
     def models(self):
+        if self.runtime == "ollama":
+            raw = self._req("/api/tags", timeout=15)
+            models = raw.get("models") or []
+            return {"data": [{"id": x.get("name"), "owned_by": "ollama"} for x in models if x.get("name")]}
+        if self.runtime == "lm-studio":
+            raw = self._req("/api/v1/models", timeout=15)
+            models = [x for x in (raw.get("models") or []) if x.get("type") == "llm"]
+            loaded = []
+            for item in models:
+                instances = item.get("loaded_instances") or []
+                if instances:
+                    inst = instances[0]
+                    loaded.append({"id": inst.get("id") or item.get("key"),
+                                   "owned_by": "lm-studio",
+                                   "context_length": (inst.get("config") or {}).get("context_length"),
+                                   "quantization": (item.get("quantization") or {}).get("name")})
+            if not loaded:
+                raise RuntimeError("LM Studio has no loaded LLM. Load a GGUF model first.")
+            return {"data": loaded}
         return self._req("/v1/models", timeout=15)
 
     def props(self):
+        if self.runtime in ("ollama", "lm-studio"):
+            return {}
         try:
             p = self._req("/props", timeout=10)
             return p if isinstance(p, dict) else {}
         except Exception:
             return {}
 
+    @staticmethod
+    def _number(value):
+        return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
     def chat(self, model, messages, max_tokens):
+        t0 = time.perf_counter()
+        if self.runtime == "ollama":
+            reply = self._req("/api/chat", {
+                "model": model, "messages": messages, "stream": False,
+                "options": {"temperature": 0, "num_predict": max_tokens}
+            })
+            wall = time.perf_counter() - t0
+            prompt_n = self._number(reply.get("prompt_eval_count"))
+            predicted_n = self._number(reply.get("eval_count"))
+            prompt_ns = self._number(reply.get("prompt_eval_duration"))
+            predicted_ns = self._number(reply.get("eval_duration"))
+            prompt_tps = prompt_n / (prompt_ns / 1e9) if prompt_n and prompt_ns and prompt_ns > 0 else None
+            decode_tps = predicted_n / (predicted_ns / 1e9) if predicted_n and predicted_ns and predicted_ns > 0 else None
+            return {"wall_s": wall, "prompt_tokens": prompt_n, "completion_tokens": predicted_n,
+                    "cache_n": reply.get("prompt_eval_cached_count"), "prompt_n": prompt_n,
+                    "prompt_ms": prompt_ns / 1e6 if prompt_ns is not None else None,
+                    "prompt_tps": prompt_tps, "predicted_n": predicted_n,
+                    "predicted_ms": predicted_ns / 1e6 if predicted_ns is not None else None,
+                    "decode_tps": decode_tps, "source": "engine" if decode_tps and prompt_tps else "wall"}
+
+        if self.runtime == "lm-studio":
+            # LM Studio v1 exposes engine-side input/output counts and decode tok/s,
+            # but not prompt-processing duration. Prefill is intentionally left N/A.
+            user_text = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "user")
+            reply = self._req("/api/v1/chat", {"model": model, "input": user_text,
+                "temperature": 0, "max_output_tokens": max_tokens, "stream": False, "store": False})
+            wall = time.perf_counter() - t0
+            stats = reply.get("stats") or {}
+            prompt_n = self._number(stats.get("input_tokens"))
+            predicted_n = self._number(stats.get("total_output_tokens"))
+            decode_tps = self._number(stats.get("tokens_per_second"))
+            predicted_ms = (predicted_n / decode_tps * 1000.0) if predicted_n and decode_tps and decode_tps > 0 else None
+            return {"wall_s": wall, "prompt_tokens": prompt_n, "completion_tokens": predicted_n,
+                    "cache_n": None, "prompt_n": prompt_n, "prompt_ms": None,
+                    "prompt_tps": None, "predicted_n": predicted_n,
+                    "predicted_ms": predicted_ms, "decode_tps": decode_tps,
+                    "source": "engine" if decode_tps is not None and prompt_n is not None else "wall"}
+
         body = {"model": model, "messages": messages, "max_tokens": max_tokens,
                 "temperature": 0, "stream": False}
-        t0 = time.perf_counter()
         reply = self._req("/v1/chat/completions", body)
         wall = time.perf_counter() - t0
         usage = reply.get("usage") or {}
         tm = reply.get("timings") or {}
-        out = {
-            "wall_s": wall,
-            "prompt_tokens": usage.get("prompt_tokens"),
-            "completion_tokens": usage.get("completion_tokens"),
-            "cache_n": tm.get("cache_n"),
-            "prompt_n": tm.get("prompt_n"),
-            "prompt_ms": tm.get("prompt_ms"),
-            "prompt_tps": tm.get("prompt_per_second"),
-            "predicted_n": tm.get("predicted_n", usage.get("completion_tokens")),
-            "predicted_ms": tm.get("predicted_ms"),
-            "decode_tps": tm.get("predicted_per_second"),
-            "source": "engine" if tm else "wall",
-        }
+        prompt_n = self._number(usage.get("prompt_tokens"))
+        predicted_n = self._number(tm.get("predicted_n", usage.get("completion_tokens")))
+        prompt_ms = self._number(tm.get("prompt_ms"))
+        predicted_ms = self._number(tm.get("predicted_ms"))
+        prompt_tps = self._number(tm.get("prompt_per_second"))
+        decode_tps = self._number(tm.get("predicted_per_second"))
+        out = {"wall_s": wall, "prompt_tokens": prompt_n,
+               "completion_tokens": self._number(usage.get("completion_tokens")),
+               "cache_n": self._number(tm.get("cache_n")),
+               "prompt_n": self._number(tm.get("prompt_n")), "prompt_ms": prompt_ms,
+               "prompt_tps": prompt_tps, "predicted_n": predicted_n,
+               "predicted_ms": predicted_ms, "decode_tps": decode_tps,
+               "source": "engine" if tm else "wall"}
         if out["decode_tps"] is None and out["completion_tokens"] and wall > 0:
             out["decode_tps"] = out["completion_tokens"] / wall
             out["source"] = "wall"
@@ -418,7 +489,7 @@ def load_hardware_json():
 
 # ---------------------------------------------------------------- engine
 
-def detect_engine(props, entry, name=None, version=None):
+def detect_engine(props, entry, name=None, version=None, runtime="auto"):
     build = str(props.get("build_info") or "").strip()
     owner = str(entry.get("owned_by") or "").lower()
     eng = {"engine": "unknown", "engine_version": None, "engine_commit": None}
@@ -432,6 +503,10 @@ def detect_engine(props, entry, name=None, version=None):
             eng["engine_version"], eng["engine_commit"] = llama.group(1), llama.group(2)
     elif build:
         eng["engine_version"] = build[:48]
+    runtime_names = {"strata": "Strata", "llama.cpp": "llama.cpp", "koboldcpp": "KoboldCpp",
+                     "jan": "Jan", "localai": "LocalAI", "ollama": "Ollama", "lm-studio": "LM Studio"}
+    if runtime in runtime_names and not name:
+        name = runtime_names[runtime]
     if name:
         if name.lower() != eng["engine"].lower():
             eng["engine_version"], eng["engine_commit"] = None, None
@@ -609,6 +684,10 @@ def warnings_for(res):
     out = []
     if res.get("timing_source") == "wall":
         out.append("Speeds from wall clock, not engine clock. Not comparable with engine-timed runs.")
+    elif res.get("timing_source") == "mixed":
+        out.append("Mixed engine and wall-clock samples detected. The run is not eligible for publication or direct ranking.")
+    if res.get("engine") == "LM Studio" and not (res.get("score") or {}).get("prefill_tps_8k"):
+        out.append("LM Studio native API exposes input token count and generation tok/s, but not prompt-processing duration; prefill t/s is unavailable and this run cannot be published to the ranking table.")
     for label, r in res["results"].items():
         m = r.get("memory")
         if m and m["pressure"]:
@@ -657,8 +736,7 @@ def table_lines(results, max_width=79):
 def make_report(res):
     m, hw, sw = res["model"], res["hw"], res["sw"]
     L = []
-    L.append("# Strata AVX benchmark" if res["engine"] == "Strata"
-             else "# Local LLM benchmark - engine: %s" % engine_label(res))
+    L.append("# Local LLM benchmark 1.3.0 - engine: %s" % engine_label(res))
     L.append("")
     L.append("- Date (UTC): %s" % res["date"])
     L.append("- Model: %s (quant %s)" % (m.get("id"), fmt(m.get("quant"))))
@@ -715,6 +793,7 @@ def _print_console_report(res, folder, elapsed):
     _write_colored_segment(" - RAM: %s GB, OS: %s\n" % (fmt(hw.get("ram_gb")), fmt(hw.get("os"))), FG_YELLOW)
     _write_colored_segment(" - Engine: %s%s\n" % (engine_label(res),
         ", GPU layers %s" % res["gpu_layers"] if res.get("gpu_layers") is not None else ""), FG_YELLOW)
+    _write_colored_segment(" - Runtime API: %s, model SHA-256: %s\n" % (res.get("runtime_api", "openai-compatible"), res.get("model_sha256") or "not recorded"), FG_YELLOW)
     _write_colored_segment(" - Benchmark %s, mode %s, speeds from the %s clock\n" % (
         BENCH_VERSION, res["mode"], res.get("timing_source")), FG_YELLOW)
     _write_colored_segment("   (decode = generated tokens /  engine decode time)\n", FG_YELLOW)
@@ -760,10 +839,10 @@ def append_history(path, row):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Strata AVX benchmark %s" % BENCH_VERSION)
+    ap = argparse.ArgumentParser(description="Local LLM benchmark %s" % BENCH_VERSION)
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8080)
-    ap.add_argument("--api-key", default=os.environ.get("STRATA_API_KEY", ""))
+    ap.add_argument("--api-key", default=os.environ.get("LOCAL_LLM_API_KEY", os.environ.get("STRATA_API_KEY", "")))
     ap.add_argument("--mode", choices=sorted(MODES), default="quick")
     ap.add_argument("--timeout", type=float, default=1800.0, help="per request, seconds")
     ap.add_argument("--out", default=os.path.join(HERE, "benchmark-results"))
@@ -772,12 +851,17 @@ def main():
     pub.add_argument("--publish", "--submit", dest="publish", action="store_true", default=None,
                      help="publish the result without asking")
     pub.add_argument("--no-publish", dest="publish", action="store_false", help="keep the result local")
+    ap.add_argument("--runtime", choices=["auto", "strata", "llama.cpp", "lm-studio", "ollama", "koboldcpp", "jan", "localai"],
+                    default="auto", help="runtime/API adapter (default: auto/OpenAI-compatible)")
     ap.add_argument("--engine-name", help="override the detected engine name")
     ap.add_argument("--engine-version", help="override the detected engine version")
-    ap.add_argument("--gpu-layers", help="offload setting of the server (-ngl), recorded in the result")
+    ap.add_argument("--gpu-layers", help="offload setting of the server, recorded only; does not configure it")
+    ap.add_argument("--model-file", help="path to the exact GGUF file; SHA-256 is calculated")
+    ap.add_argument("--model-sha256", help="SHA-256 of the exact model file (if --model-file is not supplied)")
     a = ap.parse_args()
 
-    api = Api(a.host, a.port, a.api_key, a.timeout)
+    runtime_api = a.runtime if a.runtime in ("ollama", "lm-studio") else "openai"
+    api = Api(a.host, a.port, a.api_key, a.timeout, runtime_api)
     try:
         info = api.models()
     except Exception as e:
@@ -788,7 +872,7 @@ def main():
     props = api.props()
     ctx = (entry.get("context_length") or entry.get("max_model_len")
            or (props.get("default_generation_settings") or {}).get("n_ctx"))
-    eng = detect_engine(props, entry, a.engine_name, a.engine_version)
+    eng = detect_engine(props, entry, a.engine_name, a.engine_version, a.runtime)
     is_strata = eng["engine"] == "Strata"
     if not model:
         print("The server lists no model.")
@@ -850,20 +934,30 @@ def main():
             pass
         if best:
             sw["strata"] = best[1]
-    mdl = {"id": model, "quant": None, "context": ctx}
+    mdl = {"id": model, "quant": entry.get("quantization") or None, "context": ctx}
     mdl.update({k: v for k, v in (hj.get("model") or {}).items() if v is not None})
     if ctx:
         mdl["context"] = int(ctx)
 
+    model_sha256 = a.model_sha256.strip().lower() if a.model_sha256 else None
+    if a.model_file:
+        h = hashlib.sha256()
+        with open(os.path.abspath(a.model_file), "rb") as mf:
+            for chunk in iter(lambda: mf.read(1024 * 1024), b""):
+                h.update(chunk)
+        model_sha256 = h.hexdigest()
+    if model_sha256 and not re.match(r"^[0-9a-f]{64}$", model_sha256):
+        raise ValueError("--model-sha256 must be exactly 64 hexadecimal characters")
     r8 = results.get("8k") or {}
     now = datetime.now(timezone.utc)
     res = {
         "schema": SCHEMA, "bench_version": BENCH_VERSION, "mode": a.mode,
         "date": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "elapsed_s": elapsed,
-        "timing_source": samples[0]["source"] if samples else None,
+        "timing_source": (samples[0]["source"] if samples and len({x["source"] for x in samples}) == 1
+                          else "mixed" if samples else None),
         "script_sha256": hashlib.sha256(open(os.path.abspath(__file__), "rb").read()).hexdigest()[:16],
         "engine": eng["engine"], "engine_version": eng["engine_version"], "engine_commit": eng["engine_commit"],
-        "gpu_layers": a.gpu_layers,
+        "gpu_layers": a.gpu_layers, "model_sha256": model_sha256, "runtime_api": runtime_api,
         "model": mdl, "hw": hw, "sw": sw, "results": results,
         "score": {"decode_tps_8k": r8.get("decode_tps"), "prefill_tps_8k": r8.get("prefill_tps")},
     }
