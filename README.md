@@ -63,18 +63,18 @@ For detailed comparison articles and technical notes, see:
 
 ### 🆕 17 Dec 2026 - Head-to-head: Strata AVX vs Magnitude on identical hardware
 
-A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt):
+A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt, each engine's own benchmark tool):
 
 | Metric | Strata 0.2.33 | Magnitude 0.3.36 | Advantage |
 |---|---:|---:|---:|
 | Decode | **122.3 t/s** | 33.7 t/s | **3.63×** |
 | Prefill | **3867.3 t/s** | 2141.0 t/s | **1.81×** |
 
-Live generation of a simple “Hi!” took **~0.6 s** on Strata versus **~5.3 s** on Magnitude (the 122.3 t/s figure above is the synthetic 8K-prompt benchmark; live chat runs somewhat slower but keeps the same ~3–4× margin). Longer prompts showed comparable response quality at roughly the same advantage, keeping Strata in the range of the current **~120 t/s average** generation speed of popular cloud models — locally, on a 2013 AVX CPU.
+In three live chat prompts (one run each) the per-token decode speed ratio was **3.53×, 1.71× and 2.00×** (Strata 63.2–77.9 t/s, Magnitude 20–39 t/s). For a simple “Hi!” the reasoning phase took **0.3 s** on Strata versus **5.2 s** on Magnitude. Total times for the two longer prompts differed by ≈7× and ≈5.9×, partly because Magnitude generated 2.4–4.1× more tokens. Live decode speeds do not match the synthetic benchmark. Single system, one run per live prompt: figures are indicative; the full write-up lists what was and was not recorded.
 
 ![Strata AVX vs Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
 
-Magnitude wins on pure convenience (download → run). Strata wins hard on raw speed when compiled specifically for AVX + CUDA — which is exactly why this installer exists. Full write-up: [English](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md) · [Polish](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md). Raw data & community results → [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)
+Magnitude wins on pure convenience (download → run). Strata was faster in every measurement on this system when compiled specifically for AVX + CUDA — which is exactly why this installer exists. Full write-up: [English](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md) · [Polish](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md). Raw data & community results → [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)
 
 ---
 
