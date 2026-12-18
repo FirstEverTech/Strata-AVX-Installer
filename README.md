@@ -63,12 +63,12 @@ For detailed comparison articles and technical notes, see:
 
 ### 🆕 17 Dec 2026 - Head-to-head: Strata AVX vs Magnitude on identical hardware
 
-A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt, each engine's own benchmark tool):
+A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt, same benchmark on both: `strata_benchmark.py` v1.2.1, mode quick, 4 runs, tool *Score*):
 
 | Metric | Strata 0.2.33 | Magnitude 0.3.36 | Advantage |
 |---|---:|---:|---:|
-| Decode | **122.3 t/s** | 33.7 t/s | **3.63×** |
-| Prefill | **3867.3 t/s** | 2141.0 t/s | **1.81×** |
+| Decode | **122.2 t/s** | 33.7 t/s | **3.63×** |
+| Prefill | **3867.3 t/s** | 1781.0 t/s | **2.17×** |
 
 In three live chat prompts (one run each) the per-token decode speed ratio was **3.53×, 1.71× and 2.00×** (Strata 63.2–77.9 t/s, Magnitude 20–39 t/s). For a simple “Hi!” the reasoning phase took **0.3 s** on Strata versus **5.2 s** on Magnitude. Total times for the two longer prompts differed by ≈7× and ≈5.9×, partly because Magnitude generated 2.4–4.1× more tokens. Live decode speeds do not match the synthetic benchmark. Single system, one run per live prompt: figures are indicative; the full write-up lists what was and was not recorded.
 
@@ -306,7 +306,7 @@ Measured speed for every context size on a 32 GB system: [11.2](#context-vs-spee
 <a id="benchmark"></a>
 ### ⏱️ 3.7 Benchmark
 
-`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.1.0) against the running model. From a terminal:
+`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.2.1) against the running model. From a terminal:
 
     <build folder>\terminal\.venv\Scripts\python.exe C:\AI\Strata-data\files\strata_benchmark.py --mode full
 
