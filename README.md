@@ -625,7 +625,7 @@ Reported test system:
 
 - Motherboard: ASUS P9X79 Pro (Intel X79, PCIe 3.0, ReBAR 16GB Mod, NVMe Mod)
 - CPU: Intel Xeon E5-1680 v2, overclocked to 4,375 MHz
-- RAM: Corsair Vengeance 32GB DDR3-2400 @ 2333 MHz CL10-12-12-31 Quad-Channel Kit
+- RAM: Corsair Vengeance 32GB DDR3-2400 @ 2333 MHz CL10-11-11-28 CR2 Quad-Channel Kit
 - GPU: ASUS TUF Gaming GeForce RTX 4070 Ti 12GB GDDR6X OC, overclocked (+160/+1850 MHz)
 - SSD: Samsung 990 PRO 4TB NVMe (Gen4 drive running at PCIe 3.0 x4 on X79)
 
