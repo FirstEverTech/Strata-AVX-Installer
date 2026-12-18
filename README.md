@@ -74,7 +74,7 @@ A user on the upstream Strata tracker noted that Magnitude needs zero compilatio
 
 In three live chat prompts (one run each) the per-token decode speed ratio was **3.53×, 1.71× and 2.00×** (Strata 63.2–77.9 t/s, Magnitude 20–39 t/s). For a simple “Hi!” the reasoning phase took **0.3 s** on Strata versus **5.2 s** on Magnitude. Total times for the two longer prompts differed by ≈7× and ≈5.9×, partly because Magnitude generated 2.4–4.1× more tokens. Live decode speeds do not match the synthetic benchmark. Single system, one run per live prompt: figures are indicative; the full write-up lists what was and was not recorded.
 
-![Strata AVX vs Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)
+[![Strata AVX vs Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_Benchmark.jpg)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)
 
 Magnitude wins on pure convenience (download → run). Strata was faster in every measurement on this system when compiled specifically for AVX + CUDA — which is exactly why this installer exists. Full write-up: [English](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md) · [Polish](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md). Raw data & community results → [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)
 
