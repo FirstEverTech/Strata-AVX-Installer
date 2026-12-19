@@ -6,8 +6,8 @@ Latest Update = 2026-12-14
 
 | No. | Model | ID | Quant | Size | Params | Context (file) | Publisher | Files | Date |
 |-----|-------|----|-------|------|--------|----------------|-----------|-------|------|
-| 1 | [Qwen4 35B A3B (IQ4_XS)](https://artificialanalysis.ai/models/qwen4-35b-a3b) | qwen4-35b-a3b | UD-IQ4_XS | 32.0 GB | 56.8B (3.8B active) | 1M | [unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-03 |
-| 2 | [Qwen4 35B A3B Abliterated (IQ4_XS)](https://artificialanalysis.ai/models/qwen4-35b-a3b) | qwen4-35b-a3b-abliterated | UD-IQ4_XS | 32.0 GB | 56.8B (3.8B active) | 1M | [SC117](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-04 |
+| 1 | [Qwen4 35B A3B (IQ4_XS)](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | qwen4-35b-a3b | UD-IQ4_XS | 32.0 GB | 56.8B (3.8B active) | 1M | [unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-03 |
+| 2 | [Qwen4 35B A3B Abliterated (IQ4_XS)](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF) | qwen4-35b-a3b-abliterated | UD-IQ4_XS | 32.0 GB | 56.8B (3.8B active) | 1M | [SC117](https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/tree/main/UD-IQ4_XS) | 2 | 2026-12-04 |
 | 3 | [Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | qwen4-35b-a3b-gsq-rco | IQ3_XXS + Q8_0 n-gram | 37.3 GB | 56.8B (3.8B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | 2 | 2026-12-05 |
 | 4 | [Qwen4 35B A3B Uncensored (AD-IQ4_XS)](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | qwen4-35b-a3b-uncensored | AD-IQ4_XS | 35.4 GB | 56.8B (3.8B active) | 1M | [AtomicChat](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | 2 | 2026-12-04 |
 | 5 | [Qwen4 35B A3B Cyber (Q4_K_M)](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | qwen4-35b-a3b-cyber | Q4_K_M | 32.9 GB | 56.8B (3.8B active) | 1M | [sergiogmn](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | 1 | 2026-12-08 |
