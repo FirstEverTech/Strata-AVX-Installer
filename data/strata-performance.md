@@ -18,13 +18,13 @@ Every row is measured the same way:
 
 | Strata Version | Strata Engine | Driver Version | GPU Runtime | Decode 8k (t/s) | Prefill 8k (t/s) |
 |----------------|---------------|----------------|-------------|-----------------|------------------|
-| [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | ? | CUDA 13.5 | ? | ? |
-| [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | 0.1.87 | ? | CUDA 13.5 | ? | ? |
-| [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | 0.1.87 | ? | CUDA 13.5 | ? | ? |
-| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | 0.1.87 | ? | CUDA 13.5 | 122.3 | 3867.3 |
-| [0.2.32](https://github.com/Niko1221/Strata/releases/tag/v0.2.32) | ? | ? | ? | ? | ? |
-| [0.2.31](https://github.com/Niko1221/Strata/releases/tag/v0.2.31) | ? | ? | ? | ? | ? |
-| [0.2.30](https://github.com/Niko1221/Strata/releases/tag/v0.2.30) | ? | ? | ? | ? | ? |
-| [0.2.29](https://github.com/Niko1221/Strata/releases/tag/v0.2.29) | ? | ? | ? | ? | ? |
-| [0.2.28](https://github.com/Niko1221/Strata/releases/tag/v0.2.28) | ? | ? | ? | ? | ? |
-| [0.2.27](https://github.com/Niko1221/Strata/releases/tag/v0.2.27) | ? | ? | ? | ? | ? |
+| [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | 621.47 | CUDA 13.5 | 83.0 | 1683.6 |
+| [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | ? | 621.47 | CUDA 13.5 | ? | ? |
+| [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | ? | 621.47 | CUDA 13.5 | ? | ? |
+| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | ? | 621.47 | CUDA 13.5 | 122.3 | 3867.3 |
+| [0.2.32](https://github.com/Niko1221/Strata/releases/tag/v0.2.32) | ? | 621.47 | ? | ? | ? |
+| [0.2.31](https://github.com/Niko1221/Strata/releases/tag/v0.2.31) | ? | 621.47 | ? | ? | ? |
+| [0.2.30](https://github.com/Niko1221/Strata/releases/tag/v0.2.30) | ? | 621.47 | ? | ? | ? |
+| [0.2.29](https://github.com/Niko1221/Strata/releases/tag/v0.2.29) | ? | 621.47 | ? | ? | ? |
+| [0.2.28](https://github.com/Niko1221/Strata/releases/tag/v0.2.28) | ? | 621.47 | ? | ? | ? |
+| [0.2.27](https://github.com/Niko1221/Strata/releases/tag/v0.2.27) | ? | 621.47 | ? | ? | ? |
