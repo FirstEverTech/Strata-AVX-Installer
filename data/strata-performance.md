@@ -21,7 +21,7 @@ Every row is measured the same way:
 | [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | 621.47 | CUDA 13.5 | 83.0 | 1683.6 |
 | [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | ? | 621.47 | CUDA 13.5 | ? | ? |
 | [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | ? | 621.47 | CUDA 13.5 | ? | ? |
-| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | 0.1.83 | 621.47 | CUDA 13.5 | 122.3 | 3867.3 |
+| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | 0.1.83 | 621.47 | CUDA 13.5 | 121.6 | 2426.3 |
 | [0.2.32](https://github.com/Niko1221/Strata/releases/tag/v0.2.32) | ? | 621.47 | CUDA 13.5 | ? | ? |
 | [0.2.31](https://github.com/Niko1221/Strata/releases/tag/v0.2.31) | ? | 621.47 | CUDA 13.5 | ? | ? |
 | [0.2.30](https://github.com/Niko1221/Strata/releases/tag/v0.2.30) | ? | 621.47 | CUDA 13.5 | ? | ? |
