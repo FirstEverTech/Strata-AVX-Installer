@@ -18,7 +18,7 @@ Every row is measured the same way:
 
 | Strata Version | Strata Engine | Driver Version | GPU Runtime | Decode 8k (t/s) | Prefill 8k (t/s) |
 |----------------|---------------|----------------|-------------|-----------------|------------------|
-| [0.2.36.1](https://github.com/Niko1221/Strata/releases/tag/v0.2.36.1) | 0.1.88 | 621.47 | CUDA 13.5 | 125.8 | 2402.8 |
+| [0.2.36.1](https://github.com/Niko1221/Strata/releases/tag/v0.2.36.1) | 0.1.88 | 621.47 | CUDA 13.5 | 127.2 | 2406.7 |
 | [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | 621.47 | CUDA 13.5 | 83.0 | 1683.6 |
 | [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | 0.1.85 | 621.47 | CUDA 13.5 | 127.8 | 2405.1 |
 | [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | 0.1.84 | 621.47 | CUDA 13.5 | 127.2 | 2402.8 |
