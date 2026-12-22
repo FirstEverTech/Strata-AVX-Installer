@@ -87,6 +87,15 @@ param(
     [switch]$DryRun
 )
 
+# v1.0.2 - engine crash detection:
+#   - the benchmark writes the engine error into samples[] (field "error") and leaves score.*_8k = null;
+#     results[] only contains the sizes that completed, so the 8k error is NOT in results[].
+#   - the benchmark can exit with code 0 even when the engine returned HTTP 400 (illegal memory access),
+#     so results.json alone is not enough; the benchmark log is checked as well.
+#   - a warm-up run that hits an engine crash aborts that version (the engine is broken for the 8k prompt).
+#   - Test-ServerAlive checks /v1/models (not just the TCP port): after a CUDA illegal memory access the port
+#     stays open but the engine is dead.
+
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $env:PYTHONUTF8 = '1'
@@ -166,10 +175,6 @@ New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 New-Item -ItemType Directory -Force -Path $cfgDir | Out-Null
 
 # ---- one REFERENCE run config for all versions.
-# Older builds often have no <ModelId>.json (it is written when a model is installed into THAT build folder), and the
-# configs of different builds could differ in their engine arguments. The test config of every build is therefore the
-# reference config (newest build that has one) with only the build-specific fields replaced: exe, cwd, log, lib_dirs, port.
-# Everything else (engine arguments, model, drafting, images, tools) is identical for all versions. The builds are not modified.
 $refPath = $Reference
 $refBuild = $null
 if (-not $refPath) {
@@ -209,7 +214,6 @@ foreach ($b in $builds) {
         Set-Prop $cfg 'cwd' (Join-Path $b.Dir 'terminal')
         Set-Prop $cfg 'log' (Join-Path $logDir ($b.Name + '-server.log'))
         Set-Prop $cfg 'port' $Port
-        # GPU libraries: the reference points to ITS toolkit; a build with another CUDA version gets the matching folder
         if ($cfg.PSObject.Properties['lib_dirs'] -and $b.Kind -eq 'cuda' -and $refRuntimeTarget -and $refRuntimeTarget -ne $b.Target) {
             $mapped = @(@($cfg.lib_dirs) | ForEach-Object { ([string]$_) -replace ('v' + [regex]::Escape($refRuntimeTarget)), ('v' + $b.Target) })
             $existing = @($mapped | Where-Object { Test-Path -LiteralPath $_ })
@@ -219,7 +223,6 @@ foreach ($b in $builds) {
         [IO.File]::WriteAllText($b.Config, (ConvertTo-Json -InputObject $cfg -Depth 20), (New-Object System.Text.UTF8Encoding($false)))
         $b.Cfg = $cfg
     } catch { $b.Problem = 'test config could not be created: ' + $_.Exception.Message; continue }
-    # engine version: the number of "<exe> --version" (the installer prints the same line)
     try {
         $oldPath = $env:PATH
         try {
@@ -261,7 +264,6 @@ if ($DryRun) { Write-Host ''; Say info 'DryRun: nothing was started.'; exit 0 }
 
 # ---------------------------------------------------------------- state (finished runs)
 function Expand-StateItems($Obj) {
-    # Windows PowerShell 5.1: ConvertFrom-Json returns a JSON array as ONE object, so the items are flattened here (nested arrays too)
     $out = @()
     foreach ($x in @($Obj)) {
         if ($null -eq $x) { continue }
@@ -278,7 +280,6 @@ if ($Fresh) {
     $names = @($toTest | ForEach-Object { $_.Name })
     $state = @($state | Where-Object { $names -notcontains $_.build })
 }
-# one record per build and run number (the last one wins)
 $state = @($state | Group-Object { '{0}|{1}' -f $_.build, $_.run } | ForEach-Object { $_.Group | Select-Object -Last 1 })
 function Save-State { [IO.File]::WriteAllText($stateFile, (ConvertTo-Json -InputObject @($script:state) -Depth 6), (New-Object System.Text.UTF8Encoding($false))) }
 
@@ -302,6 +303,14 @@ function Get-ServerModel([int]$P) {
         }
     } catch { }
     return $null
+}
+function Test-ServerAlive([int]$P) {
+    # v1.0.1: the server must still answer /v1/models with at least one model; a crash (e.g. CUDA illegal memory access)
+    # leaves the port open but the engine dead, so a plain Test-PortOpen is not enough.
+    try {
+        $r = Invoke-RestMethod -Uri ('http://127.0.0.1:{0}/v1/models' -f $P) -TimeoutSec 5 -ErrorAction Stop
+        return ($null -ne $r -and @($r.data).Count -gt 0)
+    } catch { return $false }
 }
 function Stop-Server($Proc, [int]$P) {
     if ($Proc) { try { if (-not $Proc.HasExited) { & taskkill.exe /PID $Proc.Id /T /F 2>&1 | Out-Null } } catch { } }
@@ -364,18 +373,51 @@ function Invoke-BenchRun($Build, [string]$Index, [string]$ModelName) {
         }
         $exit = $LASTEXITCODE
     } finally { $ErrorActionPreference = 'Stop' }
-    if ($exit -ne 0) { return [pscustomobject]@{ Ok = $false; Error = ('the benchmark exited with code {0} (log: {1})' -f $exit, $log) } }
+
+    # v1.0.2: the benchmark can exit with code 0 even when the engine returned HTTP 400 (illegal memory access).
+    # Check the benchmark log first, independently of results.json.
+    $benchLogText = ''
+    try { $benchLogText = (Get-Content -LiteralPath $log -Raw -ErrorAction SilentlyContinue) } catch { }
+    if ($benchLogText -match 'illegal memory access|PLE rows.{0,40}upload failed') {
+        return [pscustomobject]@{ Ok = $false; Error = 'engine error during the benchmark (illegal memory access in PLE upload); see ' + $log; EngineCrash = $true; ServerDead = $true }
+    }
+
+    if ($exit -ne 0) {
+        # v1.0.1: an engine crash makes the benchmark exit with code 2 and "The server lists no model".
+        if ($benchLogText -match 'The server lists no model|Connection refused|HTTP 400') {
+            return [pscustomobject]@{ Ok = $false; Error = ('engine stopped answering during the benchmark (exit {0}); see {1}' -f $exit, $log); EngineCrash = $true; ServerDead = $true }
+        }
+        return [pscustomobject]@{ Ok = $false; Error = ('the benchmark exited with code {0} (log: {1})' -f $exit, $log); EngineCrash = $false }
+    }
     $new = @()
     if (Test-Path -LiteralPath $resultsDir) { $new = @(Get-ChildItem -LiteralPath $resultsDir -Directory | Where-Object { -not $before.ContainsKey($_.Name) } | Sort-Object LastWriteTime -Descending) }
-    if ($new.Count -eq 0) { return [pscustomobject]@{ Ok = $false; Error = 'no new folder in benchmark-results' } }
+    if ($new.Count -eq 0) { return [pscustomobject]@{ Ok = $false; Error = 'no new folder in benchmark-results'; EngineCrash = $false } }
     $rf = Join-Path $new[0].FullName 'results.json'
-    if (-not (Test-Path -LiteralPath $rf)) { return [pscustomobject]@{ Ok = $false; Error = ('no results.json in ' + $new[0].FullName) } }
-    try { $res = Get-Content -LiteralPath $rf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return [pscustomobject]@{ Ok = $false; Error = ('results.json unreadable: ' + $_.Exception.Message) } }
+    if (-not (Test-Path -LiteralPath $rf)) { return [pscustomobject]@{ Ok = $false; Error = ('no results.json in ' + $new[0].FullName); EngineCrash = $false } }
+    try { $res = Get-Content -LiteralPath $rf -Raw -Encoding UTF8 | ConvertFrom-Json } catch { return [pscustomobject]@{ Ok = $false; Error = ('results.json unreadable: ' + $_.Exception.Message); EngineCrash = $false } }
     $dec = $null; $pre = $null
     if ($res.PSObject.Properties['score'] -and $res.score) { $dec = $res.score.decode_tps_8k; $pre = $res.score.prefill_tps_8k }
     if ($null -eq $dec -or $null -eq $pre) {
+        # v1.0.2: the benchmark writes the engine error into samples[] (field "error") and leaves score.*_8k = null.
+        # results[] only has the sizes that completed, so it does not contain the 8k error.
+        $srvErr = ''
+        foreach ($arrName in 'samples', 'results') {
+            if ($res.PSObject.Properties[$arrName] -and $res.$arrName) {
+                foreach ($rr in @($res.$arrName)) {
+                    if ($rr -and $rr.PSObject.Properties['error'] -and $rr.error) { $srvErr = [string]$rr.error; break }
+                    if ($rr -and $rr.PSObject.Properties['skipped'] -and $rr.skipped) { $srvErr = [string]$rr.skipped; break }
+                }
+            }
+            if ($srvErr) { break }
+        }
+        if ($srvErr -match 'illegal memory access|PLE rows|HTTP 400') {
+            return [pscustomobject]@{ Ok = $false; Error = ('engine error during the 8k test: ' + $srvErr); EngineCrash = $true; ServerDead = $true }
+        }
+        if ($srvErr) {
+            return [pscustomobject]@{ Ok = $false; Error = ('8k test not completed: ' + $srvErr); EngineCrash = $false }
+        }
         $keys = (@($res.PSObject.Properties | ForEach-Object { $_.Name }) -join ', ')
-        return [pscustomobject]@{ Ok = $false; Error = ('results.json has no score.decode_tps_8k / prefill_tps_8k (top-level keys: {0}); the 8k test may have been skipped or the format changed' -f $keys) }
+        return [pscustomobject]@{ Ok = $false; Error = ('results.json has no score.decode_tps_8k / prefill_tps_8k (top-level keys: {0}); the 8k test may have been skipped or the format changed' -f $keys); EngineCrash = $false }
     }
     $swStrata = ''
     if ($res.PSObject.Properties['sw'] -and $res.sw -and $res.sw.strata) { $swStrata = [string]$res.sw.strata }
@@ -383,6 +425,7 @@ function Invoke-BenchRun($Build, [string]$Index, [string]$ModelName) {
         Ok = $true; Decode = [double]$dec; Prefill = [double]$pre; Folder = $new[0].Name; SwStrata = $swStrata
         Driver = $(if ($res.PSObject.Properties['hw'] -and $res.hw -and $res.hw.driver) { [string]$res.hw.driver } else { '' })
         Gpu = $(if ($res.PSObject.Properties['hw'] -and $res.hw -and $res.hw.gpu) { [string]$res.hw.gpu } else { '' })
+        EngineCrash = $false; ServerDead = $false
     }
 }
 
@@ -428,23 +471,48 @@ foreach ($b in $toTest) {
         Set-HardwareJson -Strata $b.Version -Engine $b.Engine -ModelName $srv.Id -Context $srv.Context
         Start-Sleep -Seconds 5
         if ($have -gt 0) { Say info ('Resuming: {0} of {1} runs of this version are already done' -f $have, $Runs) }
+
+        # v1.0.1: a warm-up that hits an engine error (HTTP 400 illegal memory access) must abort this version,
+        # not be silently retried; the engine is broken for the 8k prompt size.
+        $warmupCrash = $false
         for ($w = 1; $w -le $WarmupRuns; $w++) {
+            if (-not (Test-ServerAlive $Port)) {
+                Say fail ('The server stopped responding before warm-up {0} (engine crash?). This version is abandoned.' -f $w)
+                $warmupCrash = $true
+                break
+            }
             Say info ('Warm-up run {0}/{1} (not counted)' -f $w, $WarmupRuns)
             $wr = Invoke-BenchRun -Build $b -Index ('warmup' + $w) -ModelName $srv.Id
-            if ($wr.Ok) { Say info ('Warm-up {0}: Decode 8k {1} t/s, Prefill 8k {2} t/s (discarded)' -f $w, (F1 $wr.Decode), (F1 $wr.Prefill)) }
-            else { Say warn ('Warm-up run failed: ' + $wr.Error) }
+            if ($wr.Ok) {
+                Say info ('Warm-up {0}: Decode 8k {1} t/s, Prefill 8k {2} t/s (discarded)' -f $w, (F1 $wr.Decode), (F1 $wr.Prefill))
+            } elseif ($wr.EngineCrash) {
+                Say fail ('Warm-up {0} hit an engine error: {1}. This version is abandoned.' -f $w, $wr.Error)
+                $warmupCrash = $true
+                break
+            } else {
+                Say warn ('Warm-up run failed: ' + $wr.Error)
+            }
             Start-Sleep -Seconds $CooldownSec
         }
+        if ($warmupCrash) { continue }
 
         $failedInRow = 0
         $idx = $have
         while ($idx -lt $Runs) {
+            if (-not (Test-ServerAlive $Port)) {
+                Say fail ('The server stopped responding before run {0} (engine crash?). This version is abandoned.' -f ($idx + 1))
+                break
+            }
             $n = $idx + 1
             Say info ('Run {0}/{1}' -f $n, $Runs)
             $r = Invoke-BenchRun -Build $b -Index $n -ModelName $srv.Id
             if (-not $r.Ok) {
                 $failedInRow++
                 Say fail ('Run {0} failed: {1}' -f $n, $r.Error)
+                if ($r.EngineCrash) {
+                    Say fail 'The engine returned an error during the benchmark (not a runner problem). This version is abandoned.'
+                    break
+                }
                 if ($failedInRow -ge 2) { Say fail 'Two failures in a row: this version is abandoned (finished runs are kept).'; break }
                 Start-Sleep -Seconds $CooldownSec
                 continue
@@ -455,7 +523,7 @@ foreach ($b in $toTest) {
             $state += [pscustomobject]@{
                 build = $b.Name; version = $b.Version; run = $n; decode = $r.Decode; prefill = $r.Prefill; folder = $r.Folder
                 context = $srv.Context; driver = $(if ($r.Driver) { $r.Driver } else { $driver }); gpu = $(if ($r.Gpu) { $r.Gpu } else { $gpuName })
-                date = (Get-Date).ToString('s')
+                date = (Get-Date).ToString('s'); error = ''
             }
             Save-State
             $idx++
@@ -522,7 +590,7 @@ function Format-Ctx([int]$t) {
     if ($t % 1048576 -eq 0) { return ([string]($t / 1048576)) + 'M' }
     return ([string][math]::Round($t / 1024)) + 'K'
 }
-if ($lastContext -le 0 -and $state.Count -gt 0) { $lastContext = [int]@($state)[-1].context }   # nothing was started in this run: take it from the saved runs
+if ($lastContext -le 0 -and $state.Count -gt 0) { $lastContext = [int]@($state)[-1].context }
 $modelLine = '- Model: `' + $ModelId + '`, context ' + (Format-Ctx $lastContext) + '.'
 if ($ModelId -eq 'qwen4-35b-a3b') {
     $modelLine = '- Model: [Qwen4 35B A3B (IQ4_XS)](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF), `qwen4-35b-a3b`, `UD-IQ4_XS`, context ' + (Format-Ctx $lastContext) + '.'
@@ -537,7 +605,7 @@ $md = New-Object System.Text.StringBuilder
 [void]$md.AppendLine('')
 [void]$md.AppendLine('Latest Update = ' + (Get-Date -Format 'yyyy-MM-dd'))
 [void]$md.AppendLine('')
-[void]$md.AppendLine('Speed of the Strata engine per Strata release, as measured with the [Strata AVX Installer](https://github.com/FirstEverTech/Strata-AVX-Installer). The installer reads this table: a version passes the performance check with at least 97% of the best **Decode 8k** among the rows that have a measured value for the GPU backend of the PC (CUDA or ROCm).')
+[void]$md.AppendLine('Speed of the Strata engine per Strata release, as measured with the [Strata AVX Installer](https://github.com/FirstEverTech/Strata-AVX-Installer). The installer reads this table: a version passes the performance check with at least 95% of the best **Decode 8k** among the rows that have a measured value for the GPU backend of the PC (CUDA or ROCm).')
 [void]$md.AppendLine('')
 [void]$md.AppendLine('## Test setup')
 [void]$md.AppendLine('')
