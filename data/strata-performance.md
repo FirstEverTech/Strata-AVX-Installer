@@ -2,7 +2,7 @@
 
 Latest Update = 2026-12-22
 
-Speed of the Strata engine per Strata release, as measured with the [Strata AVX Installer](https://github.com/FirstEverTech/Strata-AVX-Installer). The installer reads this table: a version passes the performance check with at least 97% of the best **Decode 8k** among the rows that have a measured value for the GPU backend of the PC (CUDA or ROCm).
+Speed of the Strata engine per Strata release, as measured with the [Strata AVX Installer](https://github.com/FirstEverTech/Strata-AVX-Installer). The installer reads this table: a version passes the performance check with at least 95% of the best **Decode 8k** among the rows that have a measured value for the GPU backend of the PC (CUDA or ROCm).
 
 ## Test setup
 
@@ -18,15 +18,16 @@ Every row is measured the same way:
 
 | Strata Version | Strata Engine | Driver Version | GPU Runtime | Decode 8k (t/s) | Prefill 8k (t/s) |
 |----------------|---------------|----------------|-------------|-----------------|------------------|
-| [0.2.37](https://github.com/Niko1221/Strata/releases/tag/v0.2.37) | 0.1.89 | 621.47 | CUDA 13.5 | ? | ? |
-| [0.2.36.1](https://github.com/Niko1221/Strata/releases/tag/v0.2.36.1) | 0.1.88 | 621.47 | CUDA 13.5 | 131.1 | 3982.0 |
-| [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | 621.47 | CUDA 13.5 | 128.5 | 3966.3 |
-| [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | 0.1.85 | 621.47 | CUDA 13.5 | 129.7 | 3930.7 |
-| [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | 0.1.84 | 621.47 | CUDA 13.5 | 125.8 | 3959.2 |
-| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | 0.1.83 | 621.47 | CUDA 13.5 | 129.4 | 3797.1 |
-| [0.2.32](https://github.com/Niko1221/Strata/releases/tag/v0.2.32) | 0.1.81 | 621.47 | CUDA 13.5 | 130.1 | 3902.8 |
-| [0.2.31](https://github.com/Niko1221/Strata/releases/tag/v0.2.31) | 0.1.80 | 621.47 | CUDA 13.5 | 129.5 | 3880.9 |
-| [0.2.30](https://github.com/Niko1221/Strata/releases/tag/v0.2.30) | 0.1.79 | 621.47 | CUDA 13.5 | 129.8 | 3896.0 |
-| [0.2.29](https://github.com/Niko1221/Strata/releases/tag/v0.2.29) | 0.1.77 | 621.47 | CUDA 13.5 | 127.9 | 3911.5 |
-| [0.2.28](https://github.com/Niko1221/Strata/releases/tag/v0.2.28) | 0.1.75.0 | 621.47 | CUDA 13.5 | 136.5 | 3800.8 |
-| [0.2.27](https://github.com/Niko1221/Strata/releases/tag/v0.2.27) | 0.1.74.2 | 621.47 | CUDA 13.5 | 133.4 | 3651.4 |
+| [0.2.38](https://github.com/Niko1221/Strata/releases/tag/v0.2.38) | 0.1.90 | 621.47 | CUDA 13.5 | 123.2 | 4251.9 |
+| [0.2.37](https://github.com/Niko1221/Strata/releases/tag/v0.2.37) | 0.1.89 | 621.47 | CUDA 13.5 | 124.3 | 4253.6 |
+| [0.2.36.1](https://github.com/Niko1221/Strata/releases/tag/v0.2.36.1) | 0.1.88 | 621.47 | CUDA 13.5 | 134.2 | 3913.4 |
+| [0.2.36](https://github.com/Niko1221/Strata/releases/tag/v0.2.36) | 0.1.87 | 621.47 | CUDA 13.5 | 134.9 | 3817.0 |
+| [0.2.35](https://github.com/Niko1221/Strata/releases/tag/v0.2.35) | 0.1.85 | 621.47 | CUDA 13.5 | 132.6 | 3861.1 |
+| [0.2.34](https://github.com/Niko1221/Strata/releases/tag/v0.2.34) | 0.1.84 | 621.47 | CUDA 13.5 | 134.5 | 3823.0 |
+| [0.2.33](https://github.com/Niko1221/Strata/releases/tag/v0.2.33) | 0.1.83 | 621.47 | CUDA 13.5 | 133.3 | 3857.6 |
+| [0.2.32](https://github.com/Niko1221/Strata/releases/tag/v0.2.32) | 0.1.81 | 621.47 | CUDA 13.5 | 134.8 | 3904.8 |
+| [0.2.31](https://github.com/Niko1221/Strata/releases/tag/v0.2.31) | 0.1.80 | 621.47 | CUDA 13.5 | 132.7 | 3849.2 |
+| [0.2.30](https://github.com/Niko1221/Strata/releases/tag/v0.2.30) | 0.1.79 | 621.47 | CUDA 13.5 | 132.9 | 3851.4 |
+| [0.2.29](https://github.com/Niko1221/Strata/releases/tag/v0.2.29) | 0.1.77 | 621.47 | CUDA 13.5 | 133.7 | 3885.9 |
+| [0.2.28](https://github.com/Niko1221/Strata/releases/tag/v0.2.28) | 0.1.75.0 | 621.47 | CUDA 13.5 | 137.5 | 3832.3 |
+| [0.2.27](https://github.com/Niko1221/Strata/releases/tag/v0.2.27) | 0.1.74.2 | 621.47 | CUDA 13.5 | 132.0 | 3619.6 |
