@@ -17,130 +17,130 @@
   <a href="https://translate.google.com/translate?sl=en&tl=ru&u=https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_PERFORMANCE_RUN_1.0_EN.md">🇷🇺 Русский</a>
 </p>
 
-# Strata Performance Run — automatyczny benchmark wersji silnika Strata
+# Strata Performance Run — Automated Benchmarking of Strata Engine Versions
 
-**Wersja:** 1.0  
-**Data:** 22 grudnia 2026  
-**Projekt:** [FirstEverTech/Strata-AVX-Installer](https://github.com/FirstEverTech/Strata-AVX-Installer)  
-**Skrypt:** `strata-performance-run.ps1`
+**Version:** 1.0  
+**Date:** 22 December 2026  
+**Project:** [FirstEverTech/Strata-AVX-Installer](https://github.com/FirstEverTech/Strata-AVX-Installer)  
+**Script:** `strata-performance-run.ps1`
 
-## Cel
+## Purpose
 
-Automatyzacja wbudowanego `strata_benchmark.py` (wersja 1.4.1) na **każdej zbudowanej wersji Strata** na jednej maszynie. Skrypt uruchamia każdy build silnika, wykonuje benchmark kilka razy, zatrzymuje serwer i tworzy zbiorczą tabelę wydajności (`strata-performance.md`) oraz szczegółowy CSV ze statystykami per-run.
+Automate the built-in `strata_benchmark.py` (version 1.4.1) across **every built Strata version** on one machine. The script starts each engine build, runs the benchmark several times, stops the server, and produces a consolidated performance table (`strata-performance.md`) plus a detailed CSV with per-run statistics.
 
-Zakres obejmuje **wszystkie buildy Strata znalezione** w katalogu głównym instalacji (foldery `Strata-<version>-avx-<cuda|hip>-<x>` tworzone przez instalator). Każdy build jest testowany z tą samą referencyjną konfiguracją uruchomienia, tym samym modelem, tym samym oknem kontekstu i tą samą procedurą benchmarku.
+The scope contains **all Strata builds found** under the installation root (the `Strata-<version>-avx-<cuda|hip>-<x>` folders created by the installer). Each build is tested with the same reference run configuration, the same model, the same context window and the same benchmark procedure.
 
-`LOCAL_LLM_BENCHMARK_1.4.1_EN.md` **nie wymaga aktualizacji**. Runner wydajności steruje istniejącym skryptem benchmarku i jego wyjściem w schemacie 2; nie zmienia protokołu benchmarku.
+`LOCAL_LLM_BENCHMARK_1.4.1_EN.md` does **not** need to be updated. The performance runner drives the existing benchmark script and its schema 2 output; it does not change the benchmark protocol.
 
-## Co robi skrypt
+## What the script does
 
-Dla każdego folderu builda znalezionego w `-Root` (domyślnie `C:\AI`), od najstarszej wersji:
+For each build folder found under `-Root` (default `C:\AI`), oldest version first:
 
-1. **Uruchamia model** za pomocą `launch.ps1` builda i konfiguracji uruchomienia (`<ModelId>.json`), tak samo jak menu tray.
-2. **Czeka**, aż serwer odpowie na `/v1/models`.
-3. **Uruchamia `strata_benchmark.py`** `-Runs` razy pod rząd z `--no-publish` (nic nie jest nigdzie wysyłane).
-4. **Zatrzymuje serwer** i zwalnia pamięć GPU.
-5. Po zakończeniu wszystkich buildów zapisuje **średnią z przebiegów** każdej wersji do:
-   - `<Root>\Strata-data\files\strata-performance.md` — ta sama tabela co `data/strata-performance.md` w repozytorium (wgraj ją ręcznie),
-   - `<Root>\Strata-data\files\performance-run\details.csv` — każdy przebieg, min, max i odchylenie standardowe.
+1. **Starts the model** using the build's `launch.ps1` and a run config (`<ModelId>.json`), the same way the tray menu does.
+2. **Waits** until the server answers on `/v1/models`.
+3. **Runs `strata_benchmark.py`** `-Runs` times in a row with `--no-publish` (nothing is sent anywhere).
+4. **Stops the server** and releases GPU memory.
+5. After all builds are done, writes the **mean of the runs** of every version to:
+   - `<Root>\Strata-data\files\strata-performance.md` — the same table as `data/strata-performance.md` in the repository (upload it by hand),
+   - `<Root>\Strata-data\files\performance-run\details.csv` — every run, min, max and standard deviation.
 
-Przebieg można **przerwać (Ctrl+C) i wznowić**: zakończone przebiegi są zapisywane w `state.json` i nie są powtarzane (użyj `-Fresh`, aby zacząć od nowa).
+The run can be **interrupted (Ctrl+C) and resumed**: finished runs are stored in `state.json` and are not repeated (use `-Fresh` to start over).
 
-## Kluczowe decyzje projektowe
+## Key design decisions
 
-### Jedna referencyjna konfiguracja uruchomienia dla wszystkich wersji
+### One reference run config for all versions
 
-Starsze buildy często **nie mają** `<ModelId>.json` (jest on zapisywany, gdy model jest instalowany do tego folderu builda), a konfiguracje różnych buildów mogą różnić się argumentami silnika. Skrypt bierze więc **najnowszy build, który ma konfigurację**, jako referencję i tworzy konfigurację testową dla każdego builda, podmieniając tylko pola specyficzne dla builda:
+Older builds often have **no** `<ModelId>.json` (it is written when a model is installed into that build folder), and configs of different builds could differ in their engine arguments. The script therefore takes the **newest build that has a config** as the reference and creates a test config for every build with only the build-specific fields replaced:
 
 - `exe`, `cwd`, `log`, `lib_dirs`, `port`
 
-Wszystko inne — argumenty silnika, model, drafting, obrazy, narzędzia — jest **identyczne dla wszystkich wersji**. Same buildy nie są modyfikowane; konfiguracje testowe są zapisywane w `performance-run\configs`.
+Everything else — engine arguments, model, drafting, images, tools — is **identical for all versions**. The builds themselves are not modified; the test configs are written to `performance-run\configs`.
 
-### Przebiegi rozgrzewkowe są odrzucane
+### Warm-up runs are discarded
 
-Pierwsze przebiegi po starcie modelu są wolniejsze (cache plików, taktowanie GPU). Skrypt wykonuje `-WarmupRuns` (domyślnie **2**) przebiegi benchmarku zaraz po gotowości modelu i **odrzuca** je przed zbieraniem liczonych próbek.
+The first runs after a model start are slower (file cache, GPU clocks). The script performs `-WarmupRuns` (default **2**) benchmark runs right after the model is ready and **discards** them before collecting the counted samples.
 
-### Wykrywanie wersji silnika
+### Engine version detection
 
-Wersja silnika jest odczytywana z `<exe> --version` (instalator wypisuje tę samą linię), z tymczasowym dodaniem `lib_dirs` builda do `PATH`. Wartość ta jest zapisywana w tabeli wyników jako **Strata Engine**.
+The engine version is read from `<exe> --version` (the installer prints the same line), with the build's `lib_dirs` temporarily added to `PATH`. This value is stored in the results table as **Strata Engine**.
 
-### Metadane sprzętowe
+### Hardware metadata
 
-Przed każdym przebiegiem benchmarku `hardware.json` (obok skryptu benchmarku) jest aktualizowany o wersję Strata, wersję silnika, ID modelu i okno kontekstu — benchmark odczytuje z niego wersję Strata. Nazwa GPU i wersja sterownika są odczytywane raz przez `nvidia-smi` i używane dla wszystkich buildów.
+Before each benchmark run, `hardware.json` (next to the benchmark script) is updated with the Strata version, engine version, model ID and context window — the benchmark records the Strata version from it. The GPU name and driver version are read once via `nvidia-smi` and used for all builds.
 
-## Adaptery runtime/API
+## Runtime/API adapters
 
-Runner wydajności nie komunikuje się z API sam. Każde zapytanie deleguje do `strata_benchmark.py`, który obsługuje poniższe adaptery. Runner kontroluje tylko cykl życia serwera (start, oczekiwanie na gotowość, stop).
+The performance runner does not talk to the API itself. It delegates every request to `strata_benchmark.py`, which already supports the adapters below. The runner only controls the server lifecycle (start, wait for ready, stop).
 
-| Runtime | API używane przez benchmark | Dane czasowe |
+| Runtime | API used by the benchmark | Timing data |
 |---|---|---|
-| Strata | OpenAI-compatible `/v1/models`, `/v1/chat/completions`; opcjonalnie `/props` | Używa obiektu `timings` z odpowiedzi, gdy jest zwrócony. |
-| llama.cpp | OpenAI-compatible API | Używa `timings.prompt_per_second` i `timings.predicted_per_second`. |
-| KoboldCpp | OpenAI-compatible `/v1/` API | Używa `timings` w stylu llama.cpp tylko wtedy, gdy testowany build je zwraca. Należy to zweryfikować na testowanym wydaniu. |
-| Jan | OpenAI-compatible `/v1/` API | Używa `timings` w stylu llama.cpp tylko wtedy, gdy testowany build je zwraca. Należy to zweryfikować na testowanym wydaniu. |
-| LocalAI | OpenAI-compatible API | Używa pól czasowych silnika tylko wtedy, gdy wybrany backend je zwraca. Sama zgodność API nie gwarantuje dostępności czasów. |
-| Magnitude | OpenAI-compatible API pod `/inference/v1/` | Używa `timings` w stylu llama.cpp zwracanych w odpowiedzi chat completion. Wymaga `--api-prefix /inference`. |
-| Ollama | Natywne `/api/tags` i `/api/chat` | Używa `prompt_eval_count`, `prompt_eval_duration`, `eval_count` i `eval_duration` (nanosekundy). |
-| LM Studio | Natywne REST `/api/v1/models` i `/api/v1/chat` | Udostępnia liczbę tokenów wejściowych/wyjściowych i tokeny/s generacji. Udokumentowany obiekt `stats` nie udostępnia czasu przetwarzania promptu; prefill t/s jest więc niedostępny. |
+| Strata | OpenAI-compatible `/v1/models`, `/v1/chat/completions`; optional `/props` | Uses the response `timings` object when returned. |
+| llama.cpp | OpenAI-compatible API | Uses `timings.prompt_per_second` and `timings.predicted_per_second`. |
+| KoboldCpp | OpenAI-compatible `/v1/` API | Uses llama.cpp-style `timings` only if the running build returns them. This must be verified on the tested release. |
+| Jan | OpenAI-compatible `/v1/` API | Uses llama.cpp-style `timings` only if the running build returns them. This must be verified on the tested release. |
+| LocalAI | OpenAI-compatible API | Uses engine timing fields only if the selected backend returns them. API compatibility alone does not guarantee timing availability. |
+| Magnitude | OpenAI-compatible API under `/inference/v1/` | Uses llama.cpp-style `timings` returned in the chat completion reply. Requires `--api-prefix /inference`. |
+| Ollama | Native `/api/tags` and `/api/chat` | Uses `prompt_eval_count`, `prompt_eval_duration`, `eval_count` and `eval_duration` (nanoseconds). |
+| LM Studio | Native REST `/api/v1/models` and `/api/v1/chat` | Exposes input/output token counts and generation tokens/s. The documented `stats` object does not expose prompt-processing duration; prefill t/s is therefore unavailable. |
 
-Runner wydajności testuje **tylko buildy Strata**. Pozostałe adaptery wymieniono dla informacji: `strata_benchmark.py` potrafi je benchmarkować, ale runner nie uruchamia ani nie zatrzymuje tych serwerów.
+The performance runner tests **Strata builds only**. The other adapters are listed for reference: `strata_benchmark.py` can benchmark them, but the runner does not start or stop those servers.
 
-## Wymagania
+## Requirements
 
-- Python 3; benchmark używa tylko biblioteki standardowej Pythona.
-- Co najmniej jeden folder builda Strata (`Strata-<version>-avx-<cuda|hip>-<x>`) w `-Root`.
-- Referencyjna konfiguracja uruchomienia (`<ModelId>.json`) w najnowszym buildzie, który ją ma, lub podana jawnie przez `-Reference`.
-- `strata_benchmark.py` w `<Root>\Strata-data\files\` (instalator kopiuje go tam).
-- Model już zainstalowany w buildach Strata (runner nie pobiera, nie konwertuje ani nie ładuje modeli).
+- Python 3; the benchmark uses only the Python standard library.
+- At least one Strata build folder (`Strata-<version>-avx-<cuda|hip>-<x>`) under `-Root`.
+- A reference run config (`<ModelId>.json`) in the newest build that has one, or passed explicitly with `-Reference`.
+- `strata_benchmark.py` in `<Root>\Strata-data\files\` (the installer copies it there).
+- The model already installed in the Strata builds (the runner does not download, convert or load models).
 
-Runner nie konfiguruje ładowania modelu, rozmiaru kontekstu, offloadu GPU, wątków CPU, KV cache ani innych ustawień inferencji. Muszą być one ustawione w konfiguracji uruchomienia / runtime, dokładnie tak, jak zrobiłoby to menu tray.
+The runner does not configure model loading, context size, GPU offload, CPU threads, KV cache or other inference settings. Those must be configured in the run config / runtime itself, exactly as the tray menu would.
 
-## Procedura testu
+## Test procedure
 
-| Tryb | Rozmiary promptu | Przebiegi na rozmiar |
+| Mode | Prompt sizes | Runs per size |
 |---|---|---|
-| `quick` | 1K i 8K tokenów | 2 zimne + 2 ciepłe |
-| `full` | 1K, 8K i 32K tokenów | 3 zimne + 3 ciepłe |
+| `quick` | 1K and 8K tokens | 2 cold + 2 warm |
+| `full` | 1K, 8K and 32K tokens | 3 cold + 3 warm |
 
-Każde zapytanie używa temperatury 0 i prosi o maksymalnie 96 wygenerowanych tokenów. Benchmark wykonuje rozgrzewkę i kalibrację liczby tokenów przed zbieraniem próbek. Tekst promptu jest generowany deterministycznie, z wyjątkiem nonce per-run.
+Each request uses temperature 0 and requests up to 96 generated tokens. The benchmark performs a warm-up and token-count calibration before collecting samples. The prompt text is generated deterministically apart from a per-run nonce.
 
-- **Przebiegi zimne:** każdy przebieg używa świeżego nonce i tym samym nowego promptu, więc ponowne użycie cache promptu jest unikane w takim zakresie, w jakim pozwala runtime.
-- **Przebiegi ciepłe:** powtarzają ostatni zimny prompt, aby zmierzyć zachowanie cache promptu i przepustowość dekodowania.
-- **Wynik prefill:** liczony z czasów silnika z przebiegów zimnych; ciepłe wartości prefill nie są używane do wyniku.
-- **Wynik decode:** mediana z poprawnych przebiegów zimnych i ciepłych.
-- **Klucz rankingu:** decode t/s i prefill t/s przy rozmiarze promptu 8K.
+- **Cold runs:** each run uses a fresh nonce and therefore a new prompt, so prompt-cache reuse is avoided as far as the runtime allows.
+- **Warm runs:** repeat the last cold prompt to measure the runtime's prompt-cache behaviour and decode throughput.
+- **Prefill score:** calculated from cold-run engine timings; warm prefill values are not used for the score.
+- **Decode score:** median across valid cold and warm runs.
+- **Ranking key:** decode t/s and prefill t/s at the 8K prompt size.
 
-Runner wydajności wywołuje tę procedurę `-Runs` razy na build, a następnie liczy **średnią z przebiegów** dla publikowanej tabeli. Przebiegi rozgrzewkowe wykonywane przez sam runner (`-WarmupRuns`, domyślnie 2) są odrzucane przed rozpoczęciem liczonych przebiegów; są one oddzielne od rozgrzewki wewnątrz benchmarku.
+The performance runner calls this procedure `-Runs` times per build and then computes the **mean of the runs** for the published table. Warm-up runs performed by the runner itself (`-WarmupRuns`, default 2) are discarded before the counted runs start; they are separate from the warm-up inside the benchmark.
 
-## Uruchamianie runnera wydajności
+## Running the performance runner
 
-### Parametry
+### Parameters
 
-| Parametr | Domyślnie | Opis |
+| Parameter | Default | Description |
 |---|---|---|
-| `-Root` | `C:\AI` | Katalog główny instalacji. |
-| `-ModelId` | `qwen4-35b-a3b` | Model do testu (id konfiguracji `<build>\<ModelId>.json`). |
-| `-Runs` | `5` | Liczba przebiegów benchmarku na wersję. |
-| `-Mode` | `quick` | Tryb benchmarku przekazywany jako `--mode` (`quick` lub `full`). |
-| `-Versions` | wszystkie | Tylko te wersje Strata, np. `-Versions 0.2.33,0.2.36.1`. |
-| `-Port` | `8080` | Port serwera. |
-| `-Benchmark` | `<Root>\Strata-data\files\strata_benchmark.py` | Ścieżka skryptu benchmarku. |
-| `-ExpectedBenchmark` | `1.4.1` | Wersja benchmarku, dla której napisano skrypt (inna daje tylko ostrzeżenie). |
-| `-ReadyTimeoutMin` | `10` | Minuty oczekiwania na załadowanie modelu. |
-| `-Reference` | najnowsza konfiguracja | Konfiguracja uruchomienia użyta jako szablon dla wszystkich wersji. |
-| `-WarmupRuns` | `2` | Przebiegi benchmarku zaraz po starcie, odrzucane. |
-| `-CooldownSec` | `10` | Pauza między dwoma przebiegami, sekundy. |
-| `-StopRunning` | — | Zatrzymaj model, który już nasłuchuje na porcie. |
-| `-Fresh` | — | Zapomnij zakończone przebiegi wybranych buildów i zmierz je ponownie. |
-| `-DryRun` | — | Tylko wypisz wykryte buildy, sprawdź benchmark i konfiguracje, potem zakończ. |
+| `-Root` | `C:\AI` | Installation root. |
+| `-ModelId` | `qwen4-35b-a3b` | Model to test (id of the run config `<build>\<ModelId>.json`). |
+| `-Runs` | `5` | Benchmark runs per version. |
+| `-Mode` | `quick` | Benchmark mode passed as `--mode` (`quick` or `full`). |
+| `-Versions` | all | Only these Strata versions, e.g. `-Versions 0.2.33,0.2.36.1`. |
+| `-Port` | `8080` | Server port. |
+| `-Benchmark` | `<Root>\Strata-data\files\strata_benchmark.py` | Path of the benchmark script. |
+| `-ExpectedBenchmark` | `1.4.1` | Benchmark version the script was written for (a different one only gives a warning). |
+| `-ReadyTimeoutMin` | `10` | Minutes to wait for a model to load. |
+| `-Reference` | newest config | Run config used as the template for all versions. |
+| `-WarmupRuns` | `2` | Benchmark runs made right after start and discarded. |
+| `-CooldownSec` | `10` | Pause between two runs, seconds. |
+| `-StopRunning` | — | Stop a model that already listens on the port. |
+| `-Fresh` | — | Forget finished runs of the selected builds and measure them again. |
+| `-DryRun` | — | Only list detected builds, check the benchmark and configs, then exit. |
 
-### Strata (wszystkie buildy)
+### Strata (all builds)
 
 ```powershell
 .\strata-performance-run.ps1
 ```
 
-### Strata (wybrane wersje, tryb full, 3 przebiegi)
+### Strata (selected versions, full mode, 3 runs)
 
 ```powershell
 .\strata-performance-run.ps1 -Versions 0.2.33,0.2.36.1 -Mode full -Runs 3
@@ -152,94 +152,94 @@ Runner wydajności wywołuje tę procedurę `-Runs` razy na build, a następnie 
 .\strata-performance-run.ps1 -DryRun
 ```
 
-### Strata (konkretna konfiguracja referencyjna)
+### Strata (specific reference config)
 
 ```powershell
 .\strata-performance-run.ps1 -Reference C:\AI\Strata-0.2.36.1-avx-cuda-13.0\qwen4-35b-a3b.json
 ```
 
-### Strata (zatrzymanie modelu już uruchomionego na porcie)
+### Strata (stop a model already running on the port)
 
 ```powershell
 .\strata-performance-run.ps1 -StopRunning
 ```
 
-Domyślnym adapterem API używanym przez runner jest adapter Strata z `strata_benchmark.py`. Runner przekazuje do benchmarku `--port`, `--mode` i `--no-publish`; nie przekazuje `--runtime`, `--api-prefix` ani `--model`, ponieważ konfiguracja uruchomienia już opisuje serwer.
+The default API adapter used by the runner is the Strata adapter of `strata_benchmark.py`. The runner passes `--port`, `--mode` and `--no-publish` to the benchmark; it does not pass `--runtime`, `--api-prefix` or `--model`, because the run config already describes the server.
 
-## Czasy silnika i polityka publikacji
+## Engine timings and publication policy
 
-Runner wydajności nigdy nie publikuje. Zawsze wywołuje `strata_benchmark.py` z `--no-publish` i nic nie wysyła do GitHub Issue #1 ani pod żaden inny endpoint. `submission.json` wyprodukowany przez benchmark pozostaje lokalnie w folderze benchmarku.
+The performance runner never publishes. It always calls `strata_benchmark.py` with `--no-publish`, and it does not send anything to GitHub Issue #1 or any other endpoint. The `submission.json` produced by the benchmark is kept locally in the benchmark folder.
 
-Wynik kwalifikuje się do tabeli wydajności tylko wtedy, gdy benchmark zwrócił zarówno wynik decode, jak i prefill dla testu 8K z czasów dostarczonych przez silnik. Runner sprawdza `results.json` pod kątem `score.decode_tps_8k` i `score.prefill_tps_8k`; przebieg bez nich jest traktowany jako nieudany i nie jest liczony.
+A result is eligible for the performance table only when the benchmark returned both decode and prefill scores for the 8K test from engine-provided timings. The runner checks `results.json` for `score.decode_tps_8k` and `score.prefill_tps_8k`; a run without them is treated as failed and is not counted.
 
-Udokumentowane natywne statystyki v1 LM Studio udostępniają obecnie tokeny/s generacji i liczbę tokenów wejściowych, ale nie czas przetwarzania promptu. Benchmark zapisuje więc swoje dostępne dane lokalnie i nie publikuje niekompletnego wyniku rankingu 8K. Runner wydajności nie testuje LM Studio.
+LM Studio's documented native v1 stats currently provide generation tokens/s and input token count, but no prompt-processing duration. The benchmark therefore records its available data locally and does not publish an incomplete 8K ranking result. The performance runner does not test LM Studio.
 
-KoboldCpp, Jan i LocalAI udostępniają API zgodne z OpenAI, ale obecność zgodności z OpenAI nie dowodzi, że ich odpowiedź zawiera rozszerzenie `timings` z llama.cpp. Jeśli wybrane wydanie/backend pomija te pola, przebieg jest zapisywany lokalnie, a publikacja jest odrzucana. Jest to celowe; żaden syntetyczny czas prefill nie jest wnioskowany z TTFT ani całkowitego czasu żądania.
+KoboldCpp, Jan and LocalAI expose OpenAI-compatible APIs, but the presence of OpenAI compatibility does not prove that their response contains llama.cpp's `timings` extension. If the selected release/backend omits those fields, the run is saved locally and publication is rejected. This is intentional; no synthetic prefill timing is inferred from TTFT or total request time.
 
-Magnitude zwraca `timings` w stylu llama.cpp w odpowiedzi chat completion. Gdy te pola są obecne, przebieg kwalifikuje się do publikacji na tych samych zasadach co llama.cpp. Runner wydajności nie testuje Magnitude.
+Magnitude returns llama.cpp-style `timings` in the chat completion reply. When those fields are present, the run is eligible for publication under the same rules as llama.cpp. The performance runner does not test Magnitude.
 
-## Pliki wyjściowe
+## Output files
 
-Każdy przebieg benchmarku tworzy folder z datą i czasem w `<Root>\Strata-data\files\benchmark-results\`, zawierający:
+Each benchmark run creates a timestamped directory under `<Root>\Strata-data\files\benchmark-results\`, containing:
 
-- `results.json` — kompletny wynik i próbki per-run;
-- `submission.json` — kompaktowy payload schematu 2 do publikacji na GitHub;
-- `report.md` — czytelny raport;
-- `samples.csv` — pomiary per-request.
+- `results.json` — complete result and per-run samples;
+- `submission.json` — compact schema 2 payload for GitHub publication;
+- `report.md` — human-readable report;
+- `samples.csv` — per-request measurements.
 
-Wspólny `history.csv` jest dopisywany w katalogu wyjściowym. Raport zawiera tożsamość runtime/API, opcjonalną wartość `cpu_kernels` oraz, gdy podano, SHA-256 pliku modelu.
+A shared `history.csv` is appended in the output directory. The report includes runtime/API identity, the optional `cpu_kernels` value and, when supplied, the model-file SHA-256.
 
-Po zakończeniu wszystkich buildów runner wydajności tworzy:
+After all builds finish, the performance runner produces:
 
-- **`strata-performance.md`** — tabelę wydajności z jednym wierszem na wersję Strata:
+- **`strata-performance.md`** — the performance chart with one row per Strata version:
   - Strata Version, Strata Engine, Driver Version, GPU Runtime (CUDA x.y / ROCm), Decode 8k (t/s), Prefill 8k (t/s).
-  - Wartości to **średnia z przebiegów**; `?` oznacza brak testu lub niekompletny wynik.
-  - Tabela jest sortowana od najnowszej wersji.
-  - Linia modelu zawiera link do repozytorium GGUF, gdy model to `qwen4-35b-a3b` (Qwen4 35B A3B IQ4_XS, kontekst 128K).
-- **`details.csv`** — per wersja: runtime, silnik, sterownik, przebiegi, decode mean/min/max/SD, prefill mean/min/max/SD oraz surowe wartości per-run.
-- **Podsumowanie w konsoli** — ta sama tabela, z kolumną **spread** (decode min–max i względny rozrzut). Rozrzut powyżej 5% jest oznaczany na żółto z komunikatem "high spread, repeat".
+  - Values are the **mean of the runs**; `?` means not tested yet or incomplete.
+  - The table is sorted newest version first.
+  - The model line includes a link to the GGUF repository when the model is `qwen4-35b-a3b` (Qwen4 35B A3B IQ4_XS, 128K context).
+- **`details.csv`** — per version: runtime, engine, driver, runs, decode mean/min/max/SD, prefill mean/min/max/SD, and the raw per-run values.
+- **Console summary** — the same table, with a **spread** column (decode min–max and relative spread). A spread above 5% is flagged in yellow with "high spread, repeat".
 
-Skrypt wypisuje także ścieżkę folderów benchmarku i łączny czas wykonania.
+The script also prints the benchmark folders path and the total time taken.
 
-## Publikacja na GitHub i Apps Script
+## GitHub publication and Apps Script
 
-Runner wydajności nie publikuje. Używa `--no-publish` przy każdym wywołaniu benchmarku, więc `Code_1.1.1.gs` i tabela Issue #1 nie są ruszane.
+The performance runner does not publish. It uses `--no-publish` for every benchmark call, so `Code_1.1.1.gs` and the Issue #1 table are not touched.
 
-Wersja 1.4.1 benchmarku zachowuje **schemat 2** oraz istniejący endpoint i format tabeli w [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1). `Code_1.1.1.gs` nie wymaga zmian dla tej automatyzacji: już akceptuje schemat 2, pola nazwy/wersji silnika i wyniki 8K z czasów silnika.
+Version 1.4.1 of the benchmark retains **schema 2** and the existing endpoint and table format in [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1). `Code_1.1.1.gs` does not need to be changed for this automation: it already accepts schema 2, engine name/version fields and engine-timed 8K scores.
 
-Apps Script nadal odrzuca zgłoszenia oparte tylko na czasie zegarowym lub niekompletne. Dodatkowe pola, takie jak `runtime_api`, `model_sha256`, `api_prefix` i `cpu_kernels`, są zawarte w lokalnych plikach wyników; obecna publiczna tabela ich nie wyświetla.
+The Apps Script continues to reject wall-clock-only or incomplete submissions. Additional fields such as `runtime_api`, `model_sha256`, `api_prefix` and `cpu_kernels` are included in local result files; the current public table does not display them.
 
-## Interpretacja i ograniczenia
+## Interpretation and limitations
 
-To jest **porównanie na poziomie runtime wersji silnika Strata**, a nie czyste porównanie ISA. Różne buildy Strata mogą używać różnych flag kompilatora, kernelów, buildów CUDA/ROCm, szablonów czatu, polityk batchowania, implementacji cache i ustawień domyślnych. Szybszy wynik sam w sobie nie dowodzi, że AVX lub AVX2 spowodowało różnicę.
+This is a **runtime-level comparison of Strata engine versions**, not a pure ISA comparison. Different Strata builds may use different compiler flags, kernels, CUDA/ROCm builds, chat templates, batching policies, cache implementations and default settings. A faster result does not by itself establish that AVX or AVX2 caused the difference.
 
-Dla sensownego porównania utrzymuj stałe, gdzie to możliwe, i zapisuj wszelkie różnice:
+For a meaningful comparison, keep the following constant where possible and record any differences:
 
-- dokładny plik GGUF i SHA-256;
-- CPU, GPU, RAM, OS, sterownik oraz wersje CUDA/ROCm;
-- okno kontekstu, offload GPU i liczba wątków CPU;
-- typy KV-cache, Flash Attention, rozmiary batch i micro-batch;
-- szablon czatu, tekst promptu, ustawienia próbkowania i tryb rozumowania.
+- exact GGUF file and SHA-256;
+- CPU, GPU, RAM, OS, driver and CUDA/ROCm versions;
+- context window, GPU offload and CPU thread count;
+- KV-cache types, Flash Attention, batch and micro-batch sizes;
+- chat template, prompt text, sampling settings and reasoning mode.
 
-Runner wydajności zapisuje w tabeli **wersję silnika** (z `--version`), **sterownik GPU** i **GPU runtime**, ale nie normalizuje różnic w flagach kompilatora, kernelach, buildach CUDA, politykach batchowania ani implementacjach cache. Zgodna liczba `--gpu-layers` nie jest dowodem równoważnego offloadu między runtime'ami; opcja jest tylko metadanymi raportu.
+The performance runner records the **engine version** (from `--version`), the **GPU driver** and the **GPU runtime** in the table, but it does not normalize for differences in compiler flags, kernels, CUDA builds, batching policies or cache implementations. A matching `--gpu-layers` number is not proof of equivalent offload across runtimes; the option is report metadata only.
 
-Przy porównaniu buildów z różnymi celami CUDA (np. `cuda-13.0` vs `cuda-12.8`) zauważ, że runner mapuje `lib_dirs` na pasujący folder toolkitu, gdy istnieje; w przeciwnym razie ostrzega i zostawia biblioteki referencyjne. To różnica metadanych, a nie kontrolowana zmienna.
+When comparing builds with different CUDA targets (for example `cuda-13.0` vs `cuda-12.8`), note that the runner maps `lib_dirs` to the matching toolkit folder when one exists; otherwise it warns and keeps the reference libraries. That is a metadata difference, not a controlled variable.
 
-Zostaw komputer bezczynny podczas działania skryptu — inne obciążenie obniża wyniki.
+Leave the PC idle while the script runs — other load lowers the results.
 
-### Uwagi do porównania AVX vs AVX2
+### AVX vs AVX2 comparison notes
 
-Niższy `STRATA_ISA_FLOOR` tylko pozwala starszemu CPU uruchomić build; nie gwarantuje, że ścieżka AVX1 zostanie wykonana na hoście z AVX2. Silnik nadal może domyślnie wybierać kernely AVX2. Użyj `STRATA_FORCE_ISA=avx`, gdy celem jest faktyczne wykonanie ścieżki AVX1 na CPU z AVX2.
+A lower `STRATA_ISA_FLOOR` only lets an older CPU start the build; it does not guarantee that the AVX1 path is executed on an AVX2-capable host. The engine can still dispatch AVX2 kernels by default. Use `STRATA_FORCE_ISA=avx` when the goal is to actually execute the AVX1 path on an AVX2-capable CPU.
 
-Nie łącz `STRATA_PORTABLE=ON` z `STRATA_ISA_FLOOR=avx`; CMake odrzuca taką kombinację.
+Do not combine `STRATA_PORTABLE=ON` with `STRATA_ISA_FLOOR=avx`; CMake rejects that combination.
 
-Zapisuj rzeczywistą linię `CPU expert kernels: ...` z logu silnika dla każdego przebiegu i przekazuj ją do benchmarku przez `--cpu-kernels`. Przebieg bez tej linii nie może być użyty do twierdzenia o efekcie ISA, bo wykonana ścieżka jest nieznana. Runner wydajności nie przekazuje `--cpu-kernels`; jeśli potrzebujesz tego pola, dodaj je do wywołania benchmarku lub uruchom `strata_benchmark.py` ręcznie.
+Record the actual `CPU expert kernels: ...` line from the engine log for every run and pass it to the benchmark with `--cpu-kernels`. A run without that line cannot be used to claim an ISA effect, because the executed path is unknown. The performance runner does not pass `--cpu-kernels`; if you need that field, add it to the benchmark call or run `strata_benchmark.py` manually.
 
-Dla przebiegów z natywnym packiem użyj `--spec 2` lub wyżej. Natywny pack odrzuca `--spec 0` przed załadowaniem.
+For native pack runs, use `--spec 2` or higher. The native pack rejects `--spec 0` before loading.
 
-API musi osiągnąć gotowość w udokumentowanym oknie czasu; w przeciwnym razie przebieg jest błędem startu, a nie wynikiem przepustowości. Runner wydajności traktuje model, który nie stanie się gotowy w ciągu `-ReadyTimeoutMin`, jako pominiętą wersję i wypisuje ostatnie linie jej logu serwera.
+The API must reach ready within a documented time window; otherwise the run is a startup failure, not a throughput result. The performance runner treats a model that does not become ready within `-ReadyTimeoutMin` as a skipped version and prints the last lines of its server log.
 
-## Odwołania API
+## API references
 
 - [Strata AVX Installer](https://github.com/FirstEverTech/Strata-AVX-Installer)
 - [llama.cpp server API and timing fields](https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md)
@@ -248,9 +248,9 @@ API musi osiągnąć gotowość w udokumentowanym oknie czasu; w przeciwnym razi
 - [KoboldCpp API overview](https://koboldcpp.net/docs/api/overview/)
 - [Jan Local API Server](https://docs.jan.ai/desktop/api-server)
 - [LocalAI API and GGUF backends](https://localai.io/docs/faq/)
-- [Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer) — lokalny serwer inferencji udostępniający API zgodne z OpenAI pod `/inference/v1/`
+- [Magnitude](https://github.com/FirstEverTech/Strata-AVX-Installer) — local inference server exposing an OpenAI-compatible API under `/inference/v1/`
 
 ---
 
-*Autor: Marcin Grygiel / FirstEverTech*  
-*Wersja runnera wydajności: 1.0 (22 grudnia 2026)*
+*Author: Marcin Grygiel / FirstEverTech*  
+*Performance runner version: 1.0 (22 December 2026)*
