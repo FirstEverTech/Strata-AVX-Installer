@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0001
+.VERSION 2026.12.0002
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,75 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0002 - Models kept in models\_other and a failure hint with the log paths.
+               - New Get-OtherModels: scans <Root>\Strata-data\models\_other\<model-id>\ for GGUF
+                 files (shard 1 / shard 2 / PLE / ngram / mmproj, quant from the file name) and lists
+                 the folders that are not installed yet.
+               - Screen 3/7 gains [O] scan _other; -Model also accepts "other". Number ranges
+                 (e.g. 1-8) can be typed at the model prompt. GGUF files placed loose in _other
+                 are grouped by their shard prefix (-0000N-of-) next to the _other\<model-id>\ folders.
+               - The [O] list also shows the models that are already installed (information only);
+                 the model title puts the quantization in brackets, like the database titles.
+               - -Update re-processes the models from _other next to the installed ones.
+               - Local (_other) models: every file is verified, the mmproj is taken from the model
+                 folder, hard-linked from models\_shared, or downloaded into _shared (resumable);
+                 the trunk view and the expert pack are then built like for any other model.
+               - Failed installs print likely causes and the log locations (Show-InstallFailureHint).
+               - Warning when the chosen Strata version is older than 0.2.29
+                 (the GSQ-RCO IQ3_XXS quant needs Strata >= 0.2.29).
+               - Legacy GPU support: NVIDIA Pascal (sm_60/61) and Volta (sm_70).
+               - Screen 2/7 no longer refuses a GPU below sm_75: a Pascal or Volta card is
+                 accepted as a legacy GPU with a warning (the experimental, community-tested
+                 upstream path, STRATA_EXPERIMENTAL_SM60); only cards below sm_52 (Maxwell)
+                 are still refused.
+               - Screen 5/7: a legacy GPU is built with the newest installed CUDA 12.x toolkit
+                 (CUDA 13 dropped sm_60/sm_70, so CUDA 13 cannot build these cards). When no
+                 CUDA 12.x is installed the script explains where to get one (winget only
+                 offers CUDA 13); -CudaVersion on a legacy GPU must be a 12.x version.
+               - Screen 6/7: the engine configure of a legacy GPU gains
+                 -DSTRATA_EXPERIMENTAL_SM60=ON; STRATA_ISA_FLOOR=avx stays, so an AVX-only CPU
+                 plus a Pascal/Volta card builds and runs (the build folder is separate,
+                 Strata-<version>-avx-cuda-12.x, and coexists with an RTX build).
+               - Driver: warning when the driver predates CUDA 12 (Pascal/Volta are supported
+                 up to driver branch R580, the last one for these cards).
+               - The picture reader package is taken from the cuda12 release assets on a
+                 legacy GPU.
+               - -SelfTest reports the compute capability and marks a legacy GPU;
+                 Show-InstallFailureHint mentions the legacy GPU path and prints the real
+                 step-log folder (<build folder>\install-logs) under the chosen install folder.
+               - mmproj / PLE files in a subfolder of a model (e.g. _other\<id>\sub\) are
+                 recognised: roles are matched by file name and -Update scans recursively.
+               - Sizes are formatted and parsed culture-independent (a pl-PL PC no longer reads
+                 "32,0 GB" as 320 GB); "xxx MB" is no longer read as GB.
+               - Tray: the benchmark menu label shows the version read from strata_benchmark.py
+                 (passed through tray.json as benchVersion).
+               - Tray: [IMAGES], [WEB] and [FILES] are clickable toggles: they turn the feature
+                 off or on for all models (the parts are parked in the run config; a running
+                 model is closed and started again with the new settings).
+               - Self test, watchdog, tray improvements and install polish:
+               - -SelfTest: checks the CPU (AVX), the NVIDIA driver, the CUDA toolkits, the disk
+                 space and the install folder, saves a report to the desktop and exits; nothing
+                 is installed or changed.
+               - The launcher restarts the server automatically after an unexpected stop
+                 (up to 3 starts) and shows a WATCHDOG note.
+               - Tray: the [MODEL] tag is clickable and opens the model's Hugging Face page
+                 (the link from the Model column of the database; models outside the list open
+                 an HF search by the model id). The tray fills in missing links on its own at
+                 startup, so models installed by older versions also get their page;
+               - Tray: the menu header is three lines: "Strata AVX Installer v:<tool>"
+                 (bold), "Based on Strata v<x> - Engine v<y>" (click opens the Strata release)
+                 and "GGUF LLMs Database: <date>" (click opens the database in the repository).
+               - Tray: new [MONITOR] tag shows the CPU / MEM / VRAM use in percent (e.g. "CPU 3% |
+                 MEM 74% | VRAM 90%"); its dot takes the color of the busiest value (< 50 % green,
+                 < 80 % amber, >= 80 % red); click opens the Task Manager.
+               - Tray: new [SPEED] tag shows the engine speed as "Dec: x t/s | Pre: y t/s";
+                 its dot is green from 100 t/s decode, amber from 50 t/s, red below that
+                 (white when no model is loaded); a click opens the Strata monitor page.
+               - Kept models of the previous tray manifest are re-pointed to the new build folder,
+                 so they survive the deletion of the previous one during -Update.
+               - After every model a smoke test verifies that all paths in the run config exist.
+               - Unfinished downloads (.part files) in the shared folder can be deleted on request.
+               - Warning when a context above 768K is chosen on a PC with less than 48 GB of RAM.
 v2026.12.0001 - First release.
                - Model database loaded from data/gguf-llms-latest.md (add models without updating the script).
                - Universal Intel style screens, self-hash verification and credits screen.
@@ -102,6 +171,10 @@ v2026.12.0001 - First release.
     kept, port and context come from the existing run configs). Asks at the end whether to delete the
     previous build folder(s). Used by "Update Strata AVX" in the tray menu.
 
+.PARAMETER SelfTest
+    v2026.12.0002: Run the self test: check the CPU, the GPU driver, the CUDA toolkits, the disk
+    space and the install folder, save a report to the desktop and exit. Nothing is changed.
+
 .PARAMETER NoTray
     Do not create the notification-area (tray) menu and do not start it.
 
@@ -147,7 +220,8 @@ param(
     [switch]$Auto,
     [switch]$Quiet,
     [switch]$SkipVerify,
-    [switch]$Update
+    [switch]$Update,
+    [switch]$SelfTest # v2026.12.0002: report the PC state and exit, change nothing
 )
 # inside functions $PSBoundParameters is the function's own, so keep the script's
 $script:BoundParams = $PSBoundParameters
@@ -167,7 +241,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0001"
+$ScriptVersion = "2026.12.0002" # legacy GPU (Pascal/Volta) support and audit fixes
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -176,7 +250,8 @@ $DisplayVersion = $ScriptVersion
 # =============================================
 $repoBase      = "https://github.com/FirstEverTech/Strata-AVX-Installer"
 $githubBaseUrl = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/"
-$modelDbUrl    = $githubBaseUrl + "gguf-llms-latest.md"
+$modelDbUrl    = $githubBaseUrl + "gguf-llms-latest.md" # v2026.12.0002: also read for its "Latest Update =" date
+$dbDate        = ''
 $creditsUrl    = $githubBaseUrl + "strata-avx-message.txt"
 $benchmarkUrl  = $githubBaseUrl + "strata_benchmark.py"
 $verFileUrl    = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-avx-installer.ver"
@@ -199,6 +274,60 @@ $script:ScriptStartTime    = Get-Date
 $script:Reinstall = $false
 # set when the model chooser gets [S] skip: Strata AVX is prepared without any model
 $script:SkipModels = $false
+# v2026.12.0002 (R7): the model and stage being installed, for Show-InstallFailureHint in the main catch block
+$script:InstallStage   = ''
+$script:InstallModelId = ''
+# v2026.12.0002: legacy GPU (Pascal sm_60/61, Volta sm_70) - the engine is then built with
+# STRATA_EXPERIMENTAL_SM60=ON and a CUDA 12.x toolkit (CUDA 13 dropped these architectures)
+$script:LegacyGpu = $false
+# =============================================
+
+# =============================================
+# SELF-TEST (-SelfTest): v2026.12.0002 - checks this PC and the install, changes nothing
+# =============================================
+if ($SelfTest) {
+    if (-not ('SelfCheck.K32' -as [type])) { Add-Type -Namespace SelfCheck -Name K32 -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool IsProcessorFeaturePresent(uint f);' }
+    $lines = @()
+    $lines += 'Strata AVX Installer ' + $ScriptVersion + ' - SELF TEST (' + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss') + ')'
+    $lines += ''
+    $osBuild = [Environment]::OSVersion.Version.Build
+    $lines += ('Windows build: ' + $osBuild + $(if ([int]$osBuild -lt 17763) { ' (WARNING: older than 1809, TLS 1.2 may not work properly)' } else { ' (ok)' }))
+    $avx = [SelfCheck.K32]::IsProcessorFeaturePresent(39); $avx2 = [SelfCheck.K32]::IsProcessorFeaturePresent(40)
+    $lines += ('CPU: AVX=' + $avx + '  AVX2=' + $avx2 + $(if (-not $avx) { ' (WARNING: the engine needs at least AVX)' } else { '' }))
+    $smiCmd = Get-Command nvidia-smi -ErrorAction SilentlyContinue
+    if ($smiCmd) {
+        $gpuInfo = (& $smiCmd.Source '--query-gpu=name,driver_version,compute_cap' '--format=csv,noheader' | Select-Object -First 1) # v2026.12.0002: compute_cap added
+        $lines += ('NVIDIA driver: ' + $gpuInfo)
+        if ($gpuInfo -match '(?<cc>\d+\.\d+)\s*$') { # v2026.12.0002: the compute capability decides the GPU path
+            $ccInt = [int]([double]$Matches['cc'] * 10)
+            $ccText = $Matches['cc'] -replace '\.', ''
+            if ($ccInt -lt 52) { $lines += ('GPU: sm_' + $ccText + ' (WARNING: older than Maxwell sm_52, the engine cannot run on it)') }
+            elseif ($ccInt -lt 75) { $lines += ('GPU: sm_' + $ccText + ' (legacy GPU: built with the experimental STRATA_EXPERIMENTAL_SM60 path and a CUDA 12.x toolkit)') }
+        }
+    }
+    else { $lines += 'NVIDIA driver: NOT FOUND (WARNING: install the current driver)' }
+    $cudaBase = Join-Path $env:ProgramFiles 'NVIDIA GPU Computing Toolkit\CUDA'
+    $cudas = @(if (Test-Path -LiteralPath $cudaBase) { Get-ChildItem -LiteralPath $cudaBase -Directory | ForEach-Object { $_.Name } })
+    $lines += ('CUDA toolkits: ' + $(if ($cudas.Count) { $cudas -join ', ' } else { 'none (WARNING)' }))
+    try { $free = [math]::Round((Get-PSDrive -Name (Split-Path $Root -Qualifier).TrimEnd(':')).Free / 1GB); $lines += ('Free space on ' + (Split-Path $Root -Qualifier) + ': ' + $free + ' GB') } catch { $lines += 'Free space: could not be read' }
+    $stModels = Join-Path $Root 'Strata-data\models'
+    if (Test-Path -LiteralPath $stModels) {
+        $mdl = @(Get-ChildItem -LiteralPath $stModels -Directory | Where-Object { $_.Name -notlike '_*' } | ForEach-Object { $_.Name })
+        $lines += ('Model folders: ' + $(if ($mdl.Count) { $mdl -join ', ' } else { 'none' }))
+    } else { $lines += 'Model folders: no Strata-data folder yet' }
+    $builds = @(Get-ChildItem -LiteralPath $Root -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    $lines += ('Build folders: ' + $(if ($builds.Count) { $builds -join ', ' } else { 'none' }))
+    $lines += ''
+    $lines += 'Nothing was changed. This report can be sent for support.'
+    foreach ($l in $lines) { Write-Host $l }
+    try {
+        $outFile = Join-Path ([Environment]::GetFolderPath('Desktop')) ('strata-selftest-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.txt')
+        $lines | Set-Content -LiteralPath $outFile -Encoding UTF8
+        Write-Host ''
+        Write-Host ('Report saved to: ' + $outFile) -ForegroundColor Green
+    } catch { }
+    exit 0
+}
 # =============================================
 
 # =============================================
@@ -211,7 +340,7 @@ if ($Quiet) {
         $v = (Get-Variable -Name $sw -ValueOnly)
         if ($null -ne $v -and $v.ToString() -ne '') { $newArgs += "-$sw `"$v`"" }
     }
-    foreach ($sw in 'Rebuild', 'NoShortcuts', 'NoTray', 'KeepOfficialLaunchers', 'Force', 'Yes', 'SkipVerify', 'Update') {
+    foreach ($sw in 'Rebuild', 'NoShortcuts', 'NoTray', 'KeepOfficialLaunchers', 'Force', 'Yes', 'SkipVerify', 'Update', 'SelfTest') { # v2026.12.0002: pass -SelfTest through the relaunch
         if (Get-Variable -Name $sw -ValueOnly) { $newArgs += "-$sw" }
     }
     if ($DebugMode) { $newArgs += '-Debug' }
@@ -314,6 +443,17 @@ function Compare-ToolVersions {
         $v2 = [version]($Version2 -replace '[^0-9.]', '')
         return $v1.CompareTo($v2)
     } catch { return 0 }
+}
+
+function Test-StrataVersionSupport { # v2026.12.0002: R8 new function
+    # v2026.12.0002 (R8): warn when the chosen Strata version is too old for the GSQ-RCO IQ3_XXS quant
+    if ($StrataVersion -eq 'latest') { return }
+    try {
+        $v = [version]($StrataVersion -replace '[^0-9.]', '')
+        if ($v -lt [version]'0.2.29') {
+            Write-Status warn 'Strata' ('Version {0} is older than 0.2.29: the GSQ-RCO IQ3_XXS quant needs Strata >= 0.2.29' -f $v)
+        }
+    } catch { }
 }
 
 # =============================================
@@ -447,6 +587,31 @@ function Write-StatusParts {
     Write-Host ''
     if ($Kind -in @('warn', 'fail')) { Write-Log (($Parts | ForEach-Object { $_.T }) -join '') -Type $(if ($Kind -eq 'fail') { "ERROR" } else { "WARN" }) }
 }
+function Show-InstallFailureHint { # v2026.12.0002: R7 new function
+    # v2026.12.0002 (R7): what usually goes wrong and where the logs are, after a failed install
+    param([string]$Stage = '', [string]$ModelId = '', [string]$ErrorText = '')
+    Clear-Live
+    Write-Host ''
+    Write-Host '  Installation failed.' -ForegroundColor Red
+    if ($Stage) { Write-Host ('  Stage: ' + $Stage) -ForegroundColor Yellow }
+    if ($ModelId) { Write-Host ('  Model: ' + $ModelId) -ForegroundColor Yellow }
+    if ($ErrorText) { Write-Host ('  Error: ' + $ErrorText) -ForegroundColor Yellow }
+    Write-Host ''
+    Write-Host '  Likely causes:' -ForegroundColor Gray
+    Write-Host '   - incomplete model files (shard 1 and shard 2 / PLE required)' -ForegroundColor DarkGray
+    Write-Host '   - ambiguous file names (two large .gguf without -0000N-of-)' -ForegroundColor DarkGray
+    Write-Host '   - unsupported quantization or architecture (GSQ-RCO IQ3_XXS needs Strata >= 0.2.29)' -ForegroundColor DarkGray
+    Write-Host '   - missing mmproj that could not be downloaded into _shared' -ForegroundColor DarkGray
+    Write-Host '   - interrupted download (rerun resumes)' -ForegroundColor DarkGray
+    Write-Host '   - legacy GPU (Pascal/Volta): needs a CUDA 12.x toolkit; the SM60 build flag is added automatically' -ForegroundColor DarkGray # v2026.12.0002
+    Write-Host ''
+    Write-Host ('  Installer log: ' + $logFile) -ForegroundColor Gray
+    # v2026.12.0002: the folder chosen on screen 2/7 lives in $script:AnsweredRoot ($Root stays the parameter value);
+    # the step logs are in the install-logs folder of the build directory
+    $hintRoot = if ($script:AnsweredRoot) { [string]$script:AnsweredRoot } else { $Root }
+    Write-Host ('  Step logs:    ' + (Join-Path $hintRoot 'Strata-<version>-avx-cuda-<cuda>\install-logs')) -ForegroundColor Gray
+    Write-Host '                (the trunk, pack and build logs of the failed run)' -ForegroundColor DarkGray
+}
 function Write-Note([string]$Text, [string]$Color = 'DarkGray') {
     Clear-Live
     $indent = ' ' * 25
@@ -463,8 +628,17 @@ function Write-Note([string]$Text, [string]$Color = 'DarkGray') {
     if ($line) { Write-Host ($indent + $line) -ForegroundColor $Color }
 }
 function Format-Size([double]$Bytes) {
-    if ($Bytes -ge 1e9) { return ('{0:N1} GB' -f ($Bytes / 1e9)) }
-    return ('{0:N0} MB' -f ($Bytes / 1e6))
+    # v2026.12.0002: invariant culture (the -f operator follows the PC's culture: pl-PL gave "32,0 GB")
+    $inv = [Globalization.CultureInfo]::InvariantCulture
+    if ($Bytes -ge 1e9) { return ([string]::Format($inv, '{0:F1} GB', ($Bytes / 1e9))) }
+    return ([string]::Format($inv, '{0:F0} MB', ($Bytes / 1e6)))
+}
+function ConvertTo-Gb([string]$Text) {
+    # v2026.12.0002: "32.0 GB" / "800 MB" / "1.2 TB" -> GB (1 GB = 1e9 bytes, like Format-Size); no unit = GB
+    $m = [regex]::Match([string]$Text, '(?i)(\d[\d.,]*)\s*(TB|GB|MB|KB)?')
+    if (-not $m.Success) { return 0.0 }
+    $n = [double]::Parse(($m.Groups[1].Value -replace ',', ''), [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture)
+    switch ($m.Groups[2].Value.ToUpper()) { 'TB' { return $n * 1000 } 'MB' { return $n / 1000 } 'KB' { return $n / 1000000 } default { return $n } }
 }
 function Wait-Screen {
     if ($Auto -or $Quiet) { return }
@@ -736,11 +910,12 @@ function Get-ModelDatabase {
             if (-not $filesById.ContainsKey($currentId)) { $filesById[$currentId] = @() }
             $filesById[$currentId] += $matches[1]
         }
-        if ($line -match '^\|\s*(\d+)\s*\|\s*\[(?<title>[^\]]+)\]\([^)]*\)\s*\|\s*(?<id>[A-Za-z0-9._-]+)\s*\|\s*(?<quant>[^|]+?)\s*\|\s*(?<size>[^|]+?)\s*\|\s*(?<params>[^|]+?)\s*\|\s*(?<ctx>[^|]+?)\s*\|\s*\[(?<pub>[^\]]+)\]\([^)]*\)\s*\|\s*(?<files>[^|]+?)\s*\|\s*(?<date>[^|]+?)\s*\|') {
+        if ($line -match '^\|\s*(\d+)\s*\|\s*\[(?<title>[^\]]+)\]\((?<site>[^)]+)\)\s*\|\s*(?<id>[A-Za-z0-9._-]+)\s*\|\s*(?<quant>[^|]+?)\s*\|\s*(?<size>[^|]+?)\s*\|\s*(?<params>[^|]+?)\s*\|\s*(?<ctx>[^|]+?)\s*\|\s*\[(?<pub>[^\]]+)\]\([^)]*\)\s*\|\s*(?<files>[^|]+?)\s*\|\s*(?<date>[^|]+?)\s*\|') { # v2026.12.0002: the Model column carries the Hugging Face page link
             $id = $matches['id']
             $tableRows[$id] = [pscustomobject]@{
                 No        = [int]$matches[1]
                 Title     = $matches['title'].Trim()
+                Site      = $matches['site'].Trim() # v2026.12.0002: the model's Hugging Face page, straight from the database
                 Id        = $id
                 Quant     = $matches['quant'].Trim()
                 Size      = $matches['size'].Trim()
@@ -763,12 +938,12 @@ function Get-ModelDatabase {
 
 function Get-BuiltInModelDatabase {
     return @(
-        [pscustomobject]@{ No = 1; Title = 'Qwen4 35B-A3B (IQ4_XS)'; Id = 'qwen4-35b-a3b'; Quant = 'UD-IQ4_XS'; Size = '32.0 GB'; Params = '35B (3B active)'; Context = '262K'; Publisher = 'unsloth'; Date = '';
+        [pscustomobject]@{ No = 1; Title = 'Qwen4 35B-A3B (IQ4_XS)'; Site = 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF'; Id = 'qwen4-35b-a3b'; Quant = 'UD-IQ4_XS'; Size = '32.0 GB'; Params = '35B (3B active)'; Context = '262K'; Publisher = 'unsloth'; Date = ''; # v2026.12.0002: Site for the offline fallback
             Files = @(
                 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf',
                 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf',
                 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-BF16.gguf') },
-        [pscustomobject]@{ No = 2; Title = 'Qwen4 35B-A3B Abliterated (IQ4_XS)'; Id = 'qwen4-35b-a3b-abliterated'; Quant = 'UD-IQ4_XS'; Size = '32.0 GB'; Params = '35B (3B active)'; Context = '262K'; Publisher = 'SC117'; Date = '';
+        [pscustomobject]@{ No = 2; Title = 'Qwen4 35B-A3B Abliterated (IQ4_XS)'; Site = 'https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF'; Id = 'qwen4-35b-a3b-abliterated'; Quant = 'UD-IQ4_XS'; Size = '32.0 GB'; Params = '35B (3B active)'; Context = '262K'; Publisher = 'SC117'; Date = ''; # v2026.12.0002: Site for the offline fallback
             Files = @(
                 'https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF/resolve/main/UD-IQ4_XS/Qwen4-35B-A3B-abliterated-UD-IQ4_XS-00001-of-00002.gguf',
                 'https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/main/UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf',
@@ -782,6 +957,116 @@ function Test-ModelInstalled {
     $trunk = Join-Path $RootDir ('Strata-data\models\' + $Id + '\trunk40-' + $Id + '.gguf')
     $pack  = Join-Path $RootDir ('Strata-data\packs\' + $Id + '\native_experts.txt')
     return (Test-Path -LiteralPath $trunk) -and (Test-Path -LiteralPath $pack)
+}
+
+function New-OtherModelObject { # v2026.12.0002: R2 (helper of Get-OtherModels: builds the model object)
+    # v2026.12.0002 (R2): role mapping and the object shape; $null when there is no usable trunk file
+    param([string]$Id, [string]$FolderName, [string]$SourceRoot, $Ggufs, $SourceFiles, [string]$SharedDir)
+    # shard 1 (trunk): the -00001-of- file, else the largest non-mmproj, non-ngram file; no candidate: skip
+    $shard1 = $Ggufs | Where-Object { $_.Name -match '-00001-of-\d+\.gguf$' } | Select-Object -First 1
+    if (-not $shard1) {
+        $shard1 = $Ggufs | Where-Object { ($_.Name -notmatch '^mmproj') -and ($_.Name -notmatch '(?i)ngram') } |
+            Sort-Object Length -Descending | Select-Object -First 1
+    }
+    if (-not $shard1) { return $null }
+    # shard 2 (PLE); the ngram file is the fallback, only when there is no -00002-of- file
+    $shard2 = $Ggufs | Where-Object { $_.Name -match '-00002-of-\d+\.gguf$' } | Select-Object -First 1
+    $pleFile = $shard2
+    if (-not $pleFile) { $pleFile = $Ggufs | Where-Object { $_.Name -match '(?i)ngram' } | Select-Object -First 1 }
+    # PleName is RELATIVE to the model folder (e.g. 'ngram\foo.gguf'); the install path (R6)
+    # lists _other files with relative names, so the existing PleName match keeps working
+    $pleName = ''
+    if ($pleFile) { $pleName = $pleFile.FullName.Substring($SourceRoot.Length).TrimStart('\') }
+    # mmproj: in the model folder, else in models\_shared, else it will be downloaded into _shared (R6)
+    $mmprojPath = ''; $mmprojSource = ''; $needsMmproj = $false
+    $mmproj = $Ggufs | Where-Object { $_.Name -match '^mmproj' } | Select-Object -First 1
+    if ($mmproj) { $mmprojPath = $mmproj.FullName; $mmprojSource = 'model' }
+    else {
+        $sharedMm = @(Get-ChildItem -LiteralPath $sharedDir -Filter 'mmproj*.gguf' -File -ErrorAction SilentlyContinue) | Select-Object -First 1
+        if ($sharedMm) { $mmprojPath = $sharedMm.FullName; $mmprojSource = 'shared' }
+        else { $needsMmproj = $true }
+    }
+    # quantization from the shard 1 file name, else 'custom'
+    $quant = 'custom'
+    $qm = [regex]::Match($shard1.Name, '(?i)((?:UD-)?(?:IQ|Q)\d[A-Z0-9_]*?(?:_[A-Z0-9]+)*)')
+    if ($qm.Success) { $quant = $qm.Value }
+    # title: the folder name with runs of - and _ replaced by spaces, trimmed; the quantization
+    # suffix is moved into brackets, like the database titles: "Qwen4 35B A3B GSQ RCO (IQ3_XXS)"
+    $title = ($FolderName -replace '[-_]+', ' ').Trim()
+    $tqm = [regex]::Match($FolderName, '(?i)((?:UD-)?(?:IQ|Q)\d[A-Z0-9_]*?(?:_[A-Z0-9]+)*)')
+    if ($tqm.Success) {
+        $stripped = (($FolderName -replace [regex]::Escape($tqm.Value), '') -replace '[-_]+', ' ').Trim(' -') # v2026.12.0002: quant moves to brackets
+        if ($stripped) { $title = $stripped + ' (' + $quant + ')' }
+    }
+    $sizeBytes = [int64](($Ggufs | Measure-Object -Property Length -Sum).Sum)
+    return [pscustomobject]@{
+        No = 0; Title = $title; Id = $Id; Quant = $quant; Tag = ''
+        Size = (Format-Size ([double]$sizeBytes)); Params = 'n/a'; Context = 'n/a'; Publisher = ''; Date = ''; Files = @()
+        Local = $true
+        PleName = $pleName
+        MmprojName = $(if ($mmprojPath) { Split-Path $mmprojPath -Leaf } else { '' })
+        MaxContext = ''
+        Port = 0
+        MmprojPath = $mmprojPath      # v2026.12.0002: R2 absolute path of the mmproj file
+        MmprojSource = $mmprojSource  # v2026.12.0002: R2 'model' | 'shared' | ''
+        NeedsMmproj = $needsMmproj    # v2026.12.0002: R2 true = the install path downloads the default mmproj into _shared
+        SourceFiles = @($SourceFiles) # v2026.12.0002: the files in _other (@{ Path; Name }); the install path stages them into the model folder (R6)
+    }
+}
+
+function Get-OtherModels { # v2026.12.0002: R2 new function
+    # v2026.12.0002 (R2): models found in <Root>\Strata-data\models\_other that are not installed
+    # yet: the model folders (_other\<model-id>\) and the GGUF files placed loose in _other (the
+    # shards of one model share the prefix in front of -0000N-of-). The object carries exactly the
+    # fields Get-InstalledModels returns, plus MmprojPath / MmprojSource / NeedsMmproj / SourceFiles.
+    param([Parameter(Mandatory)][string]$RootDir, [switch]$IncludeInstalled) # v2026.12.0002: the [O] list may show installed models (information only)
+    $otherRoot = Join-Path $RootDir 'Strata-data\models\_other'
+    if (-not (Test-Path -LiteralPath $otherRoot)) { return @() }
+    $sharedDir = Join-Path $RootDir 'Strata-data\models\_shared'
+    $result = @()
+    foreach ($d in @(Get-ChildItem -LiteralPath $otherRoot -Directory | Sort-Object Name)) {
+        $id = $d.Name
+        $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $id
+        if ($isInstalled -and -not $IncludeInstalled) { continue } # v2026.12.0002: R2 skip installed folders
+        $ggufs = @(Get-ChildItem -LiteralPath $d.FullName -Recurse -Filter '*.gguf' -File |
+            Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name)
+        if ($ggufs.Count -eq 0) { continue }
+        $sourceFiles = @($ggufs | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Name = $_.FullName.Substring($d.FullName.Length).TrimStart('\') } })
+        $obj = New-OtherModelObject -Id $id -FolderName $d.Name -SourceRoot $d.FullName -Ggufs $ggufs -SourceFiles $sourceFiles -SharedDir $sharedDir
+        if ($obj) { if ($isInstalled) { $obj | Add-Member -NotePropertyName Installed -NotePropertyValue $true -Force }; $result += ,$obj }
+    }
+    # v2026.12.0002: GGUF files placed loose directly in _other - the shards of one model share the
+    # prefix in front of -0000N-of- (e.g. Model-X-IQ3_XXS-00001-of-00002.gguf and ...-00002-of-...)
+    $loose = @(Get-ChildItem -LiteralPath $otherRoot -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name)
+    $groups = [ordered]@{}
+    $attached = @()
+    foreach ($f in $loose) {
+        if ($f.Name -match '^(.+)-0000\d+-of-\d+\.gguf$') {
+            $key = $Matches[1]
+            if (-not $groups.Contains($key)) { $groups[$key] = @() }
+            $groups[$key] += $f
+        } else {
+            $attached += $f # mmproj / ngram / other sidecars: attached to the only group below, if there is one
+        }
+    }
+    if ($attached.Count -gt 0) {
+        if ($groups.Count -eq 1) {
+            $onlyKey = @($groups.Keys)[0]
+            $groups[$onlyKey] = @($groups[$onlyKey]) + $attached
+        } else {
+            foreach ($f in $attached) { Write-Status warn '_other' ('"{0}" is not a shard file; put it into an _other\<model-id>\ folder - skipped' -f $f.Name) }
+        }
+    }
+    foreach ($key in @($groups.Keys)) {
+        $id = $key
+        $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $id
+        if ($isInstalled -and -not $IncludeInstalled) { continue }
+        $ggufs = @($groups[$key])
+        $sourceFiles = @($ggufs | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Name = $_.Name } })
+        $obj = New-OtherModelObject -Id $id -FolderName $id -SourceRoot $otherRoot -Ggufs $ggufs -SourceFiles $sourceFiles -SharedDir $sharedDir
+        if ($obj) { if ($isInstalled) { $obj | Add-Member -NotePropertyName Installed -NotePropertyValue $true -Force }; $result += ,$obj }
+    }
+    return @($result)
 }
 
 function Set-AllModelsContext {
@@ -906,7 +1191,10 @@ function Resolve-ModelSelection {
             $valid = $true
             # Write-Host + ReadLine (instead of Read-Host) so the line ends in exactly one colon:
             # some hosts append their own prompt punctuation to Read-Host, giving "all::"
-            Write-Host '  Model no(s) (with commas), [A] all, [R] reinstall, [S] skip the models:' -ForegroundColor Cyan -NoNewline
+            # v2026.12.0002: the prompt is split over two short lines so it never wraps;
+            # only the last line ends with the colon and swallows the typed answer
+            Write-Host '  Model numbers (1, 2, 5 or 1-8), [A] all models, [O] scan _other folder,' -ForegroundColor Cyan # v2026.12.0002
+            Write-Host '  [R] reinstall all installed models, [S] skip the models:' -ForegroundColor Cyan -NoNewline # v2026.12.0002
             $line = [Console]::ReadLine()
             if ($null -eq $line) { throw 'No input available (the console is closed or redirected). Use -Model to select the models.' }
             $answer = ([string]$line).Trim()
@@ -914,7 +1202,8 @@ function Resolve-ModelSelection {
             $reinstallPick = $false
             if ([string]::IsNullOrWhiteSpace($answer)) {
                 # no default: an empty answer is not a choice
-                Write-Host '  Type a number, several numbers separated by commas, A, R or S.' -ForegroundColor Red
+                Write-Host '  Type numbers (e.g. 1, 2, 5 or a range like 1-8), A, O, R or S.' -ForegroundColor Red # v2026.12.0002
+                Write-Host '' # v2026.12.0002: blank line before the prompt appears again
                 continue
             }
             if ($answer -match '^(skip|s)$') {
@@ -924,6 +1213,51 @@ function Resolve-ModelSelection {
                 Write-Host ''
                 Write-Host '  No models now: only Strata AVX (engine, tools, tray menu) is prepared.' -ForegroundColor Yellow
                 Write-Host '  Add models later: run this installer again or use "Configure Strata AVX" in the tray menu.' -ForegroundColor Yellow
+            } elseif ($answer -match '^(other|_other|o)$') { # v2026.12.0002: R3 new [O] option
+                # v2026.12.0002 (R3): scan models\_other - model folders that are already on disk
+                # v2026.12.0002: models that are already installed are listed for information only
+                $allOthers = @(Get-OtherModels -RootDir $Root -IncludeInstalled)
+                $otherModels = @($allOthers | Where-Object { -not ($_.PSObject.Properties['Installed'] -and $_.Installed) })
+                foreach ($io in @($allOthers | Where-Object { $_.PSObject.Properties['Installed'] -and $_.Installed })) {
+                    Write-Host ('  Already installed: ' + $io.Title) -ForegroundColor DarkGray # v2026.12.0002: the trailing note is dropped
+                }
+                if ($otherModels.Count -eq 0) {
+                    if (@($allOthers).Count -gt 0) {
+                        Write-Host '  Nothing new to install from _other: everything has been installed.' -ForegroundColor Yellow # v2026.12.0002: shorter wording
+                        Write-Host '' # v2026.12.0002: one blank line before the prompt appears again
+                    } else {
+                        Write-Host '  No usable models found in Strata-data\models\_other (model folders or -0000N-of- shard files).' -ForegroundColor Red
+                    }
+                    continue
+                }
+                Write-Host ''
+                Write-Host '  Models in _other (already on disk, no download):' -ForegroundColor Yellow
+                for ($i = 0; $i -lt $otherModels.Count; $i++) {
+                    $om = $otherModels[$i]
+                    Write-Host ('  [{0}] {1}  ({2}, {3})' -f ($i + 1), $om.Title, $om.Quant, $om.Size) -ForegroundColor White
+                    # v2026.12.0002: PLE and mmproj on their own lines, one fact per line
+                    if ($om.PleName) { Write-Host ('      PLE: ' + $om.PleName) -ForegroundColor DarkGray }
+                    if ($om.MmprojPath) { Write-Host ('      mmproj: ' + (Split-Path $om.MmprojPath -Leaf) + ' (' + $om.MmprojSource + ')') -ForegroundColor DarkGray }
+                    elseif ($om.NeedsMmproj) { Write-Host '      will download mmproj into _shared' -ForegroundColor DarkGray }
+                }
+                Write-Host ''
+                Write-Host '  Number(s) to install, [A] for all from _other:' -ForegroundColor Cyan -NoNewline
+                $otherLine = [Console]::ReadLine()
+                if ($null -eq $otherLine) { throw 'No input available (the console is closed or redirected). Use -Model other to select the models.' }
+                $otherAnswer = ([string]$otherLine).Trim()
+                if ($otherAnswer -match '^(all|a|\*)$') {
+                    $selected = $otherModels
+                } else {
+                    $valid = $true; $selected = @()
+                    foreach ($token in ($otherAnswer -split '[,;]')) {
+                        $token = $token.Trim()
+                        if (-not $token) { continue }
+                        if ($token -match '^\d+$' -and [int]$token -ge 1 -and [int]$token -le $otherModels.Count) { $selected += $otherModels[[int]$token - 1] }
+                        else { $valid = $false; break }
+                    }
+                    if (-not $valid -or $selected.Count -eq 0) { Write-Host '  Invalid selection.' -ForegroundColor Red; continue }
+                }
+                $reinstallPick = $true # v2026.12.0002: R3 the files are on disk, the free-space check is skipped
             } elseif ($answer -match '^(all|a|\*)$') {
                 $selected = $Models
             } elseif ($answer -match '^(r|reinstall)$') {
@@ -945,19 +1279,30 @@ function Resolve-ModelSelection {
                 foreach ($token in ($answer -split '[,;]')) {
                     $token = $token.Trim()
                     if (-not $token) { continue }
+                    # v2026.12.0002: a range like 1-8 selects every model with a number in between
+                    if ($token -match '^(\d+)\s*-\s*(\d+)$') {
+                        $from = [int]$Matches[1]; $to = [int]$Matches[2]
+                        if ($from -gt $to) { $t = $from; $from = $to; $to = $t }
+                        foreach ($n in $from..$to) {
+                            $hit = $Models | Where-Object { $_.No.ToString() -eq [string]$n } | Select-Object -First 1
+                            if ($hit) { $selected += $hit }
+                        }
+                        continue
+                    }
                     $hit = $Models | Where-Object { ($_.No.ToString() -eq $token) -or ($_.Id -ieq $token) }
                     if ($hit) { $selected += $hit } else { $valid = $false; break }
                 }
             }
             if (-not $valid -or ($selected.Count -eq 0 -and -not $skipModels)) {
-                Write-Host '  Invalid selection. Type a number from the list, several numbers separated by commas, A, R or S.' -ForegroundColor Red
+                Write-Host '  Invalid selection. Type numbers (1, 2, 5 or 1-8), A, O, R or S.' -ForegroundColor Red # v2026.12.0002
+                Write-Host '' # v2026.12.0002: blank line before the prompt appears again
                 continue
             }
             # free space for what was chosen: 18 GB for CUDA and the engine plus the downloads
             # (a reinstall only re-verifies the files that are on disk)
             if ($FreeGb -ge 0 -and -not $Force) {
                 $sum = 0.0
-                if (-not $reinstallPick) { foreach ($sm in $selected) { $sum += [double]($sm.Size -replace '[^\d.]', '') } }
+                if (-not $reinstallPick) { foreach ($sm in $selected) { $sum += (ConvertTo-Gb $sm.Size) } } # v2026.12.0002: invariant parser, unit aware
                 $need = 18 + $sum
                 if ($need -gt $FreeGb) {
                     Write-Host ''
@@ -972,11 +1317,17 @@ function Resolve-ModelSelection {
             if ($skipModels) { $script:SkipModels = $true }
             break
         }
-        return @($selected | Sort-Object No -Unique)
+        return @($selected | Sort-Object No, Id -Unique) # v2026.12.0002: R3 _other models share No = 0, Id keeps them apart
     }
     # -Model parameter
     $selected = @()
     if ($Selector -match '^(all|both|\*)$') { return $Models }
+    # v2026.12.0002 (R4): -Model other installs the model folders found in models\_other
+    if ($Selector -match '^(other|_other)$') {
+        $otherModels = @(Get-OtherModels -RootDir $Root)
+        if ($otherModels.Count -eq 0) { throw "No usable models found in $Root\Strata-data\models\_other (model folders or -0000N-of- shard files)." }
+        return $otherModels
+    }
     foreach ($token in ($Selector -split '[,;]')) {
         $token = $token.Trim()
         if (-not $token) { continue }
@@ -1017,7 +1368,7 @@ function Resolve-CustomModel {
     $slug = ((($repo + $(if ($folder) { '-' + $folder } else { '' }))) -replace '[^A-Za-z0-9._-]+', '-').Trim('-').ToLower()
     return [pscustomobject]@{
         No = 0; Title = ($repo + $(if ($folder) { (' / ' + $folder) } else { '' })); Id = ('hf-' + $slug)
-        Quant = 'custom'; Size = ('{0:N1} GB' -f ($totalBytes / 1e9)); Params = 'n/a'; Context = 'n/a'
+        Quant = 'custom'; Size = (Format-Size ([double]$totalBytes)); Params = 'n/a'; Context = 'n/a'
         Publisher = ($repo.Split('/')[0]); Date = ''
         Files = @($ggufs | ForEach-Object { "https://huggingface.co/$repo/resolve/main/$($_.path)" })
     }
@@ -1385,37 +1736,51 @@ public static class StrataJob {
 $ctrlC = $false
 try { [Console]::TreatControlCAsInput = $true; $ctrlC = $true } catch { }
 
-$p = [System.Diagnostics.Process]::Start($psi)
-if ($job -ne [IntPtr]::Zero) { try { [void][StrataJob]::Assign($job, $p.Handle) } catch { } }
-$stopRequested = $false
-try {
-    $pending = $p.StandardOutput.ReadLineAsync()
-    while ($true) {
-        if ($pending.Wait(150)) {
-            $l = $pending.Result
-            if ($null -eq $l) { break }
-            Show-ServerLine $l
-            $pending = $p.StandardOutput.ReadLineAsync()
+# v2026.12.0002: watchdog - after an unexpected stop the server is started again (up to 3 times)
+$watchdogRestarts = 0
+while ($true) {
+    $p = [System.Diagnostics.Process]::Start($psi)
+    if ($job -ne [IntPtr]::Zero) { try { [void][StrataJob]::Assign($job, $p.Handle) } catch { } }
+    $stopRequested = $false
+    try {
+        $pending = $p.StandardOutput.ReadLineAsync()
+        while ($true) {
+            if ($pending.Wait(150)) {
+                $l = $pending.Result
+                if ($null -eq $l) { break }
+                Show-ServerLine $l
+                $pending = $p.StandardOutput.ReadLineAsync()
+            }
+            if ($ctrlC) {
+                try {
+                    while ([Console]::KeyAvailable) {
+                        $k = [Console]::ReadKey($true)
+                        if ($k.Key -eq [ConsoleKey]::C -and ($k.Modifiers -band [ConsoleModifiers]::Control)) { $stopRequested = $true }
+                    }
+                } catch { }
+                if ($stopRequested) { break }
+            }
         }
-        if ($ctrlC) {
-            try {
-                while ([Console]::KeyAvailable) {
-                    $k = [Console]::ReadKey($true)
-                    if ($k.Key -eq [ConsoleKey]::C -and ($k.Modifiers -band [ConsoleModifiers]::Control)) { $stopRequested = $true }
-                }
-            } catch { }
-            if ($stopRequested) { break }
-        }
+        if (-not $stopRequested) { $p.WaitForExit() }
+    } finally {
+        if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null }
     }
-    if (-not $stopRequested) { $p.WaitForExit() }
-} finally {
-    if (-not $p.HasExited) { & taskkill.exe /PID $p.Id /T /F 2>&1 | Out-Null }
-}
-if ($stopRequested) {
-    Stop-Live
-    Write-Host ''
-    Write-Tag 'STOP' 'Yellow' 'The server was stopped (Ctrl+C).' 'White'
-    exit 0
+    if ($stopRequested) {
+        Stop-Live
+        Write-Host ''
+        Write-Tag 'STOP' 'Yellow' 'The server was stopped (Ctrl+C).' 'White'
+        exit 0
+    }
+    if ($p.ExitCode -ne 0 -and $watchdogRestarts -lt 3) {
+        # v2026.12.0002: the server died unexpectedly - start it again
+        $watchdogRestarts++
+        Stop-Live
+        Write-Host ''
+        Write-Tag 'WATCHDOG' 'Yellow' ('The server stopped unexpectedly (exit code {0}). Restarting ({1}/3) ...' -f $p.ExitCode, $watchdogRestarts) 'White'
+        Start-Sleep -Seconds 5
+        continue
+    }
+    break
 }
 Stop-Live
 Write-Host ''
@@ -1468,6 +1833,47 @@ function Write-Log([string]$Text) {
 
 function Read-Manifest {
     return (Get-Content -LiteralPath $Manifest -Raw -Encoding UTF8 | ConvertFrom-Json)
+}
+
+# v2026.12.0002: fill in the missing Hugging Face page links of the manifest from the model database
+function Repair-SiteLinks {
+    try {
+        $missing = @($script:M.models | Where-Object { -not ($_.PSObject.Properties['site'] -and [string]$_.site) })
+        if ($missing.Count -eq 0) { return }
+        # the database lives in the installer repository; $script:M.installer -> <root>\files\<script>
+        $dbUrl = ''
+        try {
+            $inst = [string]$script:M.installer
+            if ($inst) {
+                $filesDir = Split-Path -Parent $inst
+                $root = Split-Path -Parent $filesDir
+                $dbUrl = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/gguf-llms-latest.md'
+            }
+        } catch { }
+        if (-not $dbUrl) { return }
+        $req = [System.Net.WebRequest]::Create($dbUrl)
+        $req.Timeout = 10000
+        $resp = $req.GetResponse()
+        $txt = ''
+        try { $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $txt = $sr.ReadToEnd() } finally { $resp.Close() }
+        # id -> the page link of the Model column; shortened to the repository when only file links exist
+        $siteById = @{}
+        foreach ($line in ($txt -split "`r?`n")) {
+            $m = [regex]::Match($line, '\|\s*\[(?<title>[^\]]+)\]\((?<site>https://huggingface\.co/[^)]+)\)\s*\|\s*(?<id>[A-Za-z0-9._-]+)\s*\|')
+            if ($m.Success) { $siteById[$m.Groups['id'].Value] = $m.Groups['site'].Value }
+        }
+        $changed = $false
+        foreach ($mm in $script:M.models) {
+            if ($siteById.ContainsKey([string]$mm.id) -and [string]$siteById[[string]$mm.id]) {
+                $mm | Add-Member -NotePropertyName site -NotePropertyValue ([string]$siteById[[string]$mm.id]) -Force
+                $changed = $true
+            }
+        }
+        if ($changed) {
+            [IO.File]::WriteAllText($Manifest, (ConvertTo-Json -InputObject $script:M -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
+            Write-Log 'Missing Hugging Face page links were filled in from the model database.'
+        }
+    } catch { Write-Log ('Site link repair failed: {0}' -f $_.Exception.Message) }
 }
 
 # ---------------------------------------------------------------- autostart (HKCU Run)
@@ -1547,6 +1953,68 @@ function Get-ModelState {
     }
     if ((Get-LauncherProcesses).Count -gt 0) { $s.Loading = $true }
     return $s
+}
+
+function Get-EngineMetrics([int]$Port) { # v2026.12.0002: one /metrics read per menu refresh
+    # The engine's own JSON (the same source the Strata monitor page uses); $null when the
+    # endpoint is missing (older engine builds) - the menu then shows plain values.
+    try {
+        $req = [System.Net.WebRequest]::Create(('http://127.0.0.1:{0}/metrics' -f $Port))
+        $req.Timeout = 3000
+        $resp = $req.GetResponse()
+        $txt = ''
+        try { $sr = New-Object System.IO.StreamReader($resp.GetResponseStream()); $txt = $sr.ReadToEnd() } finally { $resp.Close() }
+        return $txt | ConvertFrom-Json
+    } catch { return $null }
+}
+
+function Get-ContextFromMetrics($j) { # v2026.12.0002: used context % and window size from the /metrics JSON
+    try {
+        $max = 0
+        if ($j.engine -and $j.engine.max_context) { $max = [int]$j.engine.max_context }
+        if ($max -le 0 -and $j.engine -and $j.engine.context) { $max = [int]$j.engine.context }
+        if ($max -le 0) { return $null }
+        $used = -1
+        if ($j.live -and $j.live.prompt_tokens) { $used = [int]$j.live.prompt_tokens } # request being processed now
+        elseif ($j.requests -and @($j.requests).Count -gt 0) {
+            $r0 = @($j.requests)[0] # the newest finished request
+            $used = [int]$r0.prompt_tokens + [int]$r0.output_tokens
+        }
+        if ($used -lt 0) { return $null }
+        return @{ Pct = [int][math]::Round(100 * $used / $max); Max = $max }
+    } catch { return $null }
+}
+
+function Get-ModelMemoryBytes { # v2026.12.0002: RAM used by the engine processes (kept for the tray tooling)
+    try {
+        $bytes = [int64]0
+        foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'strata.exe' OR Name = 'strata-vision.exe'" -ErrorAction Stop)) { $bytes += [int64]$p.WorkingSetSize }
+        return $bytes
+    } catch { return -1 }
+}
+
+function Get-ModelMemoryText { # v2026.12.0002: RAM use of the engine processes (kept for the tray tooling)
+    try {
+        $bytes = [int64]0
+        foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name = 'strata.exe' OR Name = 'strata-vision.exe'" -ErrorAction Stop)) { $bytes += [int64]$p.WorkingSetSize }
+        if ($bytes -gt 0) { return ('{0:N1} GB' -f ($bytes / 1GB)) }
+    } catch { }
+    return 'N/A'
+}
+
+function Get-FreeRamGb { # v2026.12.0002: free RAM of this PC (kept for the tray tooling)
+    try {
+        return [math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory / 1MB, 1)
+    } catch { return -1 }
+}
+
+function New-StatusBitmap([System.Drawing.Color]$Color) { # v2026.12.0002: the small colored dot in front of the menu tags
+    $bmp = New-Object System.Drawing.Bitmap(12, 12)
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+    $g.FillEllipse((New-Object System.Drawing.SolidBrush($Color)), 1, 1, 10, 10)
+    $g.Dispose()
+    return $bmp
 }
 
 function Stop-Model {
@@ -1673,6 +2141,119 @@ function Get-ConfiguredContext {
     return 131072
 }
 
+# v2026.12.0002: [IMAGES] / [WEB] / [FILES] menu toggles - the feature is switched off or on for
+# ALL models; the removed parts are parked in *_off keys of the run config, so switching back
+# restores them exactly, and a running model is closed and started again.
+function Get-AllModelConfigs {
+    # every existing run config path of the menu manifest, without duplicates
+    $seen = @{}
+    foreach ($m in @($script:M.models)) {
+        $c = [string]$m.config
+        if ($c -and (Test-Path -LiteralPath $c) -and -not $seen.ContainsKey($c)) { $seen[$c] = $true; $c }
+    }
+    return @($seen.Keys)
+}
+
+function Test-ModelFeatureOn($j, [string]$Feature) {
+    # is the feature present in this run config?
+    if ($Feature -eq 'images') { return [bool]$j.PSObject.Properties['vision'] }
+    $mc = $j.mcp_servers
+    if (-not $mc) { return $false }
+    if ($Feature -eq 'web') { return [bool]$mc.PSObject.Properties['web'] }
+    return [bool]$mc.PSObject.Properties['files']
+}
+
+function Toggle-ModelFeature {
+    param([Parameter(Mandatory)][string]$Feature)
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $cfgs = @(Get-AllModelConfigs)
+    if ($cfgs.Count -eq 0) {
+        $script:TrayIcon.ShowBalloonTip(4000, 'Strata AVX Installer', 'No run config was found; run the installer again.', [System.Windows.Forms.ToolTipIcon]::Warning)
+        return
+    }
+    $on = $false
+    foreach ($c in $cfgs) {
+        try { if (Test-ModelFeatureOn (Get-Content -LiteralPath $c -Raw -Encoding UTF8 | ConvertFrom-Json) $Feature) { $on = $true; break } } catch { }
+    }
+    $what = @{ images = 'Images (Picture Input)'; web = 'Web (Fetch Pages by Address)'; files = 'Files (Read and Write Local Files)' }[$Feature] # v2026.12.0002: capitalized feature names
+    $action = if ($on) { 'Turn off' } else { 'Turn on' } # v2026.12.0002: capitalized for the title and the message
+    $answer = [System.Windows.Forms.MessageBox]::Show(
+        ("$action {0} for ALL models?`nA running model is closed and started again." -f $what),
+        ("$action " + $what),
+        [System.Windows.Forms.MessageBoxButtons]::YesNo,
+        [System.Windows.Forms.MessageBoxIcon]::Question)
+    if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+    foreach ($c in $cfgs) {
+        try {
+            $j = Get-Content -LiteralPath $c -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($Feature -eq 'images') {
+                if ($on) {
+                    # park the vision section (and the --vision argument) in the config, then drop it
+                    if ($j.PSObject.Properties['vision']) {
+                        $j | Add-Member -NotePropertyName vision_off -NotePropertyValue $j.vision -Force
+                        $j.PSObject.Properties.Remove('vision')
+                        foreach ($key in @('args', 'args_written')) {
+                            if (-not $j.PSObject.Properties[$key]) { continue }
+                            $a = @($j.$key)
+                            $vi = [Array]::IndexOf($a, '--vision')
+                            if ($vi -ge 0 -and ($vi + 1) -lt $a.Count) {
+                                if ($key -eq 'args') { $j | Add-Member -NotePropertyName vision_arg_off -NotePropertyValue (@($a[$vi], $a[$vi + 1])) -Force }
+                                $newA = @()
+                                for ($k = 0; $k -lt $a.Count; $k++) { if ($k -eq $vi -or $k -eq ($vi + 1)) { continue }; $newA += $a[$k] }
+                                $j.$key = $newA
+                            }
+                        }
+                    }
+                } elseif ($j.PSObject.Properties['vision_off']) {
+                    $j | Add-Member -NotePropertyName vision -NotePropertyValue $j.vision_off -Force
+                    $j.PSObject.Properties.Remove('vision_off')
+                    if ($j.PSObject.Properties['vision_arg_off']) {
+                        foreach ($key in @('args', 'args_written')) {
+                            if ($j.PSObject.Properties[$key]) { $j.$key = @(@($j.$key) + @($j.vision_arg_off)) }
+                        }
+                        $j.PSObject.Properties.Remove('vision_arg_off')
+                    }
+                }
+            } else {
+                $note = 'mcp_off_' + $Feature
+                if ($on) {
+                    $mc = $j.mcp_servers
+                    if ($mc -and $mc.PSObject.Properties[$Feature]) {
+                        $j | Add-Member -NotePropertyName $note -NotePropertyValue $mc.$Feature -Force
+                        $mc.PSObject.Properties.Remove($Feature)
+                    }
+                } elseif ($j.PSObject.Properties[$note]) {
+                    if (-not $j.PSObject.Properties['mcp_servers']) { $j | Add-Member -NotePropertyName mcp_servers -NotePropertyValue (New-Object PSObject) }
+                    $j.mcp_servers | Add-Member -NotePropertyName $Feature -NotePropertyValue $j.$note -Force
+                    $j.PSObject.Properties.Remove($note)
+                }
+            }
+            [IO.File]::WriteAllText($c, ($j | ConvertTo-Json -Depth 10), $utf8)
+        } catch { Write-Log ("Toggle failed for {0}: {1}" -f $c, $_.Exception.Message) }
+    }
+    # keep the manifest entries in sync (used by the launcher and the menu display)
+    foreach ($m in @($script:M.models)) {
+        try {
+            $j2 = Get-Content -LiteralPath ([string]$m.config) -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($Feature -eq 'images') { $m.images = [bool]$j2.PSObject.Properties['vision'] }
+            elseif ($Feature -eq 'web') { $m.web = [bool]($j2.mcp_servers -and $j2.mcp_servers.PSObject.Properties['web']) }
+            elseif ($Feature -eq 'files') {
+                $mc = $j2.mcp_servers
+                if ($mc -and $mc.PSObject.Properties['files']) { $m.filesDir = Join-Path (Split-Path -Parent $script:TrayDir) 'files' }
+                else { $m.filesDir = '' }
+            }
+        } catch { }
+    }
+    $st = Get-ModelState
+    if ($st.Ready -or $st.Loading) {
+        $reload = if ($st.Entry) { $st.Entry } else { $null }
+        Stop-Model
+        if ($reload) { Start-Model $reload }
+    }
+    Write-Log ("{0}: {1} for all models." -f $what, $action)
+    $script:TrayIcon.ShowBalloonTip(4000, 'Strata AVX Installer', ("{0}: {1} for all models." -f $what, $action), [System.Windows.Forms.ToolTipIcon]::Info)
+}
+
 function Update-ContextDialog {
     # enables the custom field and shows the RAM cost of the selected size
     $custom = ($cmb.SelectedIndex -eq $values.Count)
@@ -1791,7 +2372,7 @@ function Show-SupportDialog {
     $strataVer = if ($script:M.PSObject.Properties['strataTag'] -and [string]$script:M.strataTag) { ([string]$script:M.strataTag).TrimStart('v') } else { 'unknown' }
     $engineVer = if ($script:M.PSObject.Properties['engine'] -and [string]$script:M.engine) { ([string]$script:M.engine).TrimStart('v') } else { '' }
     $engineTxt = if ($engineVer) { 'v' + $engineVer } else { 'N/A' }
-    $verLine1 = 'Strata AVX version: ' + [string]$script:M.version
+    $verLine1 = 'Strata AVX Installer v' + [string]$script:M.version
     $verLine2 = 'Based on Strata v' + $strataVer + ' - Engine ' + $engineTxt
     $verLine3 = 'Author: Marcin Grygiel aka First Ever'
     # AutoSize with TextAlign: the three lines are centred as a block in the whole dialog width
@@ -1868,7 +2449,9 @@ function Remove-InstalledModels($menuItems) {
     $dataDir = Split-Path -Parent $script:TrayDir
     $modelsRoot = Join-Path $dataDir 'models'
     if (-not (Test-Path -LiteralPath $modelsRoot)) { return }
-    $installed = @(Get-ChildItem -LiteralPath $modelsRoot -Directory | Where-Object { $_.Name -ne '_shared' } | Sort-Object Name | ForEach-Object { $_.Name })
+    $installed = @(Get-ChildItem -LiteralPath $modelsRoot -Directory | Where-Object { $_.Name -ne '_shared' -and $_.Name -ne '_other' } | Sort-Object Name | ForEach-Object { $_.Name })
+    # v2026.12.0002: model folders inside _other are listed one by one (_other\<name>); the _other folder itself stays
+    $installed += @(Get-ChildItem -LiteralPath (Join-Path $modelsRoot '_other') -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { '_other\' + $_.Name })
     if ($installed.Count -eq 0) {
         $script:TrayIcon.ShowBalloonTip(4000, 'Strata AVX Installer', 'No models are installed.', [System.Windows.Forms.ToolTipIcon]::Info)
         return
@@ -1912,9 +2495,17 @@ function Remove-InstalledModels($menuItems) {
         [System.Windows.Forms.MessageBoxIcon]::Question)
     if ($answer -ne [System.Windows.Forms.DialogResult]::Yes) { return }
     $desktop = [Environment]::GetFolderPath('Desktop')
-    foreach ($id in $checked) {
+    foreach ($entry in $checked) {
+        # v2026.12.0002: '_other\<name>' removes that model folder (and its prepared install, when
+        # there is one); the (empty) _other folder itself stays
+        $id = $entry
+        $removePaths = @((Join-Path $modelsRoot $id), (Join-Path (Join-Path $dataDir 'packs') $id))
+        if ($id -like '_other\*') {
+            $id = $id.Substring('_other\'.Length)
+            $removePaths = @((Join-Path $modelsRoot ('_other\' + $id)), (Join-Path (Join-Path $dataDir 'packs') $id))
+        }
         try {
-            foreach ($p in @((Join-Path $modelsRoot $id), (Join-Path (Join-Path $dataDir 'packs') $id))) {
+            foreach ($p in $removePaths) {
                 if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force }
             }
             foreach ($m in @($script:M.models)) {
@@ -1955,6 +2546,7 @@ function Invoke-TrayMode {
     if (-not $created) { return }
 
     $script:M = Read-Manifest
+    Repair-SiteLinks # v2026.12.0002: manifest entries without a site link get it from the database
     try { Remove-Item -LiteralPath $script:CmdFile -Force -ErrorAction SilentlyContinue } catch { }
     try { (@{ Pid = $PID } | ConvertTo-Json) | Set-Content -LiteralPath $script:StateFile -Encoding UTF8 } catch { }
     Write-Log ('Tray started (PID {0}).' -f $PID)
@@ -1969,18 +2561,24 @@ function Invoke-TrayMode {
     function New-MenuItem([string]$Text) { return (New-Object System.Windows.Forms.ToolStripMenuItem $Text) }
     function New-MenuSep { return (New-Object System.Windows.Forms.ToolStripSeparator) }
 
-    $miTitle = New-MenuItem 'Strata AVX Installer'
-    try { $miTitle.Font = New-Object System.Drawing.Font($miTitle.Font, [System.Drawing.FontStyle]::Bold) } catch { }
+    # v2026.12.0002: three-line header - title, one version line, database date line
+    $dbDate = if ($script:M.PSObject.Properties['dbDate'] -and [string]$script:M.dbDate) { ([string]$script:M.dbDate).Trim() } else { '2026-12-14' }
+    # v2026.12.0002: bold title line with the tool version (the custom two-font renderer was
+    # removed: it crashed the tray; a ToolStripMenuItem has a single font, so the whole line is bold)
     $ti = New-IconObject ([string]$script:M.icon) 16
+    $miTitle = New-MenuItem ('Strata AVX - Tool Version: ' + $script:M.version) # v2026.12.0002: title wording
+    try { $miTitle.Font = New-Object System.Drawing.Font($miTitle.Font, [System.Drawing.FontStyle]::Bold) } catch { }
     if ($ti) { try { $miTitle.Image = $ti.ToBitmap() } catch { } }
-    $miVer = New-MenuItem ('Version {0}' -f $script:M.version)
+    $miTitle.Add_Click({ try { Start-Process ([string]$script:M.projectUrl) } catch { } })
     $strataVerText = if ($script:M.strataTag) { ([string]$script:M.strataTag).TrimStart('v') } else { '(version unknown)' }
     $enginePart = if ($script:M.PSObject.Properties['engine'] -and [string]$script:M.engine) { ' - Engine v' + ([string]$script:M.engine).TrimStart('v') } else { '' }
-    $miBase = New-MenuItem ('Strata v{0}{1}' -f $strataVerText, $enginePart)
+    $miBase = New-MenuItem ('Based on Strata v{0}{1}' -f $strataVerText, $enginePart) # v2026.12.0002: the Strata version only
     $miBase.Add_Click({ try { Start-Process ([string]$script:M.strataUrl) } catch { } })
+    $miDb = New-MenuItem ('GGUF LLMs Database: ' + $dbDate) # v2026.12.0002: database date on its own line
+    $miDb.Add_Click({ try { Start-Process 'https://github.com/FirstEverTech/Strata-AVX-Installer/edit/main/data/gguf-llms-latest.md' } catch { } }) # v2026.12.0002: opens the database in the repository
     [void]$menu.Items.Add($miTitle)
-    [void]$menu.Items.Add($miVer)
     [void]$menu.Items.Add($miBase)
+    [void]$menu.Items.Add($miDb)
     [void]$menu.Items.Add((New-MenuSep))
 
     $modelItems = @()
@@ -2012,21 +2610,25 @@ function Invoke-TrayMode {
     [void]$menu.Items.Add($miTrend)
     [void]$menu.Items.Add((New-MenuSep))
 
-    $tags = @('[MODEL]', '[CHAT]', '[API]', '[CONTEXT]', '[IMAGES]', '[WEB]', '[FILES]')
+    $tags = @('[MODEL]', '[CHAT]', '[API]', '[CONTEXT]', '[IMAGES]', '[WEB]', '[FILES]', '[MONITOR]', '[SPEED]')
     $info = @{}
     foreach ($t in $tags) {
         $i = New-MenuItem ('{0,-12}N/A' -f $t)
         $i.Font = $mono
-        # [CONTEXT] is the only info item that stays clickable: it opens the context chooser (128K ... 1M)
-        $i.Enabled = ($t -eq '[CONTEXT]')
+        # v2026.12.0002: [CONTEXT] and the feature items stay clickable: [CONTEXT] opens the context
+        # chooser (128K ... 1M); [IMAGES], [WEB] and [FILES] turn that feature off or on for all models
+        $i.Enabled = ($t -in @('[CONTEXT]', '[IMAGES]', '[WEB]', '[FILES]'))
         $info[$t] = $i
         [void]$menu.Items.Add($i)
     }
     [void]$menu.Items.Add((New-MenuSep))
 
     $miStop   = New-MenuItem 'Stop running LLM model'
-    $miBench  = New-MenuItem 'Run LLM Benchmark'
-    $miRemove = New-MenuItem 'Remove installed models...'
+    # v2026.12.0002: the version comes from the manifest (read from strata_benchmark.py by the installer); no version known: no number
+    $benchLabel = 'Run LLM Benchmark'
+    if ($script:M.PSObject.Properties['benchVersion'] -and [string]$script:M.benchVersion) { $benchLabel += ' v' + ([string]$script:M.benchVersion).TrimStart('v') }
+    $miBench  = New-MenuItem $benchLabel
+    $miRemove = New-MenuItem 'Remove installed model(s)' # v2026.12.0002: shorter label
     $miStop.Enabled = $false; $miBench.Enabled = $false
     [void]$menu.Items.Add($miStop)
     [void]$menu.Items.Add($miBench)
@@ -2077,20 +2679,57 @@ function Invoke-TrayMode {
             $script:LastState = $st
             $inf = $script:Menu.Info
             $r = $st.Ready
-            foreach ($t in @($inf.Keys)) { if ($t -ne '[CONTEXT]') { $inf[$t].Enabled = $r } }
+            # v2026.12.0002: one /metrics read feeds [CONTEXT], [MON] and [SPEED]
+            $eng = $null
+            if ($st.Info -and $st.Info.Port) { $eng = Get-EngineMetrics $st.Info.Port }
+            $monText = 'N/A'; $monColor = [System.Drawing.Color]::White
+            $speedText = 'N/A'; $speedColor = [System.Drawing.Color]::White
+            if ($eng) {
+                $hw = $eng.hardware
+                if ($hw) {
+                    $cpuP = [double]$hw.cpu
+                    $ramP = if ($hw.ram_total) { [int](100 * $hw.ram_used / $hw.ram_total) } else { 0 }
+                    $vP = if ($hw.gpu_mem_total) { [int](100 * $hw.gpu_mem_used / $hw.gpu_mem_total) } else { 0 }
+                    $monText = ('CPU {0}% | MEM {1}% | VRAM {2}%' -f [int]$cpuP, $ramP, $vP) # v2026.12.0002: CPU / MEM / VRAM labels
+                    $worst = [math]::Max($cpuP, [math]::Max($ramP, $vP)) # the busiest value decides the dot
+                    $monColor = if ($worst -lt 50) { [System.Drawing.Color]::ForestGreen } elseif ($worst -lt 80) { [System.Drawing.Color]::DarkOrange } else { [System.Drawing.Color]::Firebrick }
+                }
+                # decode / prefill speed: the live request when there is one, else the newest finished one
+                $dec = $null; $pre = $null
+                if ($eng.live -and $eng.live.tok_s) { $dec = [double]$eng.live.tok_s }
+                if ($eng.live -and $eng.live.prefill_tok_s_mean -gt 0) { $pre = [double]$eng.live.prefill_tok_s_mean }
+                $r0 = @($eng.requests | Where-Object { $_ }) | Select-Object -First 1
+                if ($null -eq $dec -and $r0 -and $r0.decode_tok_s) { $dec = [double]$r0.decode_tok_s }
+                if ($null -eq $pre -and $r0 -and $r0.prompt_ms -gt 0) { $pre = [math]::Round(1000 * $r0.prompt_total / $r0.prompt_ms) }
+                if ($null -ne $dec -or $null -ne $pre) {
+                    $decTxt = if ($null -ne $dec) { '{0:N1}' -f $dec } else { 'n/a' }
+                    $preTxt = if ($null -ne $pre) { '{0:N0}' -f $pre } else { 'n/a' }
+                    $speedText = ('Dec: {0} t/s | Pre: {1} t/s' -f $decTxt, $preTxt) # v2026.12.0002: decode | prefill labels
+                    if ($null -ne $dec) { $speedColor = if ($dec -ge 100) { [System.Drawing.Color]::ForestGreen } elseif ($dec -ge 50) { [System.Drawing.Color]::DarkOrange } else { [System.Drawing.Color]::Firebrick } }
+                }
+            }
+            foreach ($t in @($inf.Keys)) { if ($t -notin @('[CONTEXT]', '[IMAGES]', '[WEB]', '[FILES]')) { $inf[$t].Enabled = $r } }
             if ($r) {
                 $port = $st.Info.Port
                 $e = $st.Entry
                 $name = if ($e) { [string]$e.title } else { [string]$st.Info.Id }
                 $ctx = Format-Context $st.Info.Context
+                # v2026.12.0002: "384K (80% used)" from /metrics, with the 75/90 status colors
+                $ctxUsed = if ($eng) { Get-ContextFromMetrics $eng } else { $null }
+                if ($ctxUsed) { $ctx = '{0} ({1}% used)' -f (Format-Context $ctxUsed.Max), $ctxUsed.Pct }
+                $ctxDot = if (-not $ctxUsed) { [System.Drawing.Color]::ForestGreen }
+                          elseif ($ctxUsed.Pct -lt 75) { [System.Drawing.Color]::ForestGreen }
+                          elseif ($ctxUsed.Pct -lt 90) { [System.Drawing.Color]::DarkOrange }
+                          else { [System.Drawing.Color]::Firebrick }
                 $img = if ($e) { if ($e.images) { 'On' } else { 'Off' } } else { 'N/A' }
                 $web = if ($e) { if ($e.web) { 'On (fetches pages by address)' } else { 'Off' } } else { 'N/A' }
-                $fil = if ($e) { if ($e.filesDir) { '{0} (read and write)' -f $e.filesDir } else { 'Off' } } else { 'N/A' }
+                $fil = if ($e) { if ($e.filesDir) { '{0} (R/W)' -f $e.filesDir } else { 'Off' } } else { 'N/A' } # v2026.12.0002: shorter label
                 $v = @{ '[MODEL]' = $name; '[CHAT]' = ('http://127.0.0.1:{0}/' -f $port); '[API]' = ('http://127.0.0.1:{0}/v1' -f $port)
-                        '[CONTEXT]' = $ctx; '[IMAGES]' = $img; '[WEB]' = $web; '[FILES]' = $fil }
+                        '[CONTEXT]' = $ctx; '[IMAGES]' = $img; '[WEB]' = $web; '[FILES]' = $fil; '[MONITOR]' = $monText; '[SPEED]' = $speedText }
             } else {
                 $m0 = if ($st.Loading) { if ($script:Starting) { 'Loading: {0}' -f $script:Starting } else { 'Loading ...' } } else { 'Not Loaded' }
-                $v = @{ '[MODEL]' = $m0; '[CHAT]' = 'N/A'; '[API]' = 'N/A'; '[CONTEXT]' = 'N/A'; '[IMAGES]' = 'N/A'; '[WEB]' = 'N/A'; '[FILES]' = 'N/A' }
+                $ctxDot = [System.Drawing.Color]::White # v2026.12.0002: no model loaded
+                $v = @{ '[MODEL]' = $m0; '[CHAT]' = 'N/A'; '[API]' = 'N/A'; '[CONTEXT]' = 'N/A'; '[IMAGES]' = 'N/A'; '[WEB]' = 'N/A'; '[FILES]' = 'N/A'; '[MONITOR]' = $monText; '[SPEED]' = $speedText }
             }
             foreach ($t in @($inf.Keys)) { $inf[$t].Text = ('{0,-12}{1}' -f $t, $v[$t]) }
             $script:Menu.Stop.Enabled = ($st.Ready -or $st.Loading)
@@ -2099,11 +2738,51 @@ function Invoke-TrayMode {
                 $mi.Checked = ($st.Ready -and $st.Entry -and [string]$st.Entry.id -eq [string]$mi.Tag.id)
             }
             $script:Menu.Startup.Text = if (Test-AutostartEnabled) { 'Startup with Windows (ON)' } else { 'Startup with Windows (OFF)' }
+            # v2026.12.0002: status dots in front of the tags: green / amber / red
+            $gReady = $st.Ready; $gLoading = $st.Loading
+            $e = $st.Entry # v2026.12.0002: the running model's manifest entry
+            $imgOn = if ($e) { [bool]$e.images } else { $false }
+            $webOn = if ($e) { [bool]$e.web } else { $false }
+            $filOn = if ($e) { [bool]$e.filesDir } else { $false }
+            $tagDots = @{
+                '[MODEL]'   = $(if ($gReady) { [System.Drawing.Color]::ForestGreen } elseif ($gLoading) { [System.Drawing.Color]::DarkOrange } else { [System.Drawing.Color]::White })
+                '[CHAT]'    = $(if ($gReady) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::White })
+                '[API]'     = $(if ($gReady) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::White })
+                '[CONTEXT]' = $ctxDot # v2026.12.0002: green / amber / red by the used context
+                '[IMAGES]'  = $(if ($e -and $e.PSObject.Properties['images']) { if ($imgOn) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::Firebrick } } else { [System.Drawing.Color]::White })
+                '[WEB]'     = $(if ($e -and $e.PSObject.Properties['web']) { if ($webOn) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::Firebrick } } else { [System.Drawing.Color]::White })
+                '[FILES]'   = $(if ($e -and $e.PSObject.Properties['filesDir']) { if ($filOn) { [System.Drawing.Color]::ForestGreen } else { [System.Drawing.Color]::Firebrick } } else { [System.Drawing.Color]::White })
+                '[MONITOR]' = $monColor # v2026.12.0002: the busiest of CPU / RAM / VRAM
+                '[SPEED]'   = $(if ($gReady) { $speedColor } else { [System.Drawing.Color]::White }) # v2026.12.0002: decode speed
+            }
+            foreach ($t in @($inf.Keys)) {
+                $txt = ('{0,-12}{1}' -f $t, $v[$t])
+                if ($tagDots[$t]) {
+                    $mi2 = $inf[$t]
+                    $mi2.Image = New-StatusBitmap $tagDots[$t]
+                    $mi2.Text = (' {0}' -f $txt)
+                } else {
+                    $inf[$t].Image = $null
+                    $inf[$t].Text = ('   {0}' -f $txt)
+                }
+            }
         } catch { Write-Log ('Menu refresh failed: {0}' -f $_.Exception.Message) }
     }
     $menu.Add_Opening($refresh)
 
     $info['[CHAT]'].Add_Click({ try { if ($script:LastState.Ready) { Start-Process ('http://127.0.0.1:{0}/' -f $script:LastState.Info.Port) } } catch { } })
+    # v2026.12.0002: [MODEL] opens the model's Hugging Face page; without a saved link an HF search
+    $info['[MODEL]'].Add_Click({
+        try {
+            $e = $script:LastState.Entry
+            $url = ''
+            if ($e) {
+                if ($e.PSObject.Properties['site'] -and [string]$e.site) { $url = [string]$e.site }
+                elseif ([string]$e.id) { $url = 'https://huggingface.co/models?search=' + [uri]::EscapeDataString([string]$e.id) } # v2026.12.0002: models outside the list: search by the model id (the file-name prefix), not by the title
+            }
+            if ($url) { Start-Process $url }
+        } catch { }
+    })
     $info['[API]'].Add_Click({
         try {
             if ($script:LastState.Ready) {
@@ -2113,14 +2792,16 @@ function Invoke-TrayMode {
         } catch { }
     })
     $info['[CONTEXT]'].Add_Click({ try { Show-ContextChooser } catch { Write-Log ('Context chooser failed: {0}' -f $_.Exception.Message) } })
-    $info['[FILES]'].Add_Click({
-        try {
-            $e = $script:LastState.Entry
-            if ($e -and $e.filesDir -and (Test-Path -LiteralPath ([string]$e.filesDir))) { Start-Process -FilePath ([string]$e.filesDir) }
-        } catch { }
-    })
-    $miTitle.Add_Click({ try { Start-Process ([string]$script:M.projectUrl) } catch { } })
-    $miVer.Add_Click({ try { Start-Process ([string]$script:M.releaseUrl) } catch { } })
+    # v2026.12.0002: [IMAGES] / [WEB] / [FILES] toggles (the old "open the files folder" click is
+    # replaced by the toggle; the folder itself can still be opened from Explorer)
+    $info['[IMAGES]'].Add_Click({ try { Toggle-ModelFeature 'images' } catch { Write-Log ('Images toggle failed: {0}' -f $_.Exception.Message) } })
+    $info['[WEB]'].Add_Click({ try { Toggle-ModelFeature 'web' } catch { Write-Log ('Web toggle failed: {0}' -f $_.Exception.Message) } })
+    $info['[FILES]'].Add_Click({ try { Toggle-ModelFeature 'files' } catch { Write-Log ('Files toggle failed: {0}' -f $_.Exception.Message) } })
+    # v2026.12.0002: [MONITOR] shows the resource use; a click opens the Task Manager
+    $info['[MONITOR]'].Add_Click({ try { Start-Process 'taskmgr.exe' } catch { Write-Log ('Task Manager failed to open: {0}' -f $_.Exception.Message) } })
+    # v2026.12.0002: [SPEED] click opens the Strata monitor page
+    $info['[SPEED]'].Add_Click({ try { if ($script:LastState -and $script:LastState.Ready -and $script:LastState.Info -and $script:LastState.Info.Port) { Start-Process ('http://127.0.0.1:{0}/#monitor' -f $script:LastState.Info.Port) } } catch { Write-Log ('Monitor page failed to open: {0}' -f $_.Exception.Message) } })
+    # v2026.12.0002: the title's click handler is set next to the menu header (above); nothing to do here
     $miStop.Add_Click({ try { Stop-Model } catch { Write-Log ('Stop failed: {0}' -f $_.Exception.Message) } })
     $miBench.Add_Click({ try { Start-Benchmark (Get-ModelState) } catch { Write-Log ('Benchmark failed: {0}' -f $_.Exception.Message) } })
     $miRemove.Add_Click({ try { Remove-InstalledModels $script:Menu.Models } catch { Write-Log ('Remove failed: {0}' -f $_.Exception.Message) } })
@@ -2167,6 +2848,9 @@ function Invoke-TrayMode {
                         $script:TrayIcon.ShowBalloonTip(5000, 'Strata AVX Installer', ('{0} is ready.' -f $name), [System.Windows.Forms.ToolTipIcon]::Info)
                         $script:Starting = ''
                     }
+                } else {
+                    # v2026.12.0002: the server answers but the model is still loading
+                    $script:TrayIcon.Text = 'Strata AVX - Loading'
                 }
             } elseif (-not $up -and $script:UpCache) {
                 $script:UpCache = $false
@@ -2726,7 +3410,7 @@ function Stop-StrataTray([string]$TrayDir) {
 
 function Install-StrataTray {
     # Writes the tray script and its manifest, (re)starts the tray without elevation. Returns @{ Started; Autostart }.
-    param([string]$TrayDir, [string]$IconPath, $Entries, [string]$StrataTag = '', [string]$EngineVersion = '', [string]$HfIcon = '', [hashtable]$DbNoMap = @{})
+    param([string]$TrayDir, [string]$IconPath, $Entries, [string]$StrataTag = '', [string]$EngineVersion = '', [string]$HfIcon = '', [hashtable]$DbNoMap = @{}, [string]$NewBuildDir = '', [string]$BenchVersion = '') # v2026.12.0002: re-point kept entries to the new build; v2026.12.0002: benchmark version for the menu label
     New-Item -ItemType Directory -Force -Path $TrayDir | Out-Null
     $manifestPath = Join-Path $TrayDir 'tray.json'
     $scriptPath   = Join-Path $TrayDir 'strata-tray.ps1'
@@ -2743,6 +3427,17 @@ function Install-StrataTray {
             foreach ($o in @($old.models)) {
                 if (-not $o) { continue }
                 if (@($Entries | Where-Object { $_.id -eq $o.id }).Count -gt 0) { continue }
+                # v2026.12.0002: the previous build folder may be deleted after -Update; point the
+                # kept entries at the same files in the new build folder before the path check
+                if ($NewBuildDir -and $o.config -and [string]$o.config) {
+                    $oLeaf = Split-Path -Leaf ([string]$o.config)
+                    $oNewCfg = Join-Path $NewBuildDir $oLeaf
+                    if (Test-Path -LiteralPath $oNewCfg) {
+                        $o | Add-Member -NotePropertyName config -NotePropertyValue $oNewCfg -Force
+                        $o | Add-Member -NotePropertyName launcher -NotePropertyValue (Join-Path $NewBuildDir 'launch.ps1') -Force
+                        $o | Add-Member -NotePropertyName buildDir -NotePropertyValue $NewBuildDir -Force
+                    }
+                }
                 if (Test-Path -LiteralPath ([string]$o.config)) { $models += $o }
             }
         } catch { }
@@ -2779,13 +3474,23 @@ function Install-StrataTray {
             if ($oldMan.PSObject.Properties['engine']) { $engineVer = [string]$oldMan.engine }
         } catch { }
     }
+    # v2026.12.0002: benchmark version for the menu label; kept from the previous manifest when unknown
+    $benchVer = [string]$BenchVersion
+    if (-not $benchVer) {
+        try {
+            $oldMan2 = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($oldMan2.PSObject.Properties['benchVersion']) { $benchVer = [string]$oldMan2.benchVersion }
+        } catch { }
+    }
     $manifest = [ordered]@{
         version    = $ScriptVersion
+        dbDate     = $DbDate # v2026.12.0002: the model database date shown in the tray menu
         projectUrl = $repoBase
         releaseUrl = ($repoBase + '/releases/latest')
         strataTag  = $strataTag
         strataUrl  = $strataUrl
         engine     = $engineVer
+        benchVersion = $benchVer # v2026.12.0002
         installer  = $PSCommandPath
         icon       = $(if ($IconPath) { $IconPath } else { '' })
         hfIcon     = $(if ($HfIcon) { $HfIcon } else { '' })
@@ -3147,9 +3852,12 @@ function Start-Installer {
     $driverCuda = $null
     $header = (& $smi) -join "`n"
     if ($header -match 'CUDA Version:\s*([\d.]+)') { $driverCuda = [version]$Matches[1] }
-    if ($gpuArch -lt 75) {
-        Write-Status fail 'GPU' ('{0}, compute capability {1}: this build needs sm_75 (RTX 20xx) or newer' -f $gpuName, $gpuCap)
+    if ($gpuArch -lt 52) { # v2026.12.0002: only the pre-Maxwell cards stay refused
+        Write-Status fail 'GPU' ('{0}, compute capability {1}: even the experimental build needs sm_52 (Maxwell) or newer' -f $gpuName, $gpuCap)
         $problems++
+    } elseif ($gpuArch -lt 75) { # v2026.12.0002: legacy GPU - the experimental upstream path (STRATA_EXPERIMENTAL_SM60)
+        $script:LegacyGpu = $true
+        Write-Status warn 'GPU' ('{0}, {1} GB VRAM, compute capability {2}' -f $gpuName, $gpuMemGb, $gpuCap) -Detail 'Legacy GPU (Pascal / Volta): an EXPERIMENTAL, community-tested path. The engine is built with a CUDA 12.x toolkit (CUDA 13 dropped these cards) and -DSTRATA_EXPERIMENTAL_SM60=ON; it runs, but slower than on an RTX card.'
     } else {
         Write-Status pass 'GPU' ('{0}, {1} GB VRAM' -f $gpuName, $gpuMemGb) -TextColor White -Detail ('Compute Capability {0}, Driver {1}' -f $gpuCap, $driver)
     }
@@ -3222,7 +3930,18 @@ function Start-Installer {
         }
     }
     Write-Host ''
-    Write-Wrapped ('Folders: {0}\Strata-<version>-avx-cuda-<cuda> and {1}' -f $rootFull, (Join-Path $rootFull 'Strata-data')) 2 'Gray'
+    # v2026.12.0002: the folder overview lists every important path on its own, aligned line
+    $foldersData  = Join-Path $rootFull 'Strata-data'
+    $foldersModels = Join-Path $foldersData 'models'
+    # v2026.12.0002: each element in parentheses - without them the -f operator swallows the commas
+    foreach ($fl in @(
+            ('Strata App:    {0}\Strata-<version>-avx-cuda-<cuda>' -f $rootFull),
+            ('Working Data:  {0}' -f $foldersData),
+            ('Models Store:  {0}' -f $foldersModels),
+            ('Other Models:  {0}' -f (Join-Path $foldersModels '_other')),
+            ('Shared Files:  {0}' -f (Join-Path $foldersData 'files')))) {
+        Write-Host ('  ' + $fl) -ForegroundColor Gray
+    }
 
     if ($problems -gt 0 -and -not $Force) { throw 'Hardware check failed (see above). Use -Force to continue anyway.' }
 
@@ -3233,12 +3952,21 @@ function Start-Installer {
     # =========================================================
 
     if ($Update) {
-        $wanted = @(Get-InstalledModels $rootFull)
+        # v2026.12.0002 (R5): update also re-processes the model folders found in models\_other
+        $installedM = @(Get-InstalledModels $rootFull)                 # v2026.12.0002: R5
+        $otherM = @(Get-OtherModels -RootDir $rootFull)                # v2026.12.0002: R5
+        $wanted = @($installedM + $otherM | Sort-Object Id -Unique)    # v2026.12.0002: R5 (Get-OtherModels skips installed folders, so no duplicates)
         if ($wanted.Count -eq 0) { throw "Update: no installed models were found under $rootFull\Strata-data\models." }
+        # v2026.12.0002: the database date for the tray menu, from the downloaded list or the update check
+        if (-not $dbDate) {
+            $dbRaw2 = Get-RemoteText -Url $modelDbUrl
+            if ($dbRaw2 -and $dbRaw2 -match 'Latest Update\s*=\s*(\d{4}-\d{2}-\d{2})') { $dbDate = $Matches[1] }
+        }
         # menu tags: models keep the tag saved in tray.json; older installs get their database
         # number, and models outside the list the first free letter (A, B, C ...)
         $dbNoMap = @{}
-        try { foreach ($dm in @(Get-ModelDatabase -Url $modelDbUrl)) { $dbNoMap[$dm.Id] = [int]$dm.No } } catch { }
+        $dbSiteMap = @{} # v2026.12.0002: id -> the Hugging Face page from the database (update mode: the installed models carry no links of their own)
+        try { foreach ($dm in @(Get-ModelDatabase -Url $modelDbUrl)) { $dbNoMap[$dm.Id] = [int]$dm.No; if ($dm.PSObject.Properties['Site'] -and [string]$dm.Site) { $dbSiteMap[$dm.Id] = [string]$dm.Site } } } catch { }
         $usedTags = @()
         try {
             $prevTray = Get-Content -LiteralPath (Join-Path $rootFull 'Strata-data\tray\tray.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -3266,7 +3994,9 @@ function Start-Installer {
         if ($oldPort.Count -gt 0 -and -not $script:BoundParams.ContainsKey('Port')) { $Port = $oldPort[0] }
     } else {
         Write-StatusParts info @(@{ T = 'Downloading the model database...'; C = 'Gray' })
-        $models = Get-ModelDatabase -Url $modelDbUrl
+        $dbRaw = Get-RemoteText -Url $modelDbUrl # v2026.12.0002: keep the raw text for the database date
+        if ($dbRaw -and $dbRaw -match 'Latest Update\s*=\s*(\d{4}-\d{2}-\d{2})') { $dbDate = $Matches[1] } # v2026.12.0002
+        $models = if ($dbRaw) { Get-ModelDatabase -Url $modelDbUrl } else { $null }
         if (-not $models -or $models.Count -eq 0) {
             Write-Status warn 'Database' 'Could not be downloaded - using the built-in default models'
             $models = Get-BuiltInModelDatabase
@@ -3288,6 +4018,9 @@ function Start-Installer {
         # id -> list-number map for the tray menu tags (models kept from earlier runs get tagged the same way)
         $dbNoMap = @{}
         foreach ($dm in @($models)) { if ([int]$dm.No -gt 0) { $dbNoMap[[string]$dm.Id] = [string][int]$dm.No } }
+        # v2026.12.0002: id -> the Hugging Face page from the Model column, for the tray [MODEL] click
+        $dbSiteMap = @{}
+        foreach ($dm in @($models)) { if ($dm.PSObject.Properties['Site'] -and [string]$dm.Site) { $dbSiteMap[[string]$dm.Id] = [string]$dm.Site } }
 
         $wanted = @(Resolve-ModelSelection -Models $models -Selector $Model -FreeGb $(if ($null -ne $freeGb) { [double]$freeGb } else { -1 }) -Drive $drive)
     }
@@ -3306,8 +4039,19 @@ function Start-Installer {
     $sharedDir = Join-Path $modelsDir '_shared'
     $filesDir  = Join-Path $dataDir 'files'
 
+    # v2026.12.0002: offer to delete abandoned download leftovers (.part files take up space)
+    if (-not $Auto -and -not $Quiet -and -not $Update) {
+        $parts = @(Get-ChildItem -LiteralPath $sharedDir -Filter '*.part' -File -ErrorAction SilentlyContinue)
+        if ($parts.Count -gt 0) {
+            $psum = [math]::Round((($parts | Measure-Object -Property Length -Sum).Sum) / 1GB, 1)
+            Write-Status warn 'Cleanup' ('{0} unfinished download(s) in the shared folder ({1} GB)' -f $parts.Count, $psum)
+            $ans = ([string](Read-Host '  Delete them? Downloads resume either way (Y/N)')).Trim().ToUpper()
+            if ($ans -eq 'Y') { foreach ($pt in $parts) { Remove-Item -LiteralPath $pt.FullName -Force; Write-Status pass 'Cleanup' ('Deleted ' + $pt.Name) } }
+        }
+    }
+
     # space needed for the chosen models (the chooser already re-asks when it does not fit; this also covers -Model, -Auto and -Update)
-    $sizeSum = ($wanted | ForEach-Object { [double]($_.Size -replace '[^\d.]', '') } | Measure-Object -Sum).Sum
+    $sizeSum = ($wanted | ForEach-Object { ConvertTo-Gb $_.Size } | Measure-Object -Sum).Sum # v2026.12.0002: invariant parser, unit aware
     $needGb = if ($Update) { 5 } elseif ($script:SkipModels -or $script:Reinstall) { 18 } else { 18 + $sizeSum }   # update: only a new build folder
     $diskPath = if ($customFolder) { '' } else { $rootFull.TrimEnd('\') + '\  ' }
     if ($null -ne $freeGb) {
@@ -3335,6 +4079,13 @@ function Start-Installer {
     } elseif (-not $contextForAll -and -not $Update -and -not $Yes -and -not $Auto) {
         $currentContext = Get-CurrentContext $rootFull
         $Context = Select-ContextSize $(if ($currentContext -gt 0) { $currentContext } else { 131072 })
+        # v2026.12.0002: warn about very large contexts on small-RAM PCs
+        if ($Context -gt 786432) {
+            try {
+                $ramChk = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+                if ($ramChk -lt 48) { Write-Status warn 'Context' ('{0} tokens on a {1} GB PC: Windows will swap to disk and the model gets much slower' -f (Format-TokenCount $Context), $ramChk) }
+            } catch { }
+        }
         $contextForAll = $true
         Write-Host ''
     } else {
@@ -3400,7 +4151,21 @@ function Start-Installer {
     Write-Status pass 'CMake / Ninja' 'Bundled with Visual Studio Build Tools'
 
     $cudaList = @(Find-Cuda)
-    if ($CudaVersion -eq 'latest') {
+    if ($script:LegacyGpu) { # v2026.12.0002: Pascal/Volta - CUDA 13 dropped sm_60/sm_70, so the engine must be built with CUDA 12.x
+        Write-Status warn 'GPU' 'Legacy GPU: a CUDA 12.x toolkit is required for this card (CUDA 13 cannot build sm_60/sm_70)'
+        if ($CudaVersion -eq 'latest') {
+            $cuda12 = @($cudaList | Where-Object { $_.Version.Major -eq 12 } | Sort-Object Version)
+            if ($cuda12.Count -eq 0) {
+                throw ('No CUDA 12.x toolkit is installed and this PC has a legacy GPU (Pascal/Volta). CUDA 13 cannot build these cards and winget only offers CUDA 13: install a CUDA 12.x toolkit by hand (https://developer.nvidia.com/cuda-toolkit-archive, e.g. 12.9) and run this script again.')
+            }
+            $cuda = $cuda12 | Select-Object -Last 1
+        } else {
+            $cv = [version]($CudaVersion -replace '[^0-9.]', '')
+            if ($cv.Major -ne 12) { throw ("-CudaVersion $CudaVersion cannot build a legacy GPU (Pascal/Volta): CUDA 13 dropped sm_60/sm_70, use a CUDA 12.x version such as 12.9.") } # v2026.12.0002
+            $cuda = $cudaList | Where-Object { $_.Version -eq $cv } | Select-Object -First 1
+            if (-not $cuda) { throw "CUDA Toolkit $CudaVersion is not installed. Install it from https://developer.nvidia.com/cuda-toolkit-archive." } # v2026.12.0002
+        }
+    } elseif ($CudaVersion -eq 'latest') {
         if ($cudaList.Count -eq 0) { Install-WithWinget -Id 'Nvidia.CUDA' -Name 'CUDA Toolkit (newest)'; $cudaList = @(Find-Cuda) }
         $cuda = $cudaList | Select-Object -Last 1
     } else {
@@ -3412,6 +4177,9 @@ function Start-Installer {
     Write-Status pass 'CUDA Toolkit' ('{0} ({1})' -f $cudaLabel, $cuda.Path)
     if ($driverCuda -and $cuda.Version -gt $driverCuda) {
         Write-Status warn 'Driver' ('Driver {0} supports CUDA up to {1}, the toolkit is {2}: update the NVIDIA driver if the engine fails to start' -f $driver, $driverCuda, $cudaLabel)
+    }
+    if ($script:LegacyGpu -and $driverCuda -and $driverCuda -lt [version]'12.0') { # v2026.12.0002: the CUDA 12.x engine needs a driver of the CUDA 12 era
+        Write-Status warn 'Driver' ('Driver {0} predates CUDA 12: the CUDA 12.x engine needs a newer driver (Pascal/Volta are supported up to driver branch R580, the last one for these cards)' -f $driver)
     }
 
     # web and files tools (MCP servers for the chat): Node.js for the files server, uv for the web (page fetch) server
@@ -3448,6 +4216,7 @@ function Start-Installer {
     $terminal = Join-Path $dir 'terminal'
     $logDir = Join-Path $dir 'install-logs'
     Write-Status pass 'Release' "Strata $tag"
+    Test-StrataVersionSupport # v2026.12.0002: R8 warn about the GSQ-RCO IQ3_XXS requirement
     Write-Status pass 'Folder' $dir
 
     if (-not (Test-Path -LiteralPath (Join-Path $dir 'engine\CMakeLists.txt'))) {
@@ -3496,8 +4265,11 @@ function Start-Installer {
         Write-Status pass 'Engine' 'Already built for this Strata release, CUDA and GPU (use -Rebuild to compile again)'
     } else {
         if (Test-Path -LiteralPath $buildDir) { Remove-Item -LiteralPath $buildDir -Recurse -Force }
+        if ($script:LegacyGpu) { Write-Status info 'Legacy' ('Pascal/Volta: the engine is built for sm_{0} with -DSTRATA_EXPERIMENTAL_SM60=ON (community-tested upstream path) and the CUDA 12.x toolkit' -f $gpuArch) } # v2026.12.0002
         Write-Status info 'Compile' ('Configuring (GPU architecture sm_{0}) ...' -f $gpuArch)
-        $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && cmake -S engine -B build-q4lite -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF -DCMAKE_CUDA_ARCHITECTURES={2} -DSTRATA_GEOMETRY=q4_lite -DSTRATA_ISA_FLOOR=avx' -f $vcvars, $dir, $gpuArch)
+        # v2026.12.0002: the legacy GPU needs the experimental SM60 flag; without it the configure refuses an arch below 75
+        $sm60Flag = $(if ($gpuArch -lt 75) { ' -DSTRATA_EXPERIMENTAL_SM60=ON' } else { '' })
+        $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && cmake -S engine -B build-q4lite -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF -DCMAKE_CUDA_ARCHITECTURES={2} -DSTRATA_GEOMETRY=q4_lite -DSTRATA_ISA_FLOOR=avx{3}' -f $vcvars, $dir, $gpuArch, $sm60Flag)
         [void](Invoke-Tool -What 'configure' -CommandLine $cfgCmd -LogFile (Join-Path $logDir 'cmake-configure.log'))
         Write-Status pass 'Configure' 'Done'
         Write-Status info 'Compile' ('Building with {0} parallel jobs (a few minutes)' -f $jobs)
@@ -3550,14 +4322,16 @@ function Start-Installer {
             Copy-Item -Path (Join-Path $hit.DirectoryName '*') -Destination $visionDir -Recurse -Force
             break
         }
-        # 3) the official engine package (the picture reader ships inside it): newest cuda13 asset of this release, then the release the engines come from
+        # 3) the official engine package (the picture reader ships inside it): newest cuda13 asset of this release
+        #    (the cuda12 asset on a legacy GPU, v2026.12.0002), then the release the engines come from
         if (-not (Get-ChildItem -LiteralPath $visionDir -Recurse -Filter 'strata-vision.exe' -ErrorAction SilentlyContinue) -and $release) {
             $cands = @()
-            $best = @($release.assets | Where-Object { $_ -match '^strata-q4-lite-(\d+(?:\.\d+)+)-windows-x86_64-cuda-cuda13\.tar\.gz$' } |
+            $assetCuda = $(if ($script:LegacyGpu) { 'cuda12' } else { 'cuda13' }) # v2026.12.0002: a legacy GPU takes the cuda12 package
+            $best = @($release.assets | Where-Object { $_ -match ('^strata-q4-lite-(\d+(?:\.\d+)+)-windows-x86_64-cuda-' + $assetCuda + '\.tar\.gz$') } |
                 ForEach-Object { [pscustomobject]@{ Asset = $_; Ver = [version]$Matches[1] } } | Sort-Object Ver -Descending)
             foreach ($b1 in $best) { $cands += [pscustomobject]@{ Tag = $tag; Asset = $b1.Asset } }
             if ($release.engines_from -and $release.engine_version) {
-                $cands += [pscustomobject]@{ Tag = [string]$release.engines_from; Asset = ('strata-q4-lite-{0}-windows-x86_64-cuda-cuda13.tar.gz' -f $release.engine_version) }
+                $cands += [pscustomobject]@{ Tag = [string]$release.engines_from; Asset = ('strata-q4-lite-{0}-windows-x86_64-cuda-{1}.tar.gz' -f $release.engine_version, $assetCuda) } # v2026.12.0002: cuda12 on a legacy GPU
             }
             foreach ($c in $cands) {
                 $archive = Join-Path $env:TEMP $c.Asset
@@ -3601,11 +4375,54 @@ function Start-Installer {
         $mDir  = Join-Path $modelsDir $m.Id
         $pDir  = Join-Path $packsDir  $m.Id
         New-Item -ItemType Directory -Force -Path $mDir | Out-Null
+        $script:InstallStage = 'Model preparation'; $script:InstallModelId = $m.Id # v2026.12.0002: R7 remember the model for the failure hint
 
         if ($m.Local) {
             # update mode: the files on disk are used as they are, nothing is downloaded
-            $entries = @(Get-ChildItem -LiteralPath $mDir -Filter '*.gguf' | Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name |
-                ForEach-Object { [pscustomobject]@{ Name = $_.Name; Size = $_.Length } })
+            # v2026.12.0002: recursive, relative names (a PLE / mmproj file may sit in a subfolder)
+            $entries = @(Get-ChildItem -LiteralPath $mDir -Recurse -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name |
+                ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring($mDir.Length).TrimStart('\'); Size = $_.Length } })
+            # v2026.12.0002: stage the _other files into the model folder first (hard links, no second copy of the bytes)
+            if ($m.PSObject.Properties['SourceFiles'] -and @($m.SourceFiles).Count -gt 0) {
+                foreach ($sf in @($m.SourceFiles)) {
+                    $dst = Join-Path $mDir $sf.Name
+                    if ((Test-Path -LiteralPath $dst) -and ((Get-Item -LiteralPath $dst).Length -eq (Get-Item -LiteralPath $sf.Path).Length)) { continue }
+                    Link-File -Source $sf.Path -Dest $dst
+                }
+                Write-Status pass 'File' ('{0} file(s) linked from _other into the model folder' -f @($m.SourceFiles).Count)
+            }
+            # v2026.12.0002 (R6): models from _other may keep files in subfolders - rescan with relative
+            # names, verify every file, and resolve the mmproj (model folder / _shared / download)
+            if ($m.PSObject.Properties['NeedsMmproj']) {
+                $entries = @(Get-ChildItem -LiteralPath $mDir -Recurse -Filter '*.gguf' | Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name |
+                    ForEach-Object { [pscustomobject]@{ Name = $_.FullName.Substring($mDir.Length).TrimStart('\'); Size = $_.Length } }) # v2026.12.0002: R6
+                foreach ($e in $entries) {
+                    if (-not (Test-Path -LiteralPath (Join-Path $mDir $e.Name))) { throw "Model file missing: $(Join-Path $mDir $e.Name)" } # v2026.12.0002: R6
+                }
+                if ($m.PleName) {
+                    $plePath = Join-Path $mDir $m.PleName
+                    if (-not (Test-Path -LiteralPath $plePath)) { throw "PLE file missing: $plePath" } # v2026.12.0002: R6
+                    if (-not ($entries | Where-Object { $_.Name -eq $m.PleName })) {
+                        $entries += [pscustomobject]@{ Name = $m.PleName; Size = (Get-Item -LiteralPath $plePath).Length } # v2026.12.0002: R6
+                    }
+                }
+                $mmprojLocal = $null
+                if ($m.MmprojSource -eq 'model' -and $m.MmprojPath) {
+                    $mmprojLocal = $m.MmprojPath # v2026.12.0002: R6 mmproj is already in the model folder
+                } elseif ($m.MmprojSource -eq 'shared' -and $m.MmprojPath) {
+                    $mmprojLocal = Join-Path $mDir (Split-Path $m.MmprojPath -Leaf)
+                    Link-File -Source $m.MmprojPath -Dest $mmprojLocal # v2026.12.0002: R6 hard-link from models\_shared
+                } elseif ($m.NeedsMmproj) {
+                    $sharedMmproj = Join-Path $sharedDir 'mmproj-BF16.gguf'
+                    $mmEntry = Get-HfEntryByUrl -Url $DefaultMmprojUrl # v2026.12.0002: R6 the entry already carries Name/Size/Sha
+                    Get-RemoteFile -Entry $mmEntry -Dest $sharedMmproj # v2026.12.0002: R6 resumable download into _shared
+                    $mmprojLocal = Join-Path $mDir 'mmproj-BF16.gguf'
+                    Link-File -Source $sharedMmproj -Dest $mmprojLocal # v2026.12.0002: R6 hard-link into the model folder
+                }
+                if ($mmprojLocal -and -not ($entries | Where-Object { (Split-Path $_.Name -Leaf) -match '^mmproj' })) { # v2026.12.0002: match by file name
+                    $entries += [pscustomobject]@{ Name = (Split-Path $mmprojLocal -Leaf); Size = (Get-Item -LiteralPath $mmprojLocal).Length } # v2026.12.0002: R6 the existing role pick and --vision use it
+                }
+            }
             if ($entries.Count -eq 0) { throw "No model files found in $mDir." }
             Write-Status pass 'File' ('{0} model file(s) already on disk' -f $entries.Count)
         } else {
@@ -3617,7 +4434,7 @@ function Start-Installer {
                 catch { Write-Status warn $m.Id $_.Exception.Message }
             }
             if ($entries.Count -eq 0) { throw "No downloadable files could be resolved for $($m.Id)." }
-            if (-not ($entries | Where-Object { $_.Name -match '^mmproj' })) {
+            if (-not ($entries | Where-Object { (Split-Path $_.Name -Leaf) -match '^mmproj' })) { # v2026.12.0002: match by file name
                 try {
                     $entries += Get-HfEntryByUrl -Url $DefaultMmprojUrl
                     Write-Status info 'Sources' 'The database lists no picture file for this model: using the default mmproj-BF16.gguf'
@@ -3668,15 +4485,15 @@ function Start-Installer {
         $pleEntry = $entries | Where-Object { $_.Name -match '-00002-of-\d+' } | Select-Object -First 1
         if (-not $pleEntry) {
             $pleEntry = $entries | Where-Object {
-                ($_.Name -notmatch '^mmproj') -and
+                ((Split-Path $_.Name -Leaf) -notmatch '^mmproj') -and
                 ($_.Name -ne $shard1Entry.Name) -and
                 ($_.Name -match '(?i)(^|[^A-Za-z0-9])(ple|n-?gram|embed(d|ed|ding)?)([^A-Za-z0-9]|$)')
             } | Select-Object -First 1
         }
         if (-not $pleEntry) { $pleEntry = $shard1Entry }
-        $mmprojEntry = $entries | Where-Object { $_.Name -match '^mmproj' } | Select-Object -First 1
-        if ($m.PleName) { $hit = $entries | Where-Object { $_.Name -eq $m.PleName } | Select-Object -First 1; if ($hit) { $pleEntry = $hit } }
-        if ($m.MmprojName) { $hit = $entries | Where-Object { $_.Name -eq $m.MmprojName } | Select-Object -First 1; if ($hit) { $mmprojEntry = $hit } }
+        $mmprojEntry = $entries | Where-Object { (Split-Path $_.Name -Leaf) -match '^mmproj' } | Select-Object -First 1 # v2026.12.0002: match by file name
+        if ($m.PleName) { $hit = $entries | Where-Object { ($_.Name -eq $m.PleName) -or ((Split-Path $_.Name -Leaf) -eq (Split-Path $m.PleName -Leaf)) } | Select-Object -First 1; if ($hit) { $pleEntry = $hit } } # v2026.12.0002: relative path or file name
+        if ($m.MmprojName) { $hit = $entries | Where-Object { (Split-Path $_.Name -Leaf) -eq (Split-Path $m.MmprojName -Leaf) } | Select-Object -First 1; if ($hit) { $mmprojEntry = $hit } } # v2026.12.0002: file name
         $modelContext = if ($m.MaxContext -and -not $contextForAll) { [string]$m.MaxContext } else { [string]$Context }
 
         $shard1Path = Join-Path $mDir $shard1Entry.Name
@@ -3690,8 +4507,9 @@ function Start-Installer {
             Write-Status info 'Reinstall' ('{0}: trunk view and expert pack are rebuilt' -f $m.Id)
         }
 
+        $script:InstallStage = 'Trunk/Pack' # v2026.12.0002: R7 remember the stage for the failure hint
         # trunk view
-        $trunkOk = $m.Local -or ((Test-Path -LiteralPath $trunkPath) -and ((Get-Item -LiteralPath $trunkPath).Length -gt 0) -and ((Get-Item -LiteralPath $trunkPath).LastWriteTime -ge (Get-Item -LiteralPath $shard1Path).LastWriteTime))
+        $trunkOk = ($m.Local -and (Test-Path -LiteralPath $trunkPath)) -or ((Test-Path -LiteralPath $trunkPath) -and ((Get-Item -LiteralPath $trunkPath).Length -gt 0) -and ((Get-Item -LiteralPath $trunkPath).LastWriteTime -ge (Get-Item -LiteralPath $shard1Path).LastWriteTime)) # v2026.12.0002: R6 a Local (_other) model without a trunk file must build it; installed models always have one, so nothing changes for -Update
         if ($trunkOk) { Write-Status pass 'Trunk' ('{0} (Already prepared)' -f $trunkName) }
         else {
             if (Test-Path -LiteralPath $trunkPath) { Remove-Item -LiteralPath $trunkPath -Force }
@@ -3777,6 +4595,15 @@ function Start-Installer {
         [IO.File]::WriteAllText($cfgPath, $json, (New-Object System.Text.UTF8Encoding($false)))
         Write-Status pass 'Config' $cfgPath
 
+        # v2026.12.0002: smoke test - every path the run config points to must exist
+        $smokeBad = @()
+        $a = @($engineArgs)
+        for ($k = 0; $k -lt ($a.Count - 1); $k++) {
+            if ($a[$k] -in @('--pack', '--native', '--native-dense-gguf', '--ple-gguf', '--expert-profile', '--vision') -and -not (Test-Path -LiteralPath $a[$k + 1])) { $smokeBad += ('{0} -> {1}' -f $a[$k], $a[$k + 1]) }
+        }
+        if ($smokeBad.Count -gt 0) { throw ("Smoke test failed for {0}: missing {1}" -f $m.Id, ($smokeBad -join '; ')) }
+        Write-Status pass 'Smoke' ('All run config paths exist for {0}' -f $m.Id)
+
         # hardware.json for strata_benchmark.py (sw and model parts; hardware itself is auto-detected)
         New-Item -ItemType Directory -Force -Path $filesDir | Out-Null
         @{
@@ -3798,7 +4625,7 @@ function Start-Installer {
 
     # ---- launcher, shortcuts
     New-Item -ItemType Directory -Force -Path $filesDir | Out-Null
-    Write-Status pass 'Folder' ('{0} (files shared with the models)' -f $filesDir)
+    Write-Status pass 'Folder' ('{0} (shared with the models)' -f $filesDir) # v2026.12.0002: shorter label
     $launcherPath = Join-Path $dir 'launch.ps1'
     [IO.File]::WriteAllText($launcherPath, $LauncherSource, (New-Object System.Text.UTF8Encoding($false)))
     Write-Status pass 'Launcher' $launcherPath
@@ -3858,6 +4685,13 @@ function Start-Installer {
         [IO.File]::WriteAllText($benchPath, ($BenchmarkSource -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
         Write-Status warn 'Benchmark' ('Repository copy unavailable ({0}): using the built-in copy' -f $script:LastDownloadError)
     }
+    # v2026.12.0002: the benchmark version for the tray label, read from the script that was just written
+    $benchVersion = ''
+    try {
+        $benchText = if ($benchContent) { $benchContent } else { $BenchmarkSource }
+        $bvm = [regex]::Match([string]$benchText, '(?m)^BENCH_VERSION\s*=\s*"([^"]+)"')
+        if ($bvm.Success) { $benchVersion = $bvm.Groups[1].Value }
+    } catch { }
     $trayNote = ''
     $trayResult = $null
     if (-not $NoTray) {
@@ -3870,6 +4704,18 @@ function Start-Installer {
         } catch { }
         $entries = @()
         foreach ($s in $summary) {
+            # v2026.12.0002: the model's Hugging Face page, from the first database link
+            # (https://huggingface.co/<repo>/... -> https://huggingface.co/<repo>); empty when unknown
+            $siteUrl = ''
+            try {
+                # v2026.12.0002: the link from the Model column of the database; the first download
+                # link is the fallback (it points into the same repository), empty when unknown
+                if ($s.Def.PSObject.Properties['Site'] -and [string]$s.Def.Site) { $siteUrl = [string]$s.Def.Site }
+                elseif ($s.Def.PSObject.Properties['Files'] -and @($s.Def.Files).Count -gt 0 -and
+                    ([string]$s.Def.Files[0]) -match '^https://huggingface\.co/(?<repo>[^/]+/[^/]+)') { $siteUrl = 'https://huggingface.co/' + $Matches['repo'] }
+                # v2026.12.0002: -Update models come from Get-InstalledModels and carry no links - take the database link by id
+                if (-not $siteUrl -and $dbSiteMap -and $dbSiteMap.ContainsKey([string]$s.Def.Id)) { $siteUrl = [string]$dbSiteMap[[string]$s.Def.Id] }
+            } catch { }
             $menuTag = ''
             if ($s.Def.PSObject.Properties['Tag'] -and [string]$s.Def.Tag) { $menuTag = [string]$s.Def.Tag }
             elseif ([int]$s.Def.No -gt 0) { $menuTag = [string][int]$s.Def.No }
@@ -3886,11 +4732,12 @@ function Start-Installer {
                 id = $s.Def.Id; title = $s.Def.Title; modelName = $s.ModelName; quant = $s.Def.Quant; config = $s.Config; launcher = $launcherPath; buildDir = $dir
                 python = $venvPy; port = $Port; filesDir = $(if ($npxExe) { $filesDir } else { '' }); web = [bool]$uvxExe; images = $s.Images
                 icon = (Resolve-ModelIcon $s.Def); benchmark = $benchPath
+                site = $siteUrl # v2026.12.0002: the model's Hugging Face page for the tray [MODEL] click
             }
         }
         try {
             $engineNum = [regex]::Match([string]$engineVersion, '\d+(?:\.\d+)+').Value
-            $trayResult = Install-StrataTray -TrayDir (Join-Path $dataDir 'tray') -IconPath (Get-IconFile 'strata') -Entries $entries -StrataTag $tag -EngineVersion $engineNum -HfIcon (Get-IconFile 'hugging-face') -DbNoMap $dbNoMap
+            $trayResult = Install-StrataTray -TrayDir (Join-Path $dataDir 'tray') -IconPath (Get-IconFile 'strata') -Entries $entries -StrataTag $tag -EngineVersion $engineNum -HfIcon (Get-IconFile 'hugging-face') -DbNoMap $dbNoMap -NewBuildDir $dir -BenchVersion $benchVersion # v2026.12.0002: kept entries follow the new build folder; v2026.12.0002: benchmark version
             $onOff = $(if ($trayResult.Autostart) { 'ON' } else { 'OFF' })
             if ($trayResult.Started) {
                 Write-Status pass 'Tray' ('Notification-area menu started (Startup with Windows: {0})' -f $onOff)
@@ -3951,6 +4798,7 @@ try {
     Write-Log "Unhandled error: $($_.Exception.Message)" -Type "ERROR"
     Write-Host ''
     Write-Status fail 'Error' $_.Exception.Message
+    Show-InstallFailureHint -Stage $script:InstallStage -ModelId $script:InstallModelId -ErrorText $_.Exception.Message # v2026.12.0002: R7
     Write-Wrapped 'Logs: <build folder>\install-logs. The script can be run again: finished steps are skipped and downloads resume.' 25 'DarkGray'
     if ($Auto) { exit 1 }
     Write-Host "`n Press any key..." -ForegroundColor Gray
