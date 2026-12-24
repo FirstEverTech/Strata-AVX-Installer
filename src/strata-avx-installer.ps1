@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0002
+.VERSION 2026.12.0003
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,25 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0003 - AMD Radeon (ROCm / HIP) support for the cards Strata supports officially (wave32: RDNA2 and newer).
+               - Screen 2/7 (under the install folder overview) asks whether to create a "Strata AVX Files" desktop shortcut to Strata-data\files
+                 (Y/N, one key, no Enter; -Yes / -Auto create it, -Update refreshes it only if it exists, -NoShortcuts skips it).
+               - The engine is compiled on this PC with STRATA_ENABLE_HIP=ON, STRATA_GEOMETRY=q4_lite and
+                 STRATA_ISA_FLOOR=avx (no STRATA_PORTABLE: it excludes the ISA floor), so it runs on a CPU
+                 without AVX2. Nothing here has been run on a real AMD card by the installer's author yet.
+               - Screen 2/7 detects the GPU: NVIDIA first (as before), else an AMD Radeon (Win32_VideoController,
+                 PCI device table and name rules of Strata v0.2.34). New parameters: -Backend Auto|Cuda|Hip and
+                 -AmdArch gfxNNNN (forces the architecture when the card is not recognised).
+               - Validated / community / unvalidated architectures are reported as Strata's hip_backend.cmake lists
+                 them. Vega / GCN (gfx906, gfx90c; wave64) is refused with an explanation: Strata's Windows HIP
+                 backend is wave32 only.
+               - No CUDA Toolkit is needed: ROCm (compiler, HIP runtime, rocBLAS) is installed from AMD's
+                 TheRock Python wheels into Strata-data\rocm-win-<gfx> (several GB, shared by all builds of
+                 that card); version and index are read from the cloned terminal\tools\hip\build_windows.bat.
+               - The build folder is Strata-<version>-avx-hip-<gfx>; the run config gets "backend": "hip" and
+                 the ROCm bin folder in lib_dirs; hardware.json carries the GPU name for the benchmark.
+                 -SelfTest lists the AMD adapters and their architecture. strata-device --list-devices is
+                 run after the build (non-fatal check).
 v2026.12.0002 - Models kept in models\_other and a failure hint with the log paths.
                - New Get-OtherModels: scans <Root>\Strata-data\models\_other\<model-id>\ for GGUF
                  files (shard 1 / shard 2 / PLE / ngram / mmproj, quant from the file name) and lists
@@ -68,7 +87,7 @@ v2026.12.0002 - Models kept in models\_other and a failure hint with the log pat
                  (the link from the Model column of the database; models outside the list open
                  an HF search by the model id). The tray fills in missing links on its own at
                  startup, so models installed by older versions also get their page;
-               - Tray: the menu header is three lines: "Strata AVX Installer v:<tool>"
+               - Tray: the menu header is three lines: "Strata AVX Installer v<tool>"
                  (bold), "Based on Strata v<x> - Engine v<y>" (click opens the Strata release)
                  and "GGUF LLMs Database: <date>" (click opens the database in the repository).
                - Tray: new [MONITOR] tag shows the CPU / MEM / VRAM use in percent (e.g. "CPU 3% |
@@ -142,6 +161,7 @@ v2026.12.0001 - First release.
                 https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/gguf-llms-latest.md
     Screen 4/7: Context window and start confirmation.
     Screen 5/7: Tools (Git, Python, Visual Studio Build Tools, CUDA Toolkit; installed with winget).
+                An AMD Radeon needs no CUDA Toolkit: its ROCm compiler and libraries come on screen 6/7.
     Screen 6/7: Strata sources, q4_lite engine (STRATA_ISA_FLOOR=avx), Python environment, picture reader.
     Screen 7/7: Model download (resumable, SHA-256 checked), preparation, run configs, launcher, shortcuts.
 
@@ -160,6 +180,14 @@ v2026.12.0001 - First release.
 
 .PARAMETER CudaVersion
     'latest' (newest installed, else install) or an installed version such as 13.5.
+
+.PARAMETER Backend
+    'Auto' (default: NVIDIA when nvidia-smi is found, else an AMD Radeon), 'Cuda' or 'Hip'.
+    The AMD (HIP) path covers the wave32 cards Strata supports (RDNA2 and newer); not run on a real card by the author yet.
+
+.PARAMETER AmdArch
+    AMD GPU architecture such as gfx1100 or gfx1030. Only needed when the card is not recognised
+    by its PCI device id or name.
 
 .PARAMETER Context
     Token context window written into the run configs. When given explicitly it is set for ALL
@@ -206,6 +234,8 @@ param(
     [string]$Root = 'C:\AI',
     [string]$StrataVersion = 'Latest',
     [string]$CudaVersion = 'Latest',
+    [ValidateSet('Auto', 'Cuda', 'Hip')][string]$Backend = 'Auto', # v2026.12.0003
+    [string]$AmdArch = '', # v2026.12.0003
     [string]$PythonVersion = '3.12',
     [int]$Port = 8080,
     [int]$Context = 131072,
@@ -241,7 +271,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0002" # legacy GPU (Pascal/Volta) support and audit fixes
+$ScriptVersion = "2026.12.0003" # v2026.12.0003: AMD Radeon (HIP) support
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -280,6 +310,140 @@ $script:InstallModelId = ''
 # v2026.12.0002: legacy GPU (Pascal sm_60/61, Volta sm_70) - the engine is then built with
 # STRATA_EXPERIMENTAL_SM60=ON and a CUDA 12.x toolkit (CUDA 13 dropped these architectures)
 $script:LegacyGpu = $false
+
+# v2026.12.0003: AMD Radeon (ROCm / HIP) support. $script:GpuBackend is 'cuda' (NVIDIA, as before) or 'hip' (AMD).
+# The tables follow Strata v0.2.34 (MIT, github.com/Niko1221/Strata): terminal/strata_control/engine_component.py
+# (WIN_AMD_DEVICE_ARCH, WIN_AMD_UMA_IDS, WIN_AMD_IGPU_IDS, gfx_from_name) and engine/cmake/hip_backend.cmake (the
+# validated / community / unvalidated lists). The Vega ids below (Renoir, Cezanne, Barcelo = gfx90c) are this
+# installer's own mapping: Strata lists those ids only as unsupported integrated GPUs.
+$script:GpuBackend = 'cuda'
+$script:HipArch = ''          # for example gfx1100
+$script:HipClass = ''         # validated | community | unvalidated | wave64
+$script:HipWave64 = $false    # gfx906 / gfx90c: the experimental STRATA_HIP_GFX906 build (wave64)
+$script:AmdDeviceArch = @{ '744c' = 'gfx1100'; '7448' = 'gfx1100'; '745e' = 'gfx1100'; '747e' = 'gfx1101'; '7480' = 'gfx1102'
+                           '7590' = 'gfx1200'; '7550' = 'gfx1201'; '7551' = 'gfx1201'
+                           '73bf' = 'gfx1030'; '73af' = 'gfx1030'; '73a5' = 'gfx1030'; '73a1' = 'gfx1030'; '73df' = 'gfx1031'
+                           '73ff' = 'gfx1032'; '73ef' = 'gfx1032'; '73e3' = 'gfx1032' }
+$script:AmdUmaDeviceArch = @{ '1586' = 'gfx1151'; '150e' = 'gfx1150'; '15bf' = 'gfx1103'; '15c8' = 'gfx1103'; '164f' = 'gfx1103'
+                              '1900' = 'gfx1103'; '1901' = 'gfx1103' }
+$script:AmdVegaDeviceArch = @{ '1636' = 'gfx90c'; '1638' = 'gfx90c'; '15e7' = 'gfx90c' }
+$script:AmdIgpuIds = @('1114', '1902', '164e', '1681', '1638', '1636', '15d8', '15e7')
+$script:HipValidated = @('gfx1100', 'gfx1103', 'gfx1151', 'gfx1201')
+$script:HipCommunity = @('gfx1101', 'gfx1150', 'gfx1200')
+$script:HipUnvalidated = @('gfx1010', 'gfx1011', 'gfx1012', 'gfx1102', 'gfx1030', 'gfx1031', 'gfx1032', 'gfx1034', 'gfx1152', 'gfx1153', 'gfx1170', 'gfx1171', 'gfx1172', 'gfx1250')
+$script:HipWave64List = @('gfx906', 'gfx90c')
+# the rocm-sdk-device-<gfx> packages of AMD's nightly index https://nightly.repo.amd.com/rocm/whl-next/ (listed 2026-12-19)
+$script:RocmDeviceWheels = @('gfx1010', 'gfx1011', 'gfx1012', 'gfx1030', 'gfx1031', 'gfx1032', 'gfx1033', 'gfx1034', 'gfx1035', 'gfx1036',
+                             'gfx1100', 'gfx1101', 'gfx1102', 'gfx1103', 'gfx1150', 'gfx1151', 'gfx1152', 'gfx1153', 'gfx1170', 'gfx1171',
+                             'gfx1200', 'gfx1201', 'gfx1250', 'gfx900', 'gfx906', 'gfx908', 'gfx90a', 'gfx90c', 'gfx942', 'gfx950')
+
+function Get-AmdArchFromName([string]$Name) {
+    # the architecture a marketing name implies ('' when the name says nothing); the rules of Strata's gfx_from_name
+    $t = ($Name -replace '\s+', ' ').ToUpper()
+    if ($t -notmatch 'AMD|RADEON|RYZEN') { return '' }
+    if ($t -match '\b(8060S|8050S)\b' -or $t -match 'RYZEN AI MAX') { return 'gfx1151' }
+    if ($t -match '\bR9700\b|\bR97\d\d\b|\bAI PRO R97' -or $t -match '\bRX 9070\b') { return 'gfx1201' }
+    if ($t -match '\bRX 906\d\b|\bR96\d\d\b|\bAI PRO R96') { return 'gfx1200' }
+    if ($t -match '\b(?:RX |W)(7[5-9]\d\d)\b') {
+        $series = [int][math]::Floor([int]$Matches[1] / 100)
+        switch ($series) { 79 { return 'gfx1100' } 78 { return 'gfx1101' } 77 { return 'gfx1101' } 76 { return 'gfx1102' } 75 { return 'gfx1102' } }
+    }
+    if ($t -match '\b(780M|760M|740M)\b') { return 'gfx1103' }
+    if ($t -match '\b(880M|890M)\b') { return 'gfx1150' }
+    if ($t -match '\b860M\b') { return 'gfx1152' }
+    if ($t -match '\bRX (6\d{3})\b') {
+        $n = [int]$Matches[1]
+        if ($n -ge 6800) { return 'gfx1030' }
+        if ($n -eq 6700 -or $n -eq 6750 -or $t -match '6700 XT') { return 'gfx1031' }
+        if ($n -ge 6600 -and $n -lt 6700) { return 'gfx1032' }
+        if ($n -eq 6500 -or $n -eq 6400) { return 'gfx1034' }
+    }
+    return ''
+}
+function Get-AmdGpus {
+    # the AMD display adapters Windows reports (PCI vendor 1002): Name, DeviceId (4 hex digits), Arch ('' when unknown), Integrated, RamBytes, Driver
+    $list = @()
+    try {
+        foreach ($v in @(Get-CimInstance -ClassName Win32_VideoController -ErrorAction Stop)) {
+            if ([string]$v.PNPDeviceID -match 'VEN_1002&DEV_([0-9A-Fa-f]{4})') {
+                $id = $Matches[1].ToLower()
+                $name = ([string]$v.Name).Trim()
+                $arch = ''; $integrated = $false
+                if ($script:AmdDeviceArch.ContainsKey($id)) { $arch = $script:AmdDeviceArch[$id] }
+                elseif ($script:AmdUmaDeviceArch.ContainsKey($id)) { $arch = $script:AmdUmaDeviceArch[$id]; $integrated = $true }
+                elseif ($script:AmdVegaDeviceArch.ContainsKey($id)) { $arch = $script:AmdVegaDeviceArch[$id]; $integrated = $true }
+                elseif ($script:AmdIgpuIds -contains $id) { $integrated = $true }
+                if (-not $arch) { $arch = Get-AmdArchFromName $name }
+                $ram = 0.0
+                if ($v.AdapterRAM) { $ram = [double]$v.AdapterRAM }
+                $list += [pscustomobject]@{ DeviceId = $id; Name = $name; Arch = $arch; Integrated = $integrated; RamBytes = $ram; Driver = [string]$v.DriverVersion }
+            }
+        }
+    } catch { }
+    return @($list)
+}
+function Get-HipArchClass([string]$Arch) {
+    if ($script:HipValidated -contains $Arch) { return 'validated' }
+    if ($script:HipCommunity -contains $Arch) { return 'community' }
+    if ($script:HipUnvalidated -contains $Arch) { return 'unvalidated' }
+    if ($script:HipWave64List -contains $Arch) { return 'wave64' }
+    return ''
+}
+function Install-RocmWheels {
+    # v2026.12.0003: ROCm (compiler, HIP runtime, rocBLAS, device code of one architecture) from AMD's TheRock Python wheels into a
+    # private venv, the way Strata's terminal\tools\hip\build_windows.bat does it. Returns the ROCm root folder.
+    param([Parameter(Mandatory)][string]$Python, [Parameter(Mandatory)][string]$VenvDir, [Parameter(Mandatory)][string]$Arch,
+          [Parameter(Mandatory)][string]$Version, [Parameter(Mandatory)][string]$Index, [Parameter(Mandatory)][string]$LogDir)
+    $venvPy = Join-Path $VenvDir 'Scripts\python.exe'
+    $sdk = Join-Path $VenvDir 'Scripts\rocm-sdk.exe'
+    if (-not (Test-Path -LiteralPath $venvPy)) {
+        & $Python -m venv $VenvDir
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $venvPy)) { throw 'Could not create the ROCm Python environment.' }
+    }
+    $extras = 'libraries,devel,device-' + $Arch
+    $want = '{0} {1}' -f $Version, $extras
+    $stamp = Join-Path $VenvDir 'strata-rocm.txt'
+    $have = ''
+    if (Test-Path -LiteralPath $stamp) { $have = (Get-Content -LiteralPath $stamp -Raw).Trim() }
+    if ($have -ne $want) {
+        Write-Status info 'ROCm' ('Installing ROCm {0} [{1}] from {2} (several GB, once; shared by every build for {3}) ...' -f $Version, $extras, $Index, $Arch)
+        $pipCmd = '"{0}" -m pip install --disable-pip-version-check --index-url "{1}" "rocm[{2}]=={3}"' -f $venvPy, $Index, $extras, $Version
+        [void](Invoke-Tool -What 'rocm install' -CommandLine $pipCmd -LogFile (Join-Path $LogDir 'rocm-install.log'))
+        [void](Invoke-Tool -What 'rocm init' -CommandLine ('"{0}" init' -f $sdk) -LogFile (Join-Path $LogDir 'rocm-init.log'))
+        Set-Content -LiteralPath $stamp -Value $want -Encoding ASCII
+    } else {
+        Write-Status pass 'ROCm' ('{0} [{1}] already installed in {2}' -f $Version, $extras, $VenvDir)
+    }
+    $rootOut = @(& $sdk path --root)
+    $root = ([string]$rootOut[0]).Trim()
+    if (-not $root -or -not (Test-Path -LiteralPath (Join-Path $root 'lib\llvm\bin\clang++.exe'))) {
+        throw ('The ROCm folder has no compiler (lib\llvm\bin\clang++.exe): {0}. Delete {1} and run this script again.' -f $root, $VenvDir)
+    }
+    if ($root -cmatch '[^\x20-\x7E]') { throw ('The ROCm folder path contains non-ASCII characters ({0}); choose an install folder with a plain ASCII path.' -f $root) }
+    if (-not (Test-Path -LiteralPath (Join-Path $root ('.kpack\blas_lib_{0}.kpack' -f $Arch)))) {
+        Write-Status warn 'ROCm' ('No rocBLAS device code for {0} (.kpack\blas_lib_{0}.kpack) in the ROCm folder: the engine may fail to start' -f $Arch)
+    }
+    Write-Status pass 'ROCm' $root
+    return $root
+}
+function New-HipBuildCmd {
+    # v2026.12.0003: a small ASCII .cmd that sets up the MSVC (vcvars) and HIP environment and runs one command line. Running the build through
+    # a file avoids cmd's line-length limit and the quoting of PATH entries that contain parentheses.
+    param([Parameter(Mandatory)][string]$Path, [string]$Vcvars = '', [Parameter(Mandatory)][string]$RocmRoot, [Parameter(Mandatory)][string]$WorkDir, [Parameter(Mandatory)][string]$Command)
+    $lines = @('@echo off')
+    if ($Vcvars) { $lines += ('call "{0}" >nul' -f $Vcvars); $lines += 'if errorlevel 1 exit /b 1' }
+    $lines += 'set "HIP_PLATFORM=amd"'
+    $lines += ('set "HIP_PATH={0}"' -f $RocmRoot)
+    $lines += ('set "ROCM_PATH={0}"' -f $RocmRoot)
+    $lines += ('set "PATH={0}\bin;{0}\lib\llvm\bin;%PATH%"' -f $RocmRoot)
+    $lines += ('cd /d "{0}"' -f $WorkDir)
+    $lines += $Command
+    $lines += 'if errorlevel 1 exit /b 1'
+    $lines += 'exit /b 0'
+    $text = ($lines -join "`r`n") + "`r`n"
+    if ($text -cmatch '[^\x00-\x7F]') { throw ('The build helper {0} would contain non-ASCII characters (a path with accents?). Use an install folder with a plain ASCII path.' -f $Path) }
+    [IO.File]::WriteAllText($Path, $text, [System.Text.Encoding]::ASCII)
+}
 # =============================================
 
 # =============================================
@@ -305,17 +469,22 @@ if ($SelfTest) {
             elseif ($ccInt -lt 75) { $lines += ('GPU: sm_' + $ccText + ' (legacy GPU: built with the experimental STRATA_EXPERIMENTAL_SM60 path and a CUDA 12.x toolkit)') }
         }
     }
+    elseif (@(Get-AmdGpus).Count -gt 0) { $lines += 'NVIDIA driver: not found (this PC has an AMD GPU: the HIP path is used)' } # v2026.12.0003
     else { $lines += 'NVIDIA driver: NOT FOUND (WARNING: install the current driver)' }
     $cudaBase = Join-Path $env:ProgramFiles 'NVIDIA GPU Computing Toolkit\CUDA'
     $cudas = @(if (Test-Path -LiteralPath $cudaBase) { Get-ChildItem -LiteralPath $cudaBase -Directory | ForEach-Object { $_.Name } })
-    $lines += ('CUDA toolkits: ' + $(if ($cudas.Count) { $cudas -join ', ' } else { 'none (WARNING)' }))
+    $lines += ('CUDA toolkits: ' + $(if ($cudas.Count) { $cudas -join ', ' } else { $(if ($smiCmd) { 'none (WARNING)' } else { 'none' }) }))
+    foreach ($ag in @(Get-AmdGpus)) { # v2026.12.0003: AMD adapters and the architecture Strata would run them as
+        $agClass = Get-HipArchClass $ag.Arch
+        $lines += ('AMD GPU: {0} (device {1}, arch {2}{3}{4})' -f $ag.Name, $ag.DeviceId, $(if ($ag.Arch) { $ag.Arch } else { 'unknown' }), $(if ($ag.Integrated) { ', integrated' } else { '' }), $(if ($agClass) { ', ' + $agClass } else { '' }))
+    }
     try { $free = [math]::Round((Get-PSDrive -Name (Split-Path $Root -Qualifier).TrimEnd(':')).Free / 1GB); $lines += ('Free space on ' + (Split-Path $Root -Qualifier) + ': ' + $free + ' GB') } catch { $lines += 'Free space: could not be read' }
     $stModels = Join-Path $Root 'Strata-data\models'
     if (Test-Path -LiteralPath $stModels) {
         $mdl = @(Get-ChildItem -LiteralPath $stModels -Directory | Where-Object { $_.Name -notlike '_*' } | ForEach-Object { $_.Name })
         $lines += ('Model folders: ' + $(if ($mdl.Count) { $mdl -join ', ' } else { 'none' }))
     } else { $lines += 'Model folders: no Strata-data folder yet' }
-    $builds = @(Get-ChildItem -LiteralPath $Root -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    $builds = @(Get-ChildItem -LiteralPath $Root -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
     $lines += ('Build folders: ' + $(if ($builds.Count) { $builds -join ', ' } else { 'none' }))
     $lines += ''
     $lines += 'Nothing was changed. This report can be sent for support.'
@@ -336,7 +505,7 @@ if ($SelfTest) {
 if ($Quiet) {
     $scriptPath = $PSCommandPath
     $newArgs = @()
-    foreach ($sw in 'Model', 'Root', 'StrataVersion', 'CudaVersion', 'PythonVersion', 'Port', 'Context', 'Jobs') {
+    foreach ($sw in 'Model', 'Root', 'StrataVersion', 'CudaVersion', 'Backend', 'AmdArch', 'PythonVersion', 'Port', 'Context', 'Jobs') { # v2026.12.0003: Backend, AmdArch
         $v = (Get-Variable -Name $sw -ValueOnly)
         if ($null -ne $v -and $v.ToString() -ne '') { $newArgs += "-$sw `"$v`"" }
     }
@@ -367,6 +536,8 @@ if (-not $isAdmin) {
     if ($Root -ne 'C:\AI')             { $argList += "-Root `"$($Root -replace '\\$', '\\')`"" }
     if ($StrataVersion -ne 'latest')   { $argList += "-StrataVersion `"$StrataVersion`"" }
     if ($CudaVersion -ne 'latest')     { $argList += "-CudaVersion `"$CudaVersion`"" }
+    if ($Backend -ne 'Auto')           { $argList += "-Backend `"$Backend`"" } # v2026.12.0003
+    if ($AmdArch)                      { $argList += "-AmdArch `"$AmdArch`"" } # v2026.12.0003
     if ($Auto)                        { $argList += '-Auto' }
     if ($Update)                      { $argList += '-Update' }
     if ($PSBoundParameters.ContainsKey('Context')) { $argList += "-Context $Context" }
@@ -392,12 +563,21 @@ try {
 # LOGGING
 # =============================================
 function Write-Log {
-    param([string]$Message, [string]$Type = "INFO")
+    param([string]$Message, [string]$Type = "INFO", [switch]$NoConsole)
     $timestamp = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    try { Add-Content -Path $logFile -Value "[$timestamp] [$Type] $Message" -ErrorAction SilentlyContinue } catch { }
+    # $script:logFile on purpose: a bare $logFile resolves (dynamic scoping) to the $LogFile parameter of
+    # Invoke-Tool / Invoke-Streaming when called from there, so the entry landed in the step log
+    try { Add-Content -Path $script:logFile -Value "[$timestamp] [$Type] $Message" -ErrorAction SilentlyContinue } catch { }
     if ($Type -eq "ERROR") {
         $script:InstallationErrors += $Message
-        Write-Host " ERROR: $Message" -ForegroundColor Red
+        if (-not $NoConsole) {
+            Clear-Live
+            $prefix = '  [ERROR] '
+            $eLines = Split-Wrapped $Message ((Get-ConsoleWidth) - $prefix.Length)
+            Write-Host $prefix -ForegroundColor Red -NoNewline
+            Write-Host $eLines[0] -ForegroundColor Red
+            for ($k = 1; $k -lt $eLines.Count; $k++) { Write-Host ((' ' * $prefix.Length) + $eLines[$k]) -ForegroundColor Red }
+        }
     }
 }
 function Write-DebugMessage {
@@ -572,7 +752,7 @@ function Write-Status {
         foreach ($l in (Split-Wrapped $Detail ((Get-ConsoleWidth) - $indent))) { Write-Host ((' ' * $indent) + $l) -ForegroundColor Gray }
     }
     $logText = if ($Detail) { "$Text, $Detail" } else { $Text }
-    if ($Kind -in @('warn', 'fail')) { Write-Log "$Label : $logText" -Type $(if ($Kind -eq 'fail') { "ERROR" } else { "WARN" }) }
+    if ($Kind -in @('warn', 'fail')) { Write-Log "$Label : $logText" -Type $(if ($Kind -eq 'fail') { "ERROR" } else { "WARN" }) -NoConsole }
 }
 function Write-StatusParts {
     # one status line without a label column: tag, then coloured text segments (@{ T = text; C = colour })
@@ -585,32 +765,46 @@ function Write-StatusParts {
     Write-Host '  ' -NoNewline
     foreach ($part in $Parts) { Write-Host $part.T -ForegroundColor $part.C -NoNewline }
     Write-Host ''
-    if ($Kind -in @('warn', 'fail')) { Write-Log (($Parts | ForEach-Object { $_.T }) -join '') -Type $(if ($Kind -eq 'fail') { "ERROR" } else { "WARN" }) }
+    if ($Kind -in @('warn', 'fail')) { Write-Log (($Parts | ForEach-Object { $_.T }) -join '') -Type $(if ($Kind -eq 'fail') { "ERROR" } else { "WARN" }) -NoConsole }
 }
 function Show-InstallFailureHint { # v2026.12.0002: R7 new function
     # v2026.12.0002 (R7): what usually goes wrong and where the logs are, after a failed install
     param([string]$Stage = '', [string]$ModelId = '', [string]$ErrorText = '')
     Clear-Live
+    $w = Get-ConsoleWidth
+    $pad = ' ' * 10
     Write-Host ''
-    Write-Host '  Installation failed.' -ForegroundColor Red
-    if ($Stage) { Write-Host ('  Stage: ' + $Stage) -ForegroundColor Yellow }
-    if ($ModelId) { Write-Host ('  Model: ' + $ModelId) -ForegroundColor Yellow }
-    if ($ErrorText) { Write-Host ('  Error: ' + $ErrorText) -ForegroundColor Yellow }
+    $head = 'Installation failed' + $(if ($ErrorText) { ': ' + $ErrorText } else { '.' })
+    $hl = Split-Wrapped $head ($w - $pad.Length)
+    Write-Host '  [ERROR] ' -ForegroundColor Red -NoNewline
+    Write-Host $hl[0] -ForegroundColor Red
+    for ($k = 1; $k -lt $hl.Count; $k++) { Write-Host ($pad + $hl[$k]) -ForegroundColor Red }
+    if ($Stage) { Write-Host ($pad + 'Stage: ' + $Stage) -ForegroundColor Yellow }
+    if ($ModelId) { Write-Host ($pad + 'Model: ' + $ModelId) -ForegroundColor Yellow }
     Write-Host ''
     Write-Host '  Likely causes:' -ForegroundColor Gray
-    Write-Host '   - incomplete model files (shard 1 and shard 2 / PLE required)' -ForegroundColor DarkGray
-    Write-Host '   - ambiguous file names (two large .gguf without -0000N-of-)' -ForegroundColor DarkGray
-    Write-Host '   - unsupported quantization or architecture (GSQ-RCO IQ3_XXS needs Strata >= 0.2.29)' -ForegroundColor DarkGray
-    Write-Host '   - missing mmproj that could not be downloaded into _shared' -ForegroundColor DarkGray
-    Write-Host '   - interrupted download (rerun resumes)' -ForegroundColor DarkGray
-    Write-Host '   - legacy GPU (Pascal/Volta): needs a CUDA 12.x toolkit; the SM60 build flag is added automatically' -ForegroundColor DarkGray # v2026.12.0002
+    $causes = @(
+        'incomplete model files (shard 1 and shard 2 / PLE required)',
+        'ambiguous file names (two large .gguf without -0000N-of-)',
+        'unsupported quantization or architecture (GSQ-RCO IQ3_XXS needs Strata >= 0.2.29)',
+        'missing mmproj that could not be downloaded into _shared',
+        'interrupted download (rerun resumes)',
+        'legacy GPU (Pascal/Volta): needs a CUDA 12.x toolkit; the SM60 build flag is added automatically', # v2026.12.0002
+        'AMD (HIP): see rocm-install.log, cmake-configure.log, cmake-build.log and hip-devices.log in install-logs. Vega (gfx906/gfx90c) is not supported') # v2026.12.0003
+    foreach ($c in $causes) {
+        $cl = Split-Wrapped $c ($w - 5)
+        Write-Host ('   - ' + $cl[0]) -ForegroundColor DarkGray
+        for ($k = 1; $k -lt $cl.Count; $k++) { Write-Host ('     ' + $cl[$k]) -ForegroundColor DarkGray }
+    }
     Write-Host ''
-    Write-Host ('  Installer log: ' + $logFile) -ForegroundColor Gray
-    # v2026.12.0002: the folder chosen on screen 2/7 lives in $script:AnsweredRoot ($Root stays the parameter value);
-    # the step logs are in the install-logs folder of the build directory
-    $hintRoot = if ($script:AnsweredRoot) { [string]$script:AnsweredRoot } else { $Root }
-    Write-Host ('  Step logs:    ' + (Join-Path $hintRoot 'Strata-<version>-avx-cuda-<cuda>\install-logs')) -ForegroundColor Gray
-    Write-Host '                (the trunk, pack and build logs of the failed run)' -ForegroundColor DarkGray
+    # the step logs live in <build folder>\install-logs (the trunk, pack and build logs of the failed run)
+    $stepDir = $script:StepLogDir
+    if (-not $stepDir) {
+        $hintRoot = if ($script:AnsweredRoot) { [string]$script:AnsweredRoot } else { $Root }
+        $stepDir = Join-Path $hintRoot 'Strata-<version>-avx-<cuda-x.y or hip-gfx>\install-logs'
+    }
+    Write-Host ('  Installer log: ' + $script:logFile) -ForegroundColor Gray
+    Write-Host ('  Step logs:     ' + $stepDir) -ForegroundColor Gray
 }
 function Write-Note([string]$Text, [string]$Color = 'DarkGray') {
     Clear-Live
@@ -1075,7 +1269,7 @@ function Set-AllModelsContext {
     param([string]$RootDir, [int]$ContextTokens)
     $modelsDir = Join-Path $RootDir 'Strata-data\models'
     if (-not (Test-Path -LiteralPath $modelsDir)) { return 0 }
-    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue)
+    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue)
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $changed = 0
     foreach ($d in @(Get-ChildItem -LiteralPath $modelsDir -Directory | Where-Object { $_.Name -ne '_shared' })) {
@@ -1101,7 +1295,7 @@ function Get-CurrentContext([string]$RootDir) {
     # --max-context of the newest run config of any installed model; 0 = none yet
     $modelsDir = Join-Path $RootDir 'Strata-data\models'
     if (-not (Test-Path -LiteralPath $modelsDir)) { return 0 }
-    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue)
+    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue)
     $configs = foreach ($d in @(Get-ChildItem -LiteralPath $modelsDir -Directory | Where-Object { $_.Name -ne '_shared' })) {
         foreach ($b in $builds) {
             $f = Join-Path $b.FullName ($d.Name + '.json')
@@ -2083,7 +2277,7 @@ function Start-Benchmark($st) {
         $bm = $st.Entry
         if ($bm) {
             $buildName = Split-Path -Leaf ([string]$bm.buildDir)
-            if ($buildName -match '^Strata-(.+?)-avx-cuda-') { $hj.sw | Add-Member -NotePropertyName strata -NotePropertyValue $Matches[1] -Force }
+            if ($buildName -match '^Strata-(.+?)-avx-(?:cuda|hip)-') { $hj.sw | Add-Member -NotePropertyName strata -NotePropertyValue $Matches[1] -Force }
             if ($bm.quant) { $hj.model | Add-Member -NotePropertyName quant -NotePropertyValue ([string]$bm.quant) -Force }
         }
         $hj | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $hjPath -Encoding UTF8
@@ -2106,7 +2300,7 @@ function Set-AllConfigsContext([int]$ContextTokens) {
     $modelsRoot = Join-Path $dataDir 'models'
     if (-not (Test-Path -LiteralPath $modelsRoot)) { return 0 }
     $rootDir = Split-Path -Parent $dataDir
-    $builds = @(Get-ChildItem -LiteralPath $rootDir -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue)
+    $builds = @(Get-ChildItem -LiteralPath $rootDir -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue)
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $changed = 0
     foreach ($d in @(Get-ChildItem -LiteralPath $modelsRoot -Directory | Where-Object { $_.Name -ne '_shared' })) {
@@ -2566,7 +2760,7 @@ function Invoke-TrayMode {
     # v2026.12.0002: bold title line with the tool version (the custom two-font renderer was
     # removed: it crashed the tray; a ToolStripMenuItem has a single font, so the whole line is bold)
     $ti = New-IconObject ([string]$script:M.icon) 16
-    $miTitle = New-MenuItem ('Strata AVX - Tool Version: ' + $script:M.version) # v2026.12.0002: title wording
+    $miTitle = New-MenuItem ('Strata AVX Installer v' + $script:M.version) # v2026.12.0002: title wording
     try { $miTitle.Font = New-Object System.Drawing.Font($miTitle.Font, [System.Drawing.FontStyle]::Bold) } catch { }
     if ($ti) { try { $miTitle.Image = $ti.ToBitmap() } catch { } }
     $miTitle.Add_Click({ try { Start-Process ([string]$script:M.projectUrl) } catch { } })
@@ -3257,11 +3451,11 @@ def main():
     sw = dict(hj.get("sw") or {})
     if not sw.get("strata"):
         # fallback: take the Strata version from the build folder name
-        # (C:\AI\Strata-<version>-avx-cuda-<cuda>) that sits next to the data folder
+        # (C:\AI\Strata-<version>-avx-cuda-<cuda> or ...-avx-hip-<gfx>) that sits next to the data folder
         best = None
         try:
             for d in os.listdir(os.path.dirname(os.path.dirname(HERE))):
-                mm = re.match(r"^Strata-(\d[\d.]*)-avx-cuda-", d)
+                mm = re.match(r"^Strata-(\d[\d.]*)-avx-(?:cuda|hip)-", d)
                 if mm:
                     ver = tuple(int(x) for x in mm.group(1).split("."))
                     if best is None or ver > best[0]:
@@ -3559,7 +3753,7 @@ function Get-InstalledModels([string]$RootDir) {
     $trayModels = @()
     try { $trayModels = @((Get-Content -LiteralPath (Join-Path $dataDir 'tray\tray.json') -Raw -Encoding UTF8 | ConvertFrom-Json).models) } catch { }
     $trayIds = @($trayModels | ForEach-Object { [string]$_.id })
-    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue)
+    $builds = @(Get-ChildItem -LiteralPath $RootDir -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue)
 
     $result = @()
     foreach ($d in @(Get-ChildItem -LiteralPath $modelsDir -Directory | Where-Object { $_.Name -ne '_shared' } | Sort-Object Name)) {
@@ -3593,13 +3787,14 @@ function Get-InstalledModels([string]$RootDir) {
 function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir) {
     # Asks once, then deletes every other build folder, its running processes and shortcuts that point to it.
     $old = @(Get-ChildItem -LiteralPath $RootDir -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^Strata-\d+(\.\d+)+-avx-cuda-\d+(\.\d+)+$' -and $_.FullName -ne $CurrentDir })
+        Where-Object { $_.Name -match '^Strata-\d+(\.\d+)+-avx-(cuda-\d+(\.\d+)+|hip-gfx[0-9a-f]+)$' -and $_.FullName -ne $CurrentDir })
     if ($old.Count -eq 0) { return }
     Write-Host ''
     Write-Host '  Previous version(s):' -ForegroundColor Yellow
+    Write-Host ''
     foreach ($d in $old) {
         $bytes = (Get-ChildItem -LiteralPath $d.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
-        Write-Host ('    {0}  ({1})' -f $d.FullName, (Format-Size ([double]$bytes))) -ForegroundColor White
+        Write-Host ('  {0}  ({1})' -f $d.FullName, (Format-Size ([double]$bytes))) -ForegroundColor White
     }
     do { $answer = ([string](Read-Host '  Delete the previous version(s)? (Y/N)')).Trim().ToUpper() } while ($answer -ne 'Y' -and $answer -ne 'N')
     if ($answer -ne 'Y') { return }
@@ -3840,40 +4035,89 @@ function Start-Installer {
     }
 
     $smi = Get-NvidiaSmi
-    if (-not $smi) {
-        Write-Status fail 'GPU' 'The nvidia-smi tool was not found: install the current NVIDIA driver (https://www.nvidia.com/drivers), restart, and run this script again.'
-        throw 'No NVIDIA driver.'
-    }
-    $gpuLine = (& $smi '--query-gpu=name,memory.total,compute_cap,driver_version' '--format=csv,noheader,nounits' | Select-Object -First 1)
-    $gpuParts = $gpuLine -split ',' | ForEach-Object { $_.Trim() }
-    $gpuName = $gpuParts[0]; $gpuMemGb = [math]::Round([double]$gpuParts[1] / 1024, 1); $gpuCap = $gpuParts[2]; $driver = $gpuParts[3]
-    $gpuArch = [int]($gpuCap -replace '\.', '')
-    $gpuCount = @(& $smi '--query-gpu=index' '--format=csv,noheader').Count
-    $driverCuda = $null
-    $header = (& $smi) -join "`n"
-    if ($header -match 'CUDA Version:\s*([\d.]+)') { $driverCuda = [version]$Matches[1] }
-    if ($gpuArch -lt 52) { # v2026.12.0002: only the pre-Maxwell cards stay refused
-        Write-Status fail 'GPU' ('{0}, compute capability {1}: even the experimental build needs sm_52 (Maxwell) or newer' -f $gpuName, $gpuCap)
-        $problems++
-    } elseif ($gpuArch -lt 75) { # v2026.12.0002: legacy GPU - the experimental upstream path (STRATA_EXPERIMENTAL_SM60)
-        $script:LegacyGpu = $true
-        Write-Status warn 'GPU' ('{0}, {1} GB VRAM, compute capability {2}' -f $gpuName, $gpuMemGb, $gpuCap) -Detail 'Legacy GPU (Pascal / Volta): an EXPERIMENTAL, community-tested path. The engine is built with a CUDA 12.x toolkit (CUDA 13 dropped these cards) and -DSTRATA_EXPERIMENTAL_SM60=ON; it runs, but slower than on an RTX card.'
+    # v2026.12.0003: NVIDIA (CUDA) or AMD Radeon (HIP). Auto takes NVIDIA when nvidia-smi exists, otherwise an AMD adapter.
+    $amdGpus = @(Get-AmdGpus)
+    $script:GpuBackend = 'cuda'
+    if ($Backend -eq 'Hip') { $script:GpuBackend = 'hip' }
+    elseif ($Backend -eq 'Auto' -and -not $smi -and $amdGpus.Count -gt 0) { $script:GpuBackend = 'hip' }
+    $gpuName = ''; $gpuMemGb = 0; $gpuArch = 0; $gpuCount = 0; $driver = ''; $driverCuda = $null
+    if ($script:GpuBackend -eq 'hip') {
+        $hipCands = @($amdGpus | Sort-Object -Property @{ Expression = { [int](-not $_.Arch) } }, @{ Expression = { [int]$_.Integrated } })
+        $hipPick = $null
+        if ($hipCands.Count -gt 0) { $hipPick = $hipCands[0] }
+        $hipArch = ''
+        if ($AmdArch) {
+            if ($AmdArch -notmatch '^gfx[0-9a-f]{3,4}$') { throw ("-AmdArch '{0}' is not a gfx architecture name (for example gfx1100)." -f $AmdArch) }
+            $hipArch = $AmdArch
+        } elseif ($hipPick) { $hipArch = [string]$hipPick.Arch }
+        $gpuCount = $amdGpus.Count
+        if ($hipPick) { $gpuName = [string]$hipPick.Name; $driver = [string]$hipPick.Driver } else { $gpuName = ('AMD GPU ({0})' -f $hipArch) }
+        if (-not $hipPick -and -not $AmdArch) {
+            Write-Status fail 'GPU' 'No AMD Radeon GPU found (no display adapter with PCI vendor 1002). Install the AMD driver (https://www.amd.com/en/support), restart, and run this script again; or pass -AmdArch gfxNNNN.'
+            $problems++
+        } else {
+            $hipClass = Get-HipArchClass $hipArch
+            $script:HipArch = $hipArch
+            $script:HipClass = $hipClass
+            if ($hipClass -eq 'validated') {
+                Write-Status pass 'GPU' ('{0}, {1}' -f $gpuName, $hipArch) -TextColor White -Detail ('Driver {0}; architecture validated by Strata' -f $driver)
+            } elseif ($hipClass -eq 'community') {
+                Write-Status warn 'GPU' ('{0}, {1}' -f $gpuName, $hipArch) -Detail ('Community-tested architecture: Strata builds it, its author has not validated it. Driver {0}' -f $driver)
+            } elseif ($hipClass -eq 'unvalidated') {
+                Write-Status warn 'GPU' ('{0}, {1}' -f $gpuName, $hipArch) -Detail 'Unvalidated architecture: Strata compiles for it, but its author has not confirmed a run on it. It may fail.'
+            } elseif ($hipClass -eq 'wave64') {
+                Write-Status fail 'GPU' ('{0}, {1}: Vega / GCN (wave64) is not supported by this installer. The Windows HIP backend of Strata is wave32 only (RDNA2 and newer); its gfx906 route is community-tested on Linux only.' -f $gpuName, $hipArch)
+                $problems++
+            } else {
+                Write-Status fail 'GPU' ('{0}: architecture {1}, which the HIP backend of Strata does not list. Supported: RDNA2 (RX 6000), RDNA3 (RX 7000, Radeon 780M), RDNA3.5, RDNA4 (RX 9000). If Windows reports the card under another name, pass -AmdArch gfxNNNN.' -f $gpuName, $(if ($hipArch) { $hipArch } else { 'not recognised' }))
+                $problems++
+            }
+            if ($hipClass -in @('validated', 'community', 'unvalidated') -and $script:RocmDeviceWheels -notcontains $hipArch) {
+                Write-Status fail 'ROCm' ('The ROCm index of AMD has no device package for {0} (rocm-sdk-device-{0}).' -f $hipArch)
+                $problems++
+            }
+            if ($hipPick -and $hipPick.Integrated) { Write-Status warn 'GPU' 'Integrated GPU (shared system memory): Strata plans memory differently for these chips; this installer writes the argument set of a discrete card (--expert-cache auto), which is untested on an iGPU. Expect lower speed.' }
+        }
+        if ($gpuCount -gt 1) { Write-Status warn 'GPUs' ('{0} AMD adapters found; the engine is built for {1} only' -f $gpuCount, $hipArch) }
+        if ($smi) { Write-Status warn 'GPU' 'An NVIDIA driver is present as well; -Backend Hip was given, so the AMD GPU is used.' }
     } else {
-        Write-Status pass 'GPU' ('{0}, {1} GB VRAM' -f $gpuName, $gpuMemGb) -TextColor White -Detail ('Compute Capability {0}, Driver {1}' -f $gpuCap, $driver)
+        if (-not $smi) {
+            Write-Status fail 'GPU' 'The nvidia-smi tool was not found: install the current NVIDIA driver (https://www.nvidia.com/drivers), restart, and run this script again.'
+            throw 'No NVIDIA driver.'
+        }
+        $gpuLine = (& $smi '--query-gpu=name,memory.total,compute_cap,driver_version' '--format=csv,noheader,nounits' | Select-Object -First 1)
+        $gpuParts = $gpuLine -split ',' | ForEach-Object { $_.Trim() }
+        $gpuName = $gpuParts[0]; $gpuMemGb = [math]::Round([double]$gpuParts[1] / 1024, 1); $gpuCap = $gpuParts[2]; $driver = $gpuParts[3]
+        $gpuArch = [int]($gpuCap -replace '\.', '')
+        $gpuCount = @(& $smi '--query-gpu=index' '--format=csv,noheader').Count
+        $driverCuda = $null
+        $header = (& $smi) -join "`n"
+        if ($header -match 'CUDA Version:\s*([\d.]+)') { $driverCuda = [version]$Matches[1] }
+        if ($gpuArch -lt 52) { # v2026.12.0002: only the pre-Maxwell cards stay refused
+            Write-Status fail 'GPU' ('{0}, compute capability {1}: even the experimental build needs sm_52 (Maxwell) or newer' -f $gpuName, $gpuCap)
+            $problems++
+        } elseif ($gpuArch -lt 75) { # v2026.12.0002: legacy GPU - the experimental upstream path (STRATA_EXPERIMENTAL_SM60)
+            $script:LegacyGpu = $true
+            Write-Status warn 'GPU' ('{0}, {1} GB VRAM, compute capability {2}' -f $gpuName, $gpuMemGb, $gpuCap) -Detail 'Legacy GPU (Pascal / Volta): an EXPERIMENTAL, community-tested path. The engine is built with a CUDA 12.x toolkit (CUDA 13 dropped these cards) and -DSTRATA_EXPERIMENTAL_SM60=ON; it runs, but slower than on an RTX card.'
+        } else {
+            Write-Status pass 'GPU' ('{0}, {1} GB VRAM' -f $gpuName, $gpuMemGb) -TextColor White -Detail ('Compute Capability {0}, Driver {1}' -f $gpuCap, $driver)
+        }
+        if ($gpuCount -gt 1) { Write-Status warn 'GPUs' ('{0} NVIDIA GPUs found; GPU 0 is used' -f $gpuCount) }
+        if ($gpuMemGb -lt 11) { Write-Status warn 'VRAM' 'Less than 12 GB: the model still runs, more experts stay in RAM (slower)' }
     }
-    if ($gpuCount -gt 1) { Write-Status warn 'GPUs' ('{0} NVIDIA GPUs found; GPU 0 is used' -f $gpuCount) }
-    if ($gpuMemGb -lt 11) { Write-Status warn 'VRAM' 'Less than 12 GB: the model still runs, more experts stay in RAM (slower)' }
 
     $ramGb = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
     if ($ramGb -lt 24) { Write-Status warn 'RAM' ('{0} GB - about 20 GB of experts are kept in RAM, 32 GB or more is recommended' -f $ramGb) }
     else { Write-Status pass 'RAM' ('{0} GB' -f $ramGb) }
 
-    try {
-        $pcie = (& $smi '--query-gpu=pcie.link.gen.gpumax,pcie.link.gen.hostmax,pcie.link.width.current' '--format=csv,noheader,nounits' | Select-Object -First 1) -split ',' | ForEach-Object { $_.Trim() }
-        $gen = [math]::Min([int]$pcie[0], [int]$pcie[1])
-        if ([int]$pcie[2] -lt 8) { Write-Status warn 'PCIe' ('Gen {0} x{1}: a narrow link slows the expert transfers' -f $gen, $pcie[2]) }
-        else { Write-Status pass 'PCIe' ('Gen {0} x{1} (card supports Gen {2}, board Gen {3})' -f $gen, $pcie[1], $pcie[0], $pcie[1]) }
-    } catch { Write-Status info 'PCIe' 'Not readable on this driver (skipped)' }
+    if ($script:GpuBackend -ne 'hip') {
+        try {
+            $pcie = (& $smi '--query-gpu=pcie.link.gen.gpumax,pcie.link.gen.hostmax,pcie.link.width.current' '--format=csv,noheader,nounits' | Select-Object -First 1) -split ',' | ForEach-Object { $_.Trim() }
+            $gen = [math]::Min([int]$pcie[0], [int]$pcie[1])
+            if ([int]$pcie[2] -lt 8) { Write-Status warn 'PCIe' ('Gen {0} x{1}: a narrow link slows the expert transfers' -f $gen, $pcie[2]) }
+            else { Write-Status pass 'PCIe' ('Gen {0} x{1} (card supports Gen {2}, board Gen {3})' -f $gen, $pcie[1], $pcie[0], $pcie[1]) }
+        } catch { Write-Status info 'PCIe' 'Not readable on this driver (skipped)' }
+    }
 
     New-Item -ItemType Directory -Force -Path $Root | Out-Null
     $rootFull = (Resolve-Path -LiteralPath $Root).Path
@@ -3935,7 +4179,7 @@ function Start-Installer {
     $foldersModels = Join-Path $foldersData 'models'
     # v2026.12.0002: each element in parentheses - without them the -f operator swallows the commas
     foreach ($fl in @(
-            ('Strata App:    {0}\Strata-<version>-avx-cuda-<cuda>' -f $rootFull),
+            ('Strata App:    {0}\Strata-<version>-avx-<cuda-x.y or hip-gfx>' -f $rootFull),
             ('Working Data:  {0}' -f $foldersData),
             ('Models Store:  {0}' -f $foldersModels),
             ('Other Models:  {0}' -f (Join-Path $foldersModels '_other')),
@@ -3945,7 +4189,29 @@ function Start-Installer {
 
     if ($problems -gt 0 -and -not $Force) { throw 'Hardware check failed (see above). Use -Force to continue anyway.' }
 
-    Wait-Screen
+    # v2026.12.0003: optional desktop shortcut "Strata AVX Files" to the shared files folder (Strata-data\files)
+    $makeFilesLnk = $false
+    $filesAsked = $false
+    if (-not $NoShortcuts) {
+        if ($Yes -or $Auto) { $makeFilesLnk = $true }
+        elseif ($Update) { $makeFilesLnk = [bool](Test-Path -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) 'Strata AVX Files.lnk')) }
+        else {
+            $filesAsked = $true
+            Write-Host ''
+            Write-Host '  Create a "Strata AVX Files" shortcut on desktop? (Y/N): ' -NoNewline
+            $filesAnswer = ''
+            try {
+                do { $filesAnswer = ([string]$Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown').Character).ToUpper() } while ($filesAnswer -ne 'Y' -and $filesAnswer -ne 'N')
+                Write-Host $filesAnswer
+            } catch {
+                Write-Host ''
+                do { $filesAnswer = ([string](Read-Host '  Y/N')).Trim().ToUpper() } while ($filesAnswer -ne 'Y' -and $filesAnswer -ne 'N')
+            }
+            $makeFilesLnk = ($filesAnswer -eq 'Y')
+        }
+    }
+
+    if (-not $filesAsked) { Wait-Screen } # the question itself is the pause
 
     # =========================================================
     Show-ScreenTitle '3' '7' 'MODEL DATABASE AND SELECTION'
@@ -4101,9 +4367,9 @@ function Start-Installer {
     Write-Host (' ' + ('=' * 51)) -ForegroundColor Cyan
     Write-Host ''
     if ($script:SkipModels) {
-        Write-Wrapped 'Plan: build Strata for AVX + CUDA, without models (add them later by running the installer again).' 2 'White'
+        Write-Wrapped ('Plan: build Strata for AVX + {0}, without models (add them later by running the installer again).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' })) 2 'White'
     } else {
-        Write-Wrapped ('Plan: build Strata for AVX + CUDA, then set up: {0} model(s).' -f @($wanted).Count) 2 'White'
+        Write-Wrapped ('Plan: build Strata for AVX + {0}, then set up: {1} model(s).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' }), @($wanted).Count) 2 'White'
     }
     if (-not $Yes -and -not $Auto -and -not $Update) {
         Write-Host ''
@@ -4150,36 +4416,42 @@ function Start-Installer {
     Write-Status pass 'VS Build Tools' ('{0} ({1})' -f (Get-VsVersion $vs), $vs)
     Write-Status pass 'CMake / Ninja' 'Bundled with Visual Studio Build Tools'
 
-    $cudaList = @(Find-Cuda)
-    if ($script:LegacyGpu) { # v2026.12.0002: Pascal/Volta - CUDA 13 dropped sm_60/sm_70, so the engine must be built with CUDA 12.x
-        Write-Status warn 'GPU' 'Legacy GPU: a CUDA 12.x toolkit is required for this card (CUDA 13 cannot build sm_60/sm_70)'
-        if ($CudaVersion -eq 'latest') {
-            $cuda12 = @($cudaList | Where-Object { $_.Version.Major -eq 12 } | Sort-Object Version)
-            if ($cuda12.Count -eq 0) {
-                throw ('No CUDA 12.x toolkit is installed and this PC has a legacy GPU (Pascal/Volta). CUDA 13 cannot build these cards and winget only offers CUDA 13: install a CUDA 12.x toolkit by hand (https://developer.nvidia.com/cuda-toolkit-archive, e.g. 12.9) and run this script again.')
-            }
-            $cuda = $cuda12 | Select-Object -Last 1
-        } else {
-            $cv = [version]($CudaVersion -replace '[^0-9.]', '')
-            if ($cv.Major -ne 12) { throw ("-CudaVersion $CudaVersion cannot build a legacy GPU (Pascal/Volta): CUDA 13 dropped sm_60/sm_70, use a CUDA 12.x version such as 12.9.") } # v2026.12.0002
-            $cuda = $cudaList | Where-Object { $_.Version -eq $cv } | Select-Object -First 1
-            if (-not $cuda) { throw "CUDA Toolkit $CudaVersion is not installed. Install it from https://developer.nvidia.com/cuda-toolkit-archive." } # v2026.12.0002
-        }
-    } elseif ($CudaVersion -eq 'latest') {
-        if ($cudaList.Count -eq 0) { Install-WithWinget -Id 'Nvidia.CUDA' -Name 'CUDA Toolkit (newest)'; $cudaList = @(Find-Cuda) }
-        $cuda = $cudaList | Select-Object -Last 1
+    # v2026.12.0003: the AMD path needs no CUDA toolkit; ROCm comes with the engine build (screen 6/7)
+    $cuda = $null; $cudaLabel = ''
+    if ($script:GpuBackend -eq 'hip') {
+        Write-Status pass 'AMD HIP' ('{0}: ROCm is installed with the engine build (AMD TheRock Python wheels); no CUDA toolkit needed' -f $script:HipArch)
     } else {
-        $cuda = $cudaList | Where-Object { $_.Version -eq [version]$CudaVersion } | Select-Object -First 1
-        if (-not $cuda) { throw "CUDA Toolkit $CudaVersion is not installed. Install it from https://developer.nvidia.com/cuda-toolkit-archive or use -CudaVersion latest." }
-    }
-    if (-not $cuda) { throw 'The CUDA Toolkit was not found after the installation. Restart the PC and run this script again.' }
-    $cudaLabel = $cuda.Version.ToString()
-    Write-Status pass 'CUDA Toolkit' ('{0} ({1})' -f $cudaLabel, $cuda.Path)
-    if ($driverCuda -and $cuda.Version -gt $driverCuda) {
-        Write-Status warn 'Driver' ('Driver {0} supports CUDA up to {1}, the toolkit is {2}: update the NVIDIA driver if the engine fails to start' -f $driver, $driverCuda, $cudaLabel)
-    }
-    if ($script:LegacyGpu -and $driverCuda -and $driverCuda -lt [version]'12.0') { # v2026.12.0002: the CUDA 12.x engine needs a driver of the CUDA 12 era
-        Write-Status warn 'Driver' ('Driver {0} predates CUDA 12: the CUDA 12.x engine needs a newer driver (Pascal/Volta are supported up to driver branch R580, the last one for these cards)' -f $driver)
+        $cudaList = @(Find-Cuda)
+        if ($script:LegacyGpu) { # v2026.12.0002: Pascal/Volta - CUDA 13 dropped sm_60/sm_70, so the engine must be built with CUDA 12.x
+            Write-Status warn 'GPU' 'Legacy GPU: a CUDA 12.x toolkit is required for this card (CUDA 13 cannot build sm_60/sm_70)'
+            if ($CudaVersion -eq 'latest') {
+                $cuda12 = @($cudaList | Where-Object { $_.Version.Major -eq 12 } | Sort-Object Version)
+                if ($cuda12.Count -eq 0) {
+                    throw ('No CUDA 12.x toolkit is installed and this PC has a legacy GPU (Pascal/Volta). CUDA 13 cannot build these cards and winget only offers CUDA 13: install a CUDA 12.x toolkit by hand (https://developer.nvidia.com/cuda-toolkit-archive, e.g. 12.9) and run this script again.')
+                }
+                $cuda = $cuda12 | Select-Object -Last 1
+            } else {
+                $cv = [version]($CudaVersion -replace '[^0-9.]', '')
+                if ($cv.Major -ne 12) { throw ("-CudaVersion $CudaVersion cannot build a legacy GPU (Pascal/Volta): CUDA 13 dropped sm_60/sm_70, use a CUDA 12.x version such as 12.9.") } # v2026.12.0002
+                $cuda = $cudaList | Where-Object { $_.Version -eq $cv } | Select-Object -First 1
+                if (-not $cuda) { throw "CUDA Toolkit $CudaVersion is not installed. Install it from https://developer.nvidia.com/cuda-toolkit-archive." } # v2026.12.0002
+            }
+        } elseif ($CudaVersion -eq 'latest') {
+            if ($cudaList.Count -eq 0) { Install-WithWinget -Id 'Nvidia.CUDA' -Name 'CUDA Toolkit (newest)'; $cudaList = @(Find-Cuda) }
+            $cuda = $cudaList | Select-Object -Last 1
+        } else {
+            $cuda = $cudaList | Where-Object { $_.Version -eq [version]$CudaVersion } | Select-Object -First 1
+            if (-not $cuda) { throw "CUDA Toolkit $CudaVersion is not installed. Install it from https://developer.nvidia.com/cuda-toolkit-archive or use -CudaVersion latest." }
+        }
+        if (-not $cuda) { throw 'The CUDA Toolkit was not found after the installation. Restart the PC and run this script again.' }
+        $cudaLabel = $cuda.Version.ToString()
+        Write-Status pass 'CUDA Toolkit' ('{0} ({1})' -f $cudaLabel, $cuda.Path)
+        if ($driverCuda -and $cuda.Version -gt $driverCuda) {
+            Write-Status warn 'Driver' ('Driver {0} supports CUDA up to {1}, the toolkit is {2}: update the NVIDIA driver if the engine fails to start' -f $driver, $driverCuda, $cudaLabel)
+        }
+        if ($script:LegacyGpu -and $driverCuda -and $driverCuda -lt [version]'12.0') { # v2026.12.0002: the CUDA 12.x engine needs a driver of the CUDA 12 era
+            Write-Status warn 'Driver' ('Driver {0} predates CUDA 12: the CUDA 12.x engine needs a newer driver (Pascal/Volta are supported up to driver branch R580, the last one for these cards)' -f $driver)
+        }
     }
 
     # web and files tools (MCP servers for the chat): Node.js for the files server, uv for the web (page fetch) server
@@ -4212,7 +4484,8 @@ function Start-Installer {
         $tag = ($tags | Sort-Object Ver | Select-Object -Last 1).Tag
     } else { $tag = 'v' + $StrataVersion.TrimStart('v') }
     $verLabel = $tag.TrimStart('v')
-    $dir = Join-Path $rootFull ('Strata-{0}-avx-cuda-{1}' -f $verLabel, $cudaLabel)
+    $buildSuffix = $(if ($script:GpuBackend -eq 'hip') { 'hip-' + $script:HipArch } else { 'cuda-' + $cudaLabel }) # v2026.12.0003
+    $dir = Join-Path $rootFull ('Strata-{0}-avx-{1}' -f $verLabel, $buildSuffix)
     $terminal = Join-Path $dir 'terminal'
     $logDir = Join-Path $dir 'install-logs'
     Write-Status pass 'Release' "Strata $tag"
@@ -4244,44 +4517,108 @@ function Start-Installer {
     }
     Write-Status pass 'Sources' 'Ready'
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $script:StepLogDir = $logDir
+
+    # v2026.12.0003: AMD path - ROCm into a shared venv (Strata-data\rocm-win-<gfx>), versions read from the cloned build_windows.bat
+    $rocmRoot = ''; $rocmVer = ''
+    if ($script:GpuBackend -eq 'hip') {
+        $hipCml = Join-Path $dir 'engine\cmake\hip_backend.cmake'
+        if (-not (Test-Path -LiteralPath $hipCml)) { throw ('Strata {0} has no Windows HIP backend (engine\cmake\hip_backend.cmake is missing): the AMD path needs a newer Strata release.' -f $tag) }
+        if ((Get-Content -LiteralPath $hipCml -Raw) -notmatch [regex]::Escape($script:HipArch)) {
+            throw ('Strata {0} does not list {1} in engine\cmake\hip_backend.cmake: its CMake would refuse this GPU.' -f $tag, $script:HipArch)
+        }
+        $rocmVer = '10.2.0a20260930'
+        $rocmIndex = 'https://nightly.repo.amd.com/rocm/whl-next/'
+        $hipBat = Join-Path $dir 'terminal\tools\hip\build_windows.bat'
+        if (Test-Path -LiteralPath $hipBat) {
+            $hipBatText = Get-Content -LiteralPath $hipBat -Raw
+            if ($hipBatText -match 'if not defined STRATA_ROCM_VERSION set "STRATA_ROCM_VERSION=([^"]+)"') { $rocmVer = $Matches[1] }
+            if ($hipBatText -match 'if not defined STRATA_ROCM_INDEX set "STRATA_ROCM_INDEX=([^"]+)"') { $rocmIndex = $Matches[1] }
+        } else { Write-Status warn 'ROCm' 'terminal\tools\hip\build_windows.bat not found in the sources: using the built-in ROCm version and index' }
+        if ($rocmVer -notmatch '^[0-9A-Za-z.+-]+$' -or $rocmIndex -notmatch '^https://[^\s"]+$') { throw 'The ROCm version or index read from build_windows.bat looks invalid.' }
+        $rocmVenv = Join-Path $rootFull ('Strata-data\rocm-win-' + $script:HipArch)
+        $rocmRoot = [string]@(Install-RocmWheels -Python $python -VenvDir $rocmVenv -Arch $script:HipArch -Version $rocmVer -Index $rocmIndex -LogDir $logDir)[-1]
+    }
 
     # ---- engine
     $buildDir = Join-Path $dir 'build-q4lite'
     $strataExe = Join-Path $buildDir 'strata.exe'
     $infoFile = Join-Path $dir 'avx-build.json'
     $current = $false
+    $isHip = ($script:GpuBackend -eq 'hip')
+    $backendKey = $(if ($isHip) { 'hip' } else { 'cuda' })
+    $archKey = $(if ($isHip) { $script:HipArch } else { [string]$gpuArch })
     if ((Test-Path -LiteralPath $strataExe) -and (Test-Path -LiteralPath $infoFile) -and -not $Rebuild) {
         try {
             $info = Get-Content -LiteralPath $infoFile -Raw | ConvertFrom-Json
-            if ($info.tag -eq $tag -and $info.cuda -eq $cudaLabel -and [int]$info.arch -eq $gpuArch) { $current = $true }
+            $infoBackend = $(if ($info.backend) { [string]$info.backend } else { 'cuda' })
+            if ($info.tag -eq $tag -and $infoBackend -eq $backendKey -and [string]$info.arch -eq $archKey) {
+                if ($isHip) { if ($info.rocm -eq $rocmVer) { $current = $true } }
+                elseif ($info.cuda -eq $cudaLabel) { $current = $true }
+            }
         } catch { }
     }
-    $env:CUDA_PATH = $cuda.Path
-    $env:Path = (Join-Path $cuda.Path 'bin') + ';' + (Join-Path $cuda.Path 'bin\x64') + ';' + $env:Path
+    if (-not $isHip) {
+        $env:CUDA_PATH = $cuda.Path
+        $env:Path = (Join-Path $cuda.Path 'bin') + ';' + (Join-Path $cuda.Path 'bin\x64') + ';' + $env:Path
+    } else { $env:Path = (Join-Path $rocmRoot 'bin') + ';' + $env:Path } # v2026.12.0003: the ROCm DLLs, so that strata.exe --version can start
     $vcvars = Join-Path $vs 'VC\Auxiliary\Build\vcvars64.bat'
     $jobs = $Jobs
     if ($jobs -le 0) { $jobs = [math]::Max(2, [math]::Min(12, [Environment]::ProcessorCount)) }
     if ($current) {
-        Write-Status pass 'Engine' 'Already built for this Strata release, CUDA and GPU (use -Rebuild to compile again)'
+        Write-Status pass 'Engine' ('Already built for this Strata release, {0} and GPU (use -Rebuild to compile again)' -f $(if ($isHip) { 'ROCm' } else { 'CUDA' }))
     } else {
         if (Test-Path -LiteralPath $buildDir) { Remove-Item -LiteralPath $buildDir -Recurse -Force }
-        if ($script:LegacyGpu) { Write-Status info 'Legacy' ('Pascal/Volta: the engine is built for sm_{0} with -DSTRATA_EXPERIMENTAL_SM60=ON (community-tested upstream path) and the CUDA 12.x toolkit' -f $gpuArch) } # v2026.12.0002
-        Write-Status info 'Compile' ('Configuring (GPU architecture sm_{0}) ...' -f $gpuArch)
-        # v2026.12.0002: the legacy GPU needs the experimental SM60 flag; without it the configure refuses an arch below 75
-        $sm60Flag = $(if ($gpuArch -lt 75) { ' -DSTRATA_EXPERIMENTAL_SM60=ON' } else { '' })
-        $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && cmake -S engine -B build-q4lite -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF -DCMAKE_CUDA_ARCHITECTURES={2} -DSTRATA_GEOMETRY=q4_lite -DSTRATA_ISA_FLOOR=avx{3}' -f $vcvars, $dir, $gpuArch, $sm60Flag)
-        [void](Invoke-Tool -What 'configure' -CommandLine $cfgCmd -LogFile (Join-Path $logDir 'cmake-configure.log'))
-        Write-Status pass 'Configure' 'Done'
-        Write-Status info 'Compile' ('Building with {0} parallel jobs (a few minutes)' -f $jobs)
-        $buildCmd = ('call "{0}" >nul && cd /d "{1}" && cmake --build build-q4lite --target strata -j {2}' -f $vcvars, $dir, $jobs)
-        $span = Invoke-Tool -What 'compile' -CommandLine $buildCmd -LogFile (Join-Path $logDir 'cmake-build.log')
+        if ($isHip) {
+            # v2026.12.0003: the HIP engine, configured as terminal\tools\hip\build_windows.bat and setup.py of Strata do it, with
+            # STRATA_ISA_FLOOR=avx instead of STRATA_PORTABLE (the two exclude each other) so that it runs on a CPU without AVX2
+            Write-Status info 'Compile' ('Configuring (AMD GPU architecture {0}, ROCm {1}) ...' -f $script:HipArch, $rocmVer)
+            $rocmF = $rocmRoot.Replace('\', '/')
+            $bitcode = $rocmF + '/lib/llvm/amdgcn/bitcode'
+            $hipCfg = ('cmake -S engine -B build-q4lite -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_HIP=ON -DSTRATA_ENABLE_CUDA=OFF -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF "-DCMAKE_HIP_ARCHITECTURES={0}" -DSTRATA_GEOMETRY=q4_lite -DSTRATA_ISA_FLOOR=avx "-DCMAKE_C_COMPILER={1}/lib/llvm/bin/clang.exe" "-DCMAKE_CXX_COMPILER={1}/lib/llvm/bin/clang++.exe" "-DCMAKE_HIP_COMPILER={1}/lib/llvm/bin/clang++.exe" "-DCMAKE_HIP_COMPILER_ROCM_ROOT={1}" "-DCMAKE_PREFIX_PATH={1}" "-DCMAKE_HIP_FLAGS=--rocm-path={1} --rocm-device-lib-path={2}"' -f $script:HipArch, $rocmF, $bitcode)
+            $hipCfgCmd = Join-Path $logDir 'hip-configure.cmd'
+            New-HipBuildCmd -Path $hipCfgCmd -Vcvars $vcvars -RocmRoot $rocmRoot -WorkDir $dir -Command ($hipCfg + ' || exit /b 1')
+            [void](Invoke-Tool -What 'configure' -CommandLine ('call "{0}"' -f $hipCfgCmd) -LogFile (Join-Path $logDir 'cmake-configure.log'))
+            Write-Status pass 'Configure' 'Done'
+            Write-Status info 'Compile' ('Building with {0} parallel jobs (several minutes: the HIP kernels are compiled with the ROCm clang)' -f $jobs)
+            $hipBuildCmd = Join-Path $logDir 'hip-build.cmd'
+            New-HipBuildCmd -Path $hipBuildCmd -Vcvars $vcvars -RocmRoot $rocmRoot -WorkDir $dir -Command ('cmake --build build-q4lite --target strata strata-device -j {0} || exit /b 1' -f $jobs)
+            $span = Invoke-Tool -What 'compile' -CommandLine ('call "{0}"' -f $hipBuildCmd) -LogFile (Join-Path $logDir 'cmake-build.log')
+        } else {
+            if ($script:LegacyGpu) { Write-Status info 'Legacy' ('Pascal/Volta: the engine is built for sm_{0} with -DSTRATA_EXPERIMENTAL_SM60=ON (community-tested upstream path) and the CUDA 12.x toolkit' -f $gpuArch) } # v2026.12.0002
+            Write-Status info 'Compile' ('Configuring (GPU architecture sm_{0}) ...' -f $gpuArch)
+            # v2026.12.0002: the legacy GPU needs the experimental SM60 flag; without it the configure refuses an arch below 75
+            $sm60Flag = $(if ($gpuArch -lt 75) { ' -DSTRATA_EXPERIMENTAL_SM60=ON' } else { '' })
+            $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && cmake -S engine -B build-q4lite -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRATA_ENABLE_CUDA=ON -DSTRATA_NATIVE_EXPERTS=ON -DSTRATA_Q6K_EXPERTS=ON -DSTRATA_BUILD_TESTS=OFF -DCMAKE_CUDA_ARCHITECTURES={2} -DSTRATA_GEOMETRY=q4_lite -DSTRATA_ISA_FLOOR=avx{3}' -f $vcvars, $dir, $gpuArch, $sm60Flag)
+            [void](Invoke-Tool -What 'configure' -CommandLine $cfgCmd -LogFile (Join-Path $logDir 'cmake-configure.log'))
+            Write-Status pass 'Configure' 'Done'
+            Write-Status info 'Compile' ('Building with {0} parallel jobs (a few minutes)' -f $jobs)
+            $buildCmd = ('call "{0}" >nul && cd /d "{1}" && cmake --build build-q4lite --target strata -j {2}' -f $vcvars, $dir, $jobs)
+            $span = Invoke-Tool -What 'compile' -CommandLine $buildCmd -LogFile (Join-Path $logDir 'cmake-build.log')
+        }
         Write-Status pass 'Compile' ('Done in {0:N0} min {1:N0} s' -f [math]::Floor($span.TotalMinutes), $span.Seconds)
-        @{ tag = $tag; cuda = $cudaLabel; arch = $gpuArch; built = (Get-Date).ToString('s') } | ConvertTo-Json | Set-Content -LiteralPath $infoFile -Encoding ASCII
+        $stampInfo = [ordered]@{ tag = $tag; backend = $backendKey; arch = $(if ($isHip) { $script:HipArch } else { $gpuArch }) }
+        if ($isHip) { $stampInfo['rocm'] = $rocmVer } else { $stampInfo['cuda'] = $cudaLabel }
+        $stampInfo['built'] = (Get-Date).ToString('s')
+        $stampInfo | ConvertTo-Json | Set-Content -LiteralPath $infoFile -Encoding ASCII
     }
     if (-not (Test-Path -LiteralPath $strataExe)) { throw 'strata.exe was not produced. See install-logs\cmake-build.log.' }
     $engineVersion = 'strata (version not readable)'
     try { $engineVersion = ((& $strataExe --version) | Select-Object -First 1).ToString().Trim() } catch { }
     Write-Status pass 'Engine' ('{0}' -f $engineVersion)
+    if ($isHip) { # v2026.12.0003: what the HIP runtime sees (non-fatal; the engine log has the details at run time)
+        $devFound = Get-ChildItem -LiteralPath $buildDir -Recurse -Filter 'strata-device.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($devFound) {
+            $devCmd = Join-Path $logDir 'hip-devices.cmd'
+            $devLog = Join-Path $logDir 'hip-devices.log'
+            New-HipBuildCmd -Path $devCmd -RocmRoot $rocmRoot -WorkDir $dir -Command ('"{0}" --list-devices' -f $devFound.FullName)
+            Invoke-Streaming -CommandLine ('call "{0}"' -f $devCmd) -LogFile $devLog -OnLine { param($line) }
+            $devText = ''
+            if (Test-Path -LiteralPath $devLog) { $devText = (Get-Content -LiteralPath $devLog -Raw) }
+            if ($script:LastExit -eq 0 -and $devText -match [regex]::Escape($script:HipArch)) { Write-Status pass 'HIP device' ('strata-device lists {0}' -f $script:HipArch) }
+            else { Write-Status warn 'HIP device' ('strata-device --list-devices did not list {0} (exit code {1}); see {2}. Update the AMD driver if the engine does not start.' -f $script:HipArch, $script:LastExit, $devLog) }
+        } else { Write-Status info 'HIP device' 'strata-device.exe was not built: device listing skipped' }
+    }
 
     # ---- python environment
     $venvDir = Join-Path $terminal '.venv'
@@ -4309,9 +4646,9 @@ function Start-Installer {
         $appEngines = Join-Path $env:LOCALAPPDATA 'Strata\components\shapes\q4_lite\engine'
         $sources = @()
         if (Test-Path -LiteralPath $appEngines) {
-            $sources += @(Get-ChildItem -LiteralPath $appEngines -Directory | Where-Object { $_.Name -like '*windows-x86_64-cuda*' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'strata-vision.exe')) } | Sort-Object Name -Descending | ForEach-Object { $_.FullName })
+            $sources += @(Get-ChildItem -LiteralPath $appEngines -Directory | Where-Object { $_.Name -match 'windows-x86_64-(cuda|hip)' -and (Test-Path -LiteralPath (Join-Path $_.FullName 'strata-vision.exe')) } | Sort-Object Name -Descending | ForEach-Object { $_.FullName })
         }
-        $sources += @(Get-ChildItem -LiteralPath $rootFull -Directory -Filter 'Strata-*-avx-cuda-*' -ErrorAction SilentlyContinue |
+        $sources += @(Get-ChildItem -LiteralPath $rootFull -Directory -Filter 'Strata-*-avx-*' -ErrorAction SilentlyContinue |
             Where-Object { $_.FullName -ne $dir -and (Test-Path -LiteralPath (Join-Path $_.FullName 'vision-reader')) } |
             ForEach-Object { $_.FullName + '\vision-reader' })
         foreach ($src in $sources) {
@@ -4574,10 +4911,14 @@ function Start-Installer {
                 threads = [math]::Min(8, [Environment]::ProcessorCount)
             }
         }
-        $cfg['gpu'] = 0
-        $cfg['gpus_asked'] = $true
+        if ($isHip) { $cfg['backend'] = 'hip' } # v2026.12.0003: as the setup of Strata writes it for the AMD engine (no gpu index: the HIP runtime picks the device)
+        else {
+            $cfg['gpu'] = 0
+            $cfg['gpus_asked'] = $true
+        }
         $cfg['shape_title'] = $m.Title
-        $cfg['lib_dirs'] = @((Join-Path $cuda.Path 'bin\x64'), (Join-Path $cuda.Path 'bin') | Where-Object { Test-Path -LiteralPath $_ })
+        if ($isHip) { $cfg['lib_dirs'] = @((Join-Path $rocmRoot 'bin') | Where-Object { Test-Path -LiteralPath $_ }) }
+        else { $cfg['lib_dirs'] = @((Join-Path $cuda.Path 'bin\x64'), (Join-Path $cuda.Path 'bin') | Where-Object { Test-Path -LiteralPath $_ }) }
         $cfg['exe'] = $strataExe
         $cfg['cwd'] = $terminal
         $cfg['log'] = (Join-Path $dir ($m.Id + '.log'))
@@ -4606,10 +4947,12 @@ function Start-Installer {
 
         # hardware.json for strata_benchmark.py (sw and model parts; hardware itself is auto-detected)
         New-Item -ItemType Directory -Force -Path $filesDir | Out-Null
-        @{
+        $hwJson = @{
             sw    = @{ strata = $verLabel; engine = $engineVersion; installer = $ScriptVersion }
             model = @{ id = $strataModelName; quant = $m.Quant; context = $modelContext }
-        } | ConvertTo-Json -Depth 5 | ForEach-Object {
+        }
+        if ($isHip) { $hwJson['hw'] = @{ gpu = $gpuName; driver = $driver; cc = $script:HipArch } } # v2026.12.0003: the benchmark detects NVIDIA only
+        $hwJson | ConvertTo-Json -Depth 5 | ForEach-Object {
             [IO.File]::WriteAllText((Join-Path $filesDir 'hardware.json'), $_, (New-Object System.Text.UTF8Encoding($false)))
         }
 
@@ -4659,7 +5002,7 @@ function Start-Installer {
         return $icon
     }
     foreach ($s in $summary) {
-        $linkName = '{0} AVX CUDA {1}' -f $s.Def.Title, $cudaLabel
+        $linkName = $(if ($isHip) { '{0} AVX HIP {1}' -f $s.Def.Title, $script:HipArch } else { '{0} AVX CUDA {1}' -f $s.Def.Title, $cudaLabel })
         $s | Add-Member -NotePropertyName Bat -NotePropertyValue $linkName -Force
         if ($NoShortcuts) { continue }
         $icon = Resolve-ModelIcon $s.Def
@@ -4673,6 +5016,19 @@ function Start-Installer {
         $lnk.Description = $s.Def.Title
         $lnk.Save()
         Write-Status pass 'Shortcut' $lnkPath -Detail $(if ($icon) { 'Icon: ' + (Split-Path $icon -Leaf) } else { 'No icon (download failed)' })
+    }
+
+    if ($makeFilesLnk -and -not $NoShortcuts) { # v2026.12.0003: desktop shortcut to the shared files folder
+        try {
+            $filesLnkPath = Join-Path $desktop 'Strata AVX Files.lnk'
+            $wsF = New-Object -ComObject WScript.Shell
+            $lnkF = $wsF.CreateShortcut($filesLnkPath)
+            $lnkF.TargetPath = $filesDir
+            $lnkF.WorkingDirectory = $filesDir
+            $lnkF.Description = 'Strata AVX shared files folder'
+            $lnkF.Save()
+            Write-Status pass 'Shortcut' $filesLnkPath -Detail $filesDir
+        } catch { Write-Status warn 'Shortcut' ('Strata AVX Files: ' + $_.Exception.Message) }
     }
 
     # ---- benchmark script and the notification-area (tray) menu
@@ -4766,7 +5122,7 @@ function Start-Installer {
     Write-Host ''
     Write-Host ('    Build folder    ' + $dir) -ForegroundColor White
     Write-Host ('    Data folder     ' + $dataDir) -ForegroundColor White
-    Write-Host ('    Engine          ' + $engineVersion + '  (CUDA ' + $cudaLabel + ', sm_' + $gpuArch + ', AVX)') -ForegroundColor White
+    Write-Host ('    Engine          ' + $engineVersion + '  (' + $(if ($isHip) { 'HIP ' + $script:HipArch } else { 'CUDA ' + $cudaLabel + ', sm_' + $gpuArch }) + ', AVX)') -ForegroundColor White
     foreach ($s in $summary) { Write-Host ('    Start (Desktop) ' + $s.Bat) -ForegroundColor Cyan }
     if ($trayNote) { Write-Host ('    Tray menu       ' + $trayNote) -ForegroundColor Cyan }
     Write-Host ''
@@ -4795,11 +5151,10 @@ try {
     Start-Installer
 } catch {
     Clear-Live
-    Write-Log "Unhandled error: $($_.Exception.Message)" -Type "ERROR"
-    Write-Host ''
-    Write-Status fail 'Error' $_.Exception.Message
+    Write-Log "Unhandled error: $($_.Exception.Message)" -Type "ERROR" -NoConsole
     Show-InstallFailureHint -Stage $script:InstallStage -ModelId $script:InstallModelId -ErrorText $_.Exception.Message # v2026.12.0002: R7
-    Write-Wrapped 'Logs: <build folder>\install-logs. The script can be run again: finished steps are skipped and downloads resume.' 25 'DarkGray'
+    Write-Host ''
+    Write-Wrapped 'The script can be run again: finished steps are skipped and downloads resume.' 2 'DarkGray'
     if ($Auto) { exit 1 }
     Write-Host "`n Press any key..." -ForegroundColor Gray
     $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
