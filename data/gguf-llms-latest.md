@@ -1,6 +1,6 @@
 # # Top Trending GPT-Generated Unified Format (GGUF) LLMs
 
-Latest Update = 2026-12-14
+Latest Update = 2026-12-25
 
 ## Models
 
@@ -14,6 +14,9 @@ Latest Update = 2026-12-14
 | 6 | [Qwen4 35B A3B Abliterated (Mix-31G)](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | qwen4-35b-a3b-abliterated-mix | Mix-31G | 30.9 GB | 56.8B (3.8B active) | 1M | [orcarouter](https://huggingface.co/orcarouter) | 1 | 2026-12-04 |
 | 7 | [Qwen4 35B A3B Fable-5 Coding Distilled (Q4_K_M)](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | qwen4-35b-a3b-fable5-coding | Q4_K_M | 22.0 GB | 36B (3B active) | 1M | [banyohavlusu23](https://huggingface.co/banyohavlusu23) | 2 | 2026-12-13 |
 | 8 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai) | 2 | 2026-12-14 |
+| 9* | [NemoChonk 95B IQ2_XXS](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) | nemochonk-nano-95b-gsq-rco | IQ2_XXS | 26.2 GB | 95B (7B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 1 | 2026-12-25 |
+
+`9*` = experimental, NVIDIA only, needs Strata AVX Installer 2026.12.0005 or newer.
 
 ## Download Links
 
@@ -55,6 +58,10 @@ Latest Update = 2026-12-14
 - [Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00001-of-00002.gguf)
 - [Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF/resolve/main/Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-00002-of-00002.gguf)
 
+### nemochonk-nano-95b-gsq-rco
+
+- [NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/main/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf)
+
 ## Explanatory Notes
 
 ### Why split files?
@@ -93,6 +100,7 @@ The exact modification and its scope vary by publisher.
 - OrcaRouter: Mix-31G is a standalone GGUF file.
 - Qwen3.8 Coder: both IQ1_M shards are required; shard 2 contains the n-gram table.
 - Swift Qwen4 GSQ-RCO: both IQ3_XXS shards are required; shard 2 contains the bundled BF16 n-gram table.
+- NemoChonk GSQ-RCO: one GGUF file. The installer also downloads the tokenizer files and the Strata Vision pack (1.6 GB) for picture input; GGUF `mmproj` files are not supported by its engine.
 
 ### No. / ID
 `No.` = display order; **1 = default** (the one scripts should pick if no ID is given).
