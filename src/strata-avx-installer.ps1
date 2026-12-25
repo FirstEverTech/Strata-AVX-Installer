@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0003
+.VERSION 2026.12.0004
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,34 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0004 - Choice of the Strata version (screen 4/7 is now "STRATA VERSION AND CONTEXT WINDOW"):
+               [1] latest release (default), [2] the latest version ensuring high performance, [3] a specific version (type the number, e.g. 0.2.34).
+               - The choice is saved in <Root>\Strata-data\installer-settings.json and reused by -Update (tray "Update Strata AVX"):
+                 a pinned version stays, the other components (CUDA / ROCm, Python packages, tray, benchmark) are still updated.
+               - -StrataVersion accepts latest, performance or a version number; given on the command line it overrides
+                 the saved choice and replaces it. A tag that does not exist is reported with the newest tags.
+               - New database data/strata-performance.md ("Strata Performance Chart"): Decode 8k and Prefill 8k of the built-in
+                 benchmark per Strata version (Qwen4 35B A3B IQ4_XS, 128K context), with the engine version, the driver version
+                 and the GPU runtime (CUDA or ROCm). Performance check: a version needs at least 95% of the best Decode 8k in the
+                 chart (for the GPU backend of this PC). [1] prints "[PERFORMANCE] High / Not tested / Low (n% of the top result)"
+                 for the latest release (green / yellow / red). [2] picks the NEWEST version that reaches 95%; versions with "?"
+                 are not considered; with no matching result the latest release is used.
+               - [3] and -StrataVersion accept only a real release: a malformed number, a version older than the oldest one in
+                 the chart and a version that does not exist are rejected (the question is repeated).
+               - Screen 2/7: the "AVX build" warning no longer states that AVX is slower than AVX2 as a fact:
+                 it says that AVX instead of AVX2 instructions may lower performance and that this has not been confirmed.
+               - Layout: the "Previous version(s)" list; [ERROR] lines aligned with [PASS] / [FAIL] (no second line for a [FAIL]);
+                 the failure hint (wrapped causes, the real install-logs folder).
+               - Fixed: Write-Log wrote its entries into the step log (for example trunk-<model>.log) when called from Invoke-Tool.
+               - Fixed: the -Quiet relaunch passed default parameter values as if they were given (a default -Context
+                 then applied to all models, a default -StrataVersion replaced the saved choice).
+               - Fixed: the elevation restart passes -StrataVersion only when it was given.
+               - Tray: update check. When the tray starts (also from Startup with Windows) and then every 6 hours it checks in the
+                 background (a failed check is repeated after 5 minutes, e.g. when the network is not ready after logon) whether a
+                 newer installer is published (src/strata-avx-installer.ver) and, in the "latest" Strata mode, whether a newer
+                 Strata release tag exists. The menu entry then reads "Update Strata AVX (Update Available)"; the tooltip names
+                 what is new. A pinned version and the high-performance mode do not count a newer Strata release as an update.
+                 With a newer installer the entry opens its release page (-Update itself keeps the installed installer).
 v2026.12.0003 - AMD Radeon (ROCm / HIP) support for the cards Strata supports officially (wave32: RDNA2 and newer).
                - Screen 2/7 (under the install folder overview) asks whether to create a "Strata AVX Files" desktop shortcut to Strata-data\files
                  (Y/N, one key, no Enter; -Yes / -Auto create it, -Update refreshes it only if it exists, -NoShortcuts skips it).
@@ -159,7 +187,7 @@ v2026.12.0001 - First release.
     Screen 2/7: Hardware check (GPU, RAM, CPU, PCIe) and install folder.
     Screen 3/7: Model selection - the list is downloaded from
                 https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/gguf-llms-latest.md
-    Screen 4/7: Context window and start confirmation.
+    Screen 4/7: Strata version (latest / high performance / specific), context window and start confirmation.
     Screen 5/7: Tools (Git, Python, Visual Studio Build Tools, CUDA Toolkit; installed with winget).
                 An AMD Radeon needs no CUDA Toolkit: its ROCm compiler and libraries come on screen 6/7.
     Screen 6/7: Strata sources, q4_lite engine (STRATA_ISA_FLOOR=avx), Python environment, picture reader.
@@ -176,7 +204,9 @@ v2026.12.0001 - First release.
     Installation root. Default: C:\AI
 
 .PARAMETER StrataVersion
-    'latest' or a version such as 0.2.29.
+    'latest', 'performance' (the latest version with at least 95% of the best Decode 8k in data/strata-performance.md for this GPU backend)
+    or a version such as 0.2.34. Given on the command line it overrides and replaces the saved choice;
+    without it screen 4/7 asks (and -Update reuses the saved choice).
 
 .PARAMETER CudaVersion
     'latest' (newest installed, else install) or an installed version such as 13.5.
@@ -271,7 +301,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0003" # v2026.12.0003: AMD Radeon (HIP) support
+$ScriptVersion = "2026.12.0004" # v2026.12.0004: Strata version choice, Strata Performance Chart
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -282,6 +312,14 @@ $repoBase      = "https://github.com/FirstEverTech/Strata-AVX-Installer"
 $githubBaseUrl = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/"
 $modelDbUrl    = $githubBaseUrl + "gguf-llms-latest.md" # v2026.12.0002: also read for its "Latest Update =" date
 $dbDate        = ''
+$perfDbUrl     = $githubBaseUrl + "strata-performance.md" # v2026.12.0004: Strata Performance Chart (Decode / Prefill 8k per Strata version)
+# v2026.12.0004: Strata version choice (set on screen 4/7 by Select-StrataVersion, used on screen 6/7)
+$script:StrataMode = 'latest'      # latest | performance | custom
+$script:StrataPin = ''             # the version of the custom mode
+$script:StrataPerfPick = ''        # newest version with >= 95% of the best Decode 8k for the GPU backend of this PC ('' = none yet)
+$script:StrataTagCache = $null     # release tags read once (git ls-remote or the GitHub API)
+$script:PerfRows = @()             # rows of strata-performance.md
+$script:PerfShown = $false         # the [PERFORMANCE] line was already printed
 $creditsUrl    = $githubBaseUrl + "strata-avx-message.txt"
 $benchmarkUrl  = $githubBaseUrl + "strata_benchmark.py"
 $verFileUrl    = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-avx-installer.ver"
@@ -506,6 +544,7 @@ if ($Quiet) {
     $scriptPath = $PSCommandPath
     $newArgs = @()
     foreach ($sw in 'Model', 'Root', 'StrataVersion', 'CudaVersion', 'Backend', 'AmdArch', 'PythonVersion', 'Port', 'Context', 'Jobs') { # v2026.12.0003: Backend, AmdArch
+        if (-not $script:BoundParams.ContainsKey($sw)) { continue } # v2026.12.0004: only what was really given (defaults were passed as explicit values)
         $v = (Get-Variable -Name $sw -ValueOnly)
         if ($null -ne $v -and $v.ToString() -ne '') { $newArgs += "-$sw `"$v`"" }
     }
@@ -534,7 +573,7 @@ if (-not $isAdmin) {
     $argList = @()
     if ($Model)                        { $argList += "-Model `"$Model`"" }
     if ($Root -ne 'C:\AI')             { $argList += "-Root `"$($Root -replace '\\$', '\\')`"" }
-    if ($StrataVersion -ne 'latest')   { $argList += "-StrataVersion `"$StrataVersion`"" }
+    if ($PSBoundParameters.ContainsKey('StrataVersion')) { $argList += "-StrataVersion `"$StrataVersion`"" } # v2026.12.0004: only when given
     if ($CudaVersion -ne 'latest')     { $argList += "-CudaVersion `"$CudaVersion`"" }
     if ($Backend -ne 'Auto')           { $argList += "-Backend `"$Backend`"" } # v2026.12.0003
     if ($AmdArch)                      { $argList += "-AmdArch `"$AmdArch`"" } # v2026.12.0003
@@ -627,9 +666,10 @@ function Compare-ToolVersions {
 
 function Test-StrataVersionSupport { # v2026.12.0002: R8 new function
     # v2026.12.0002 (R8): warn when the chosen Strata version is too old for the GSQ-RCO IQ3_XXS quant
-    if ($StrataVersion -eq 'latest') { return }
+    param([string]$Version = '') # v2026.12.0004: the resolved version (-StrataVersion can now also be 'performance')
+    if (-not $Version) { return }
     try {
-        $v = [version]($StrataVersion -replace '[^0-9.]', '')
+        $v = [version]($Version -replace '[^0-9.]', '')
         if ($v -lt [version]'0.2.29') {
             Write-Status warn 'Strata' ('Version {0} is older than 0.2.29: the GSQ-RCO IQ3_XXS quant needs Strata >= 0.2.29' -f $v)
         }
@@ -1083,6 +1123,278 @@ function Check-ForUpdaterUpdates {
         Write-DebugMessage "Update check failed: $($_.Exception.Message)"
         return $true
     }
+}
+
+# =============================================
+# STRATA VERSION CHOICE AND PERFORMANCE CHECK (strata-performance.md)
+# =============================================
+# v2026.12.0004: screen 4/7 offers [1] the latest Strata release, [2] the latest version ensuring high performance
+# or [3] a version typed by the user. "High performance" = at least 95% of the best Decode 8k in
+# data/strata-performance.md for the GPU backend of this PC. The choice is saved in
+# <Root>\Strata-data\installer-settings.json and reused by -Update.
+$script:PerfThreshold = 0.95
+function ConvertTo-InvariantDouble([string]$Text) {
+    $d = 0.0
+    $clean = ($Text -replace '[^0-9.,-]', '') -replace ',', ''
+    if ([double]::TryParse($clean, [Globalization.NumberStyles]::Float, [Globalization.CultureInfo]::InvariantCulture, [ref]$d)) { return $d }
+    return $null
+}
+function Format-Decode([double]$Value) {
+    return $Value.ToString('N1', [Globalization.CultureInfo]::InvariantCulture)
+}
+function Get-StrataPerformance {
+    # rows of data/strata-performance.md: Version, Engine, Driver, Runtime, Decode, Prefill (Decode / Prefill are $null for "?")
+    param([Parameter(Mandatory)][string]$Url)
+    $content = $null
+    try {
+        $r = Invoke-WebRequest -Uri ($Url + '?t=' + (Get-Date -Format 'yyyyMMddHHmmss')) -UseBasicParsing -TimeoutSec 15 -ErrorAction Stop
+        if ($r.Content -is [byte[]]) { $content = [System.Text.Encoding]::UTF8.GetString($r.Content) } else { $content = [string]$r.Content }
+    } catch {
+        Write-DebugMessage ('strata-performance.md is not available: ' + $_.Exception.Message)
+        return @()
+    }
+    $rows = @()
+    foreach ($raw in ($content -split "`r?`n")) {
+        $t = $raw.Trim()
+        if (-not $t.StartsWith('|')) { continue }
+        $cells = @($t.Trim('|') -split '\|' | ForEach-Object { $_.Trim() })
+        if ($cells.Count -lt 6) { continue }
+        # first cell: 0.2.33 or [0.2.33](release link); the header and the separator row do not match
+        $vm = [regex]::Match($cells[0], '^(?:\[(?<v>\d+(?:\.\d+)+)\]\([^)]*\)|(?<w>\d+(?:\.\d+)+))$')
+        if (-not $vm.Success) { continue }
+        $ver = $vm.Groups['w'].Value
+        if ($vm.Groups['v'].Success) { $ver = $vm.Groups['v'].Value }
+        $rows += [pscustomobject]@{
+            Version = $ver; Engine = $cells[1]; Driver = $cells[2]; Runtime = $cells[3]
+            Decode = (ConvertTo-InvariantDouble $cells[4]); Prefill = (ConvertTo-InvariantDouble $cells[5])
+        }
+    }
+    return @($rows)
+}
+function Get-StrataTags {
+    # release tags of the Strata repository as @{ Tag = 'v0.2.36'; Ver = [version] }, or @() when they cannot be read.
+    # Screen 4/7 runs before Git is installed (screen 5/7), so without git the GitHub API is used.
+    if ($null -ne $script:StrataTagCache) { return @($script:StrataTagCache) }
+    $tags = @()
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        try {
+            foreach ($l in (& git ls-remote --tags --refs $StrataRepo 2>$null)) {
+                if ($l -match 'refs/tags/v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
+            }
+        } catch { $tags = @() }
+    }
+    if ($tags.Count -eq 0 -and $StrataRepo -match 'github\.com/([^/]+)/([^/]+?)(?:\.git)?$') {
+        $api = 'https://api.github.com/repos/{0}/{1}/tags?per_page=100&page=' -f $Matches[1], $Matches[2]
+        try {
+            for ($page = 1; $page -le 5; $page++) {
+                $r = Invoke-WebRequest -Uri ($api + $page) -UseBasicParsing -TimeoutSec 15 -Headers @{ 'User-Agent' = 'Strata-AVX-Installer' } -ErrorAction Stop
+                $items = @(ConvertFrom-Json ([string]$r.Content))
+                foreach ($it in $items) {
+                    if ([string]$it.name -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
+                }
+                if ($items.Count -lt 100) { break }
+            }
+        } catch { Write-DebugMessage ('Strata tags from the GitHub API: ' + $_.Exception.Message) }
+    }
+    $script:StrataTagCache = @($tags)
+    return @($tags)
+}
+function Get-PerfRows {
+    # rows with a measured Decode 8k for this GPU backend ('cuda' = CUDA, 'hip' = ROCm / HIP)
+    param($Rows, [string]$GpuBackend)
+    $pattern = '(?i)^CUDA'
+    if ($GpuBackend -eq 'hip') { $pattern = '(?i)^(ROCm|HIP)' }
+    return @(@($Rows) | Where-Object { $null -ne $_.Decode -and $_.Decode -gt 0 -and $_.Runtime -match $pattern })
+}
+function Get-PerfTop {
+    param($Rows, [string]$GpuBackend)
+    $m = @(Get-PerfRows -Rows $Rows -GpuBackend $GpuBackend)
+    if ($m.Count -eq 0) { return $null }
+    return ($m | Sort-Object @{ Expression = { $_.Decode }; Descending = $true } | Select-Object -First 1)
+}
+function Get-PerfStatus {
+    # Level: high (>= 95% of the best Decode 8k) | low | untested (no row / "?" / other GPU backend / no database)
+    param($Rows, [string]$Version, [string]$GpuBackend)
+    $top = Get-PerfTop -Rows $Rows -GpuBackend $GpuBackend
+    if (-not $top) { return [pscustomobject]@{ Level = 'untested'; Percent = 0; Decode = $null; Top = $null } }
+    $row = @(Get-PerfRows -Rows $Rows -GpuBackend $GpuBackend | Where-Object { $_.Version -eq $Version }) | Select-Object -First 1
+    if (-not $row) { return [pscustomobject]@{ Level = 'untested'; Percent = 0; Decode = $null; Top = $top } }
+    $ratio = [double]$row.Decode / [double]$top.Decode
+    if ($ratio -ge $script:PerfThreshold) { return [pscustomobject]@{ Level = 'high'; Percent = [int][math]::Round($ratio * 100); Decode = [double]$row.Decode; Top = $top } }
+    # Floor: a result under 95% is never shown as 95%
+    return [pscustomobject]@{ Level = 'low'; Percent = [int][math]::Floor($ratio * 100); Decode = [double]$row.Decode; Top = $top }
+}
+function Get-PerfPick {
+    # the NEWEST version with >= 95% of the best Decode 8k (versions without a result are not considered)
+    param($Rows, [string]$GpuBackend, $Tags)
+    $top = Get-PerfTop -Rows $Rows -GpuBackend $GpuBackend
+    if (-not $top) { return $null }
+    $known = @(@($Tags) | ForEach-Object { $_.Tag.TrimStart('v') })
+    $ok = @(Get-PerfRows -Rows $Rows -GpuBackend $GpuBackend | Where-Object {
+        ($_.Decode / $top.Decode) -ge $script:PerfThreshold -and ($known.Count -eq 0 -or $known -contains $_.Version) })
+    if ($ok.Count -eq 0) { return $null }
+    $best = $ok | Sort-Object @{ Expression = { [version]$_.Version }; Descending = $true } | Select-Object -First 1
+    return [pscustomobject]@{ Version = [string]$best.Version; Decode = [double]$best.Decode; Percent = [int][math]::Round(100 * $best.Decode / $top.Decode); Top = $top }
+}
+function Show-PerfLine {
+    # [PERFORMANCE] line: green = High, yellow = Not tested, red = Low
+    param([Parameter(Mandatory)]$Status, [bool]$DbAvailable = $true)
+    Clear-Live
+    $color = 'Yellow'; $text = 'Not tested (check strata-performance.md)'
+    if (-not $DbAvailable) { $text = 'Not tested (strata-performance.md could not be read)' }
+    if ($Status.Level -eq 'high') { $color = 'Green'; $text = ('High ({0}% of the top result)' -f $Status.Percent) }
+    elseif ($Status.Level -eq 'low') { $color = 'Red'; $text = ('Low ({0}% of the top result, use another version instead)' -f $Status.Percent) }
+    $prefix = '  [PERFORMANCE] '
+    $lines = Split-Wrapped $text ((Get-ConsoleWidth) - $prefix.Length)
+    Write-Host $prefix -ForegroundColor $color -NoNewline
+    Write-Host $lines[0] -ForegroundColor $color
+    for ($k = 1; $k -lt $lines.Count; $k++) { Write-Host ((' ' * $prefix.Length) + $lines[$k]) -ForegroundColor $color }
+    Write-Log ('Performance check: ' + $text) -Type $(if ($Status.Level -eq 'high') { 'INFO' } else { 'WARN' }) -NoConsole
+}
+function Test-StrataVersionInput {
+    # a typed version must be a real number, not older than the oldest version of strata-performance.md and an existing release
+    param([string]$Text, $Rows, $Tags)
+    $v = ([string]$Text).Trim().TrimStart('v', 'V')
+    if ($v -notmatch '^\d{1,4}(\.\d{1,4}){1,3}$') { return [pscustomobject]@{ Ok = $false; Version = ''; Message = ("'{0}' is not a version number such as 0.2.34." -f $Text) } }
+    $oldest = $null
+    foreach ($r in @($Rows)) { $rv = [version]$r.Version; if ($null -eq $oldest -or $rv -lt $oldest) { $oldest = $rv } }
+    if ($oldest -and ([version]$v) -lt $oldest) {
+        return [pscustomobject]@{ Ok = $false; Version = ''; Message = ('Strata {0} is older than {1}, the oldest version in strata-performance.md. Older versions are not supported.' -f $v, $oldest) }
+    }
+    $known = @(@($Tags) | ForEach-Object { $_.Tag.TrimStart('v') })
+    $source = 'the Strata releases'
+    if ($known.Count -eq 0) { $known = @(@($Rows) | ForEach-Object { $_.Version }); $source = 'strata-performance.md' } # release list unreadable: only versions of the database
+    if ($known.Count -gt 0 -and $known -notcontains $v) {
+        $near = ''
+        if ($Tags -and @($Tags).Count -gt 0) { $near = ' Newest releases: ' + ((@($Tags) | Sort-Object Ver -Descending | Select-Object -First 5 | ForEach-Object { $_.Tag.TrimStart('v') }) -join ', ') + '.' }
+        return [pscustomobject]@{ Ok = $false; Version = ''; Message = ('Strata {0} does not exist (not found in {1}).{2}' -f $v, $source, $near) }
+    }
+    return [pscustomobject]@{ Ok = $true; Version = $v; Message = '' }
+}
+function Get-InstallerSettings([string]$RootDir) {
+    $f = Join-Path $RootDir 'Strata-data\installer-settings.json'
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try { return (Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+function Save-InstallerSettings {
+    param([Parameter(Mandatory)][string]$RootDir, [Parameter(Mandatory)][string]$Mode, [string]$Version = '')
+    try {
+        $dataPath = Join-Path $RootDir 'Strata-data'
+        New-Item -ItemType Directory -Force -Path $dataPath | Out-Null
+        $keepVersion = ''
+        if ($Mode -eq 'custom') { $keepVersion = $Version }
+        $obj = [ordered]@{ strataMode = $Mode; strataVersion = $keepVersion; updated = (Get-Date).ToString('s'); installer = $ScriptVersion }
+        [IO.File]::WriteAllText((Join-Path $dataPath 'installer-settings.json'), (ConvertTo-Json -InputObject $obj), (New-Object System.Text.UTF8Encoding($false)))
+    } catch { Write-Log ('Could not save installer-settings.json: ' + $_.Exception.Message) -Type 'WARN' }
+}
+function Select-StrataVersion {
+    # Sets $script:StrataMode (latest | performance | custom), $script:StrataPin and $script:StrataPerfPick (version of mode 2).
+    # Order: -StrataVersion on the command line, then (-Update / -Yes / -Auto) the saved choice, else the question.
+    param([Parameter(Mandatory)][string]$RootDir, [Parameter(Mandatory)][string]$GpuBackend)
+    $settings = Get-InstallerSettings $RootDir
+    $savedMode = 'latest'; $savedPin = ''
+    if ($settings) {
+        $sm = [string]$settings.strataMode
+        if ($sm -eq 'fastest') { $sm = 'performance' } # the name used by the first build of 2026.12.0004
+        if (@('latest', 'performance', 'custom') -contains $sm) { $savedMode = $sm }
+        if ($settings.strataVersion) { $savedPin = ([string]$settings.strataVersion).TrimStart('v') }
+        if ($savedMode -eq 'custom' -and $savedPin -notmatch '^\d+(\.\d+){1,3}$') { $savedMode = 'latest'; $savedPin = '' }
+    }
+    $rows = @(Get-StrataPerformance -Url $perfDbUrl)
+    $dbOk = ($rows.Count -gt 0)
+    $tags = @(Get-StrataTags)
+    $latestVer = ''
+    if ($tags.Count -gt 0) { $latestVer = ($tags | Sort-Object Ver | Select-Object -Last 1).Tag.TrimStart('v') }
+    $pick = Get-PerfPick -Rows $rows -GpuBackend $GpuBackend -Tags $tags
+    $script:StrataPerfPick = ''
+    if ($pick) { $script:StrataPerfPick = $pick.Version }
+
+    $mode = 'latest'; $pin = ''; $origin = ''
+    if ($script:BoundParams.ContainsKey('StrataVersion')) {
+        $sv = ([string]$StrataVersion).Trim()
+        if ($sv -ieq 'latest') { $mode = 'latest' }
+        elseif ($sv -ieq 'performance' -or $sv -ieq 'fastest') { $mode = 'performance' }
+        else {
+            $chk = Test-StrataVersionInput -Text $sv -Rows $rows -Tags $tags
+            if (-not $chk.Ok) { throw ('-StrataVersion: ' + $chk.Message) }
+            $mode = 'custom'; $pin = $chk.Version
+        }
+        $origin = 'command line'
+    } elseif ($Update -or $Yes -or $Auto) {
+        $mode = $savedMode; $pin = $savedPin
+        if ($mode -eq 'custom') {
+            $chk = Test-StrataVersionInput -Text $pin -Rows $rows -Tags $tags
+            if (-not $chk.Ok) {
+                Write-Status warn 'Strata' ('Saved version not used: ' + $chk.Message + ' The latest release is used.')
+                $mode = 'latest'; $pin = ''
+            }
+        }
+        if ($settings) { $origin = 'saved choice' } else { $origin = 'default' }
+    } else {
+        $defNo = @{ latest = 1; performance = 2; custom = 3 }[$savedMode]
+        if ($defNo -eq 2 -and -not $pick) { $defNo = 1 }
+        Write-Host ''
+        Write-Host '  Strata version (the engine is built from this release):' -ForegroundColor Cyan
+        Write-Host ''
+        $c1 = 'White'; $c2 = 'White'; $c3 = 'White'
+        if (-not $pick) { $c2 = 'DarkGray' }
+        if ($defNo -eq 1) { $c1 = 'Green' } elseif ($defNo -eq 2) { $c2 = 'Green' } else { $c3 = 'Green' }
+        Write-Host '    [1] Latest release' -ForegroundColor $c1
+        Write-Host '    [2] The latest version ensuring high performance' -ForegroundColor $c2
+        if ($pick) { Write-Host ('        {0} ({2}% of top result, tested sys: Decode 8k {1} t/s)' -f $pick.Version, (Format-Decode $pick.Decode), $pick.Percent) -ForegroundColor $c2 }
+        else { Write-Host '        no version with a measured result for this GPU yet (strata-performance.md)' -ForegroundColor $c2 }
+        $t3 = '    [3] Specific version (type the number, e.g. 0.2.34)'
+        if ($savedPin) { $t3 += (', current: ' + $savedPin) }
+        Write-Host $t3 -ForegroundColor $c3
+        Write-Host ''
+        Write-Wrapped 'High perf = at least 95% of best Decode 8k in strata-performance.md. The choice is remembered: "Update Strata AVX" keeps it. A pinned version stays; the other parts (CUDA / ROCm, packages, tray, benchmark) are still updated.' 2 'Gray'
+        Write-Host ''
+        while ($true) {
+            $in = ([string](Read-Host ('  Choice [Enter = {0}]' -f $defNo))).Trim()
+            if (-not $in) { $in = [string]$defNo }
+            if ($in -eq '1') { $mode = 'latest'; break }
+            if ($in -eq '2') {
+                if ($pick) { $mode = 'performance'; break }
+                Write-Host '  No version with a measured result for this GPU backend in the database yet.' -ForegroundColor Red
+                continue
+            }
+            if ($in -eq '3') {
+                $done = $false
+                while (-not $done) {
+                    $ask = '  Strata version, e.g. 0.2.34'
+                    if ($savedPin) { $ask += (' [Enter = ' + $savedPin + ']') } else { $ask += ' [Enter = back]' }
+                    $p = ([string](Read-Host $ask)).Trim()
+                    if (-not $p) { $p = $savedPin }
+                    if (-not $p) { break }
+                    $chk = Test-StrataVersionInput -Text $p -Rows $rows -Tags $tags
+                    if ($chk.Ok) { $mode = 'custom'; $pin = $chk.Version; $done = $true }
+                    else { Write-Wrapped $chk.Message 2 'Red' }
+                }
+                if ($done) { break }
+                continue
+            }
+            Write-Host '  Invalid choice.' -ForegroundColor Red
+        }
+        $origin = 'your choice'
+        Write-Host ''
+    }
+    $script:StrataMode = $mode
+    $script:StrataPin = $pin
+    $script:PerfShown = $false
+    if ($mode -eq 'custom') {
+        Write-Status pass 'Strata' ('Version {0} (pinned, {1}); the other components are still updated' -f $pin, $origin)
+    } elseif ($mode -eq 'performance') {
+        if ($pick) { Write-Status pass 'Strata' ('Latest version ensuring high performance: {0}, Decode 8k {1} t/s, {2}% of the top result ({3})' -f $pick.Version, (Format-Decode $pick.Decode), $pick.Percent, $origin) }
+        else { Write-Status warn 'Strata' 'High performance version requested, but strata-performance.md has no measured result for this GPU backend: the latest release is used' }
+    } else {
+        Write-Status pass 'Strata' ('Latest release ({0})' -f $origin)
+        # [1]: is the newest release in the performance chart, and how fast is it?
+        if ($latestVer) {
+            Show-PerfLine -Status (Get-PerfStatus -Rows $rows -Version $latestVer -GpuBackend $GpuBackend) -DbAvailable $dbOk
+            $script:PerfShown = $true
+        }
+    }
+    $script:PerfRows = $rows
 }
 
 # =============================================
@@ -2006,6 +2318,13 @@ $script:PsExe     = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\p
 $script:TrayExit  = $false
 $script:Starting  = ''
 $script:UpCache   = $false
+# v2026.12.0004: update check for the "Update Strata AVX" menu entry
+$script:UpdVerUrl  = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-avx-installer.ver'
+$script:UpdTagsUrl = 'https://api.github.com/repos/Niko1221/Strata/tags?per_page=100&page='
+$script:UpdJob     = $null
+$script:UpdNext    = Get-Date
+$script:UpdToolNew = $false
+$script:MiUpdate   = $null
 
 # "About / Support this project" dialog: service name (shown in the list, no links there)
 # -> donation page opened by the [Donate] button once a service is picked
@@ -2734,6 +3053,98 @@ function New-IconObject([string]$Path, [int]$Size = 0) {
 }
 
 # ---------------------------------------------------------------- main
+# v2026.12.0004: background update check (the menu is never blocked). Installer: .ver file; Strata: release tags,
+# only in the "latest" mode (a pinned or high-performance choice is not a reason to update).
+function Get-SavedStrataMode {
+    try {
+        $f = Join-Path (Split-Path -Parent $script:TrayDir) 'installer-settings.json'
+        if (Test-Path -LiteralPath $f) {
+            $m = [string](Get-Content -LiteralPath $f -Raw -Encoding UTF8 | ConvertFrom-Json).strataMode
+            if ($m) { return $m }
+        }
+    } catch { }
+    return 'latest'
+}
+
+function Start-UpdateCheck {
+    try {
+        $mode = Get-SavedStrataMode
+        $ps = [powershell]::Create()
+        $code = {
+            param($VerUrl, $TagsUrl, $Mode)
+            $r = [pscustomobject]@{ Ok = $false; Tool = ''; Strata = '' }
+            try {
+                [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+                $h = @{ 'User-Agent' = 'Strata-AVX-Installer-Tray' }
+                $t = (Invoke-WebRequest -Uri ($VerUrl + '?t=' + (Get-Date -Format 'yyyyMMddHHmmss')) -UseBasicParsing -TimeoutSec 15 -Headers $h -ErrorAction Stop).Content
+                if ($t -is [byte[]]) { $t = [Text.Encoding]::UTF8.GetString($t) }
+                $r.Tool = ([string]$t).Trim()
+                $okStrata = $true
+                if ($Mode -eq 'latest') {
+                    $okStrata = $false
+                    $best = $null
+                    for ($p = 1; $p -le 5; $p++) {
+                        $json = [string](Invoke-WebRequest -Uri ($TagsUrl + $p) -UseBasicParsing -TimeoutSec 15 -Headers $h -ErrorAction Stop).Content
+                        $items = ConvertFrom-Json $json
+                        foreach ($it in $items) {
+                            if ([string]$it.name -match '^v(\d+\.\d+\.\d+(?:\.\d+)?)$') {
+                                $v = [version]$Matches[1]
+                                if ($null -eq $best -or $v -gt $best) { $best = $v }
+                            }
+                        }
+                        if (@($items).Count -lt 100) { break }
+                    }
+                    if ($best) { $r.Strata = $best.ToString(); $okStrata = $true }
+                }
+                $r.Ok = (($r.Tool -ne '') -and $okStrata)
+            } catch { }
+            return $r
+        }
+        [void]$ps.AddScript($code.ToString()).AddArgument($script:UpdVerUrl).AddArgument($script:UpdTagsUrl).AddArgument($mode)
+        $script:UpdJob = [pscustomobject]@{ Ps = $ps; Handle = $ps.BeginInvoke() }
+    } catch {
+        $script:UpdJob = $null
+        $script:UpdNext = (Get-Date).AddMinutes(30)
+        Write-Log ('Update check could not start: {0}' -f $_.Exception.Message)
+    }
+}
+
+function Complete-UpdateCheck {
+    $job = $script:UpdJob
+    if (-not $job -or -not $job.Handle.IsCompleted) { return }
+    $script:UpdJob = $null
+    $res = $null
+    try { $res = @($job.Ps.EndInvoke($job.Handle)) | Select-Object -Last 1 } catch { Write-Log ('Update check failed: {0}' -f $_.Exception.Message) }
+    try { $job.Ps.Dispose() } catch { }
+    if (-not $res -or -not $res.Ok) { $script:UpdNext = (Get-Date).AddMinutes(5); return } # no network yet after logon: try again soon
+    $script:UpdNext = (Get-Date).AddHours(6)
+    $notes = @()
+    $script:UpdToolNew = $false
+    try {
+        $cur = [version](([string]$script:M.version) -replace '[^0-9.]', '')
+        if ([version](([string]$res.Tool) -replace '[^0-9.]', '') -gt $cur) {
+            $script:UpdToolNew = $true
+            $notes += ('Installer {0} (installed {1})' -f $res.Tool, $script:M.version)
+        }
+    } catch { }
+    try {
+        if ($res.Strata -and (([string]$script:M.strataTag) -match '(\d+\.\d+\.\d+(?:\.\d+)?)')) {
+            $inst = $Matches[1]
+            if ([version]$res.Strata -gt [version]$inst) { $notes += ('Strata {0} (installed {1})' -f $res.Strata, $inst) }
+        }
+    } catch { }
+    if ($script:MiUpdate) {
+        if ($notes.Count -gt 0) {
+            $script:MiUpdate.Text = 'Update Strata AVX (Update Available)'
+            $script:MiUpdate.ToolTipText = ($notes -join "`n")
+        } else {
+            $script:MiUpdate.Text = 'Update Strata AVX'
+            $script:MiUpdate.ToolTipText = ''
+        }
+    }
+    Write-Log ('Update check: {0}' -f $(if ($notes.Count -gt 0) { $notes -join '; ' } else { 'up to date' }))
+}
+
 function Invoke-TrayMode {
     $created = $false
     $script:TrayMutex = New-Object System.Threading.Mutex($true, $script:MutexName, [ref]$created)
@@ -2843,6 +3254,7 @@ function Invoke-TrayMode {
     $miUpdate = New-MenuItem 'Update Strata AVX'
     $miUpdate.Add_Click({
         try {
+            if ($script:UpdToolNew -and [string]$script:M.releaseUrl) { Start-Process ([string]$script:M.releaseUrl); return } # v2026.12.0004: a newer installer is taken from its release page (-Update keeps the installed installer)
             $inst = [string]$script:M.installer
             if ($inst -and (Test-Path -LiteralPath $inst)) {
                 # <root>\Strata-data\tray -> <root>; a trailing backslash is doubled so it does not escape the quote
@@ -2855,6 +3267,7 @@ function Invoke-TrayMode {
         } catch { Write-Log ('Update failed: {0}' -f $_.Exception.Message) }
     })
     [void]$menu.Items.Add($miUpdate)
+    $script:MiUpdate = $miUpdate
     $miSupport = New-MenuItem 'About / Support this project'
     $miSupport.Add_Click({ try { Show-SupportDialog } catch { Write-Log ('Support dialog failed: {0}' -f $_.Exception.Message) } })
     [void]$menu.Items.Add($miSupport)
@@ -3022,6 +3435,11 @@ function Invoke-TrayMode {
     $timer.Interval = 2000
     $timer.Add_Tick({
         try {
+            Complete-UpdateCheck
+            if (-not $script:UpdJob -and (Get-Date) -ge $script:UpdNext) {
+                Start-UpdateCheck
+                if ($script:UpdJob) { $script:UpdNext = (Get-Date).AddHours(6) }
+            }
             if (Test-Path -LiteralPath $script:CmdFile) {
                 $cmd = ''
                 try { $cmd = (Get-Content -LiteralPath $script:CmdFile -Raw -ErrorAction Stop).Trim().ToLower() } catch { }
@@ -4031,7 +4449,7 @@ function Start-Installer {
     if ($hasAvx2) {
         Write-Status warn 'AVX2' 'This CPU has AVX2, so the official Strata app can run this model directly. This installer still works (AVX build).'
     } elseif ($hasAvx) {
-        Write-Status warn 'AVX build' 'No AVX2: the engine is compiled on this PC for AVX (STRATA_ISA_FLOOR=avx), once. The CPU share of the experts runs slower than on an AVX2 CPU.'
+        Write-Status warn 'AVX build' 'No AVX2: the engine is compiled on this PC for AVX (STRATA_ISA_FLOOR=avx), once. Using AVX instead of AVX2 instructions may lower performance; this has not been confirmed.'
     }
 
     $smi = Get-NvidiaSmi
@@ -4334,8 +4752,11 @@ function Start-Installer {
     if ($script:Reinstall -or $Yes -or $Update) { Wait-Screen }
 
     # =========================================================
-    Show-ScreenTitle '4' '7' 'CONTEXT WINDOW'
+    Show-ScreenTitle '4' '7' 'STRATA VERSION AND CONTEXT WINDOW'
     # =========================================================
+
+    Select-StrataVersion -RootDir $rootFull -GpuBackend $script:GpuBackend # v2026.12.0004
+    Write-Host ''
 
     # -Context on the command line, or the answer to the question below, applies to ALL installed models
     $contextForAll = $script:BoundParams.ContainsKey('Context')
@@ -4475,21 +4896,45 @@ function Start-Installer {
     Show-ScreenTitle '6' '7' 'STRATA SOURCES, ENGINE AND ENVIRONMENT'
     # =========================================================
 
-    if ($StrataVersion -eq 'latest') {
-        $tags = @()
-        foreach ($l in (& git ls-remote --tags --refs $StrataRepo)) {
-            if ($l -match 'refs/tags/v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
+    # v2026.12.0004: the release follows the choice of screen 4/7 (latest, latest with high performance, or a pinned version)
+    $tags = @()
+    foreach ($l in (& git ls-remote --tags --refs $StrataRepo)) {
+        if ($l -match 'refs/tags/v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
+    }
+    $tagNote = 'latest release'
+    if ($script:StrataMode -eq 'custom') {
+        $tag = 'v' + $script:StrataPin.TrimStart('v')
+        $tagNote = 'pinned version'
+        if ($tags.Count -gt 0 -and @($tags | Where-Object { $_.Tag -eq $tag }).Count -eq 0) {
+            throw ('Strata {0} was not found among the release tags of {1}. Newest tags: {2}' -f $tag, $StrataRepo, ((@($tags | Sort-Object Ver -Descending | Select-Object -First 8 | ForEach-Object { $_.Tag })) -join ', '))
         }
+    } else {
         if ($tags.Count -eq 0) { throw 'Could not read the Strata release tags from GitHub.' }
         $tag = ($tags | Sort-Object Ver | Select-Object -Last 1).Tag
-    } else { $tag = 'v' + $StrataVersion.TrimStart('v') }
+        if ($script:StrataMode -eq 'performance') {
+            $perfTag = ''
+            if ($script:StrataPerfPick) { $perfTag = 'v' + $script:StrataPerfPick }
+            if ($perfTag -and @($tags | Where-Object { $_.Tag -eq $perfTag }).Count -gt 0) {
+                $tag = $perfTag
+                $tagNote = 'latest version ensuring high performance'
+            } else {
+                Write-Status warn 'Strata' 'No usable version with a measured result in strata-performance.md (or its tag is missing): the latest release is used'
+            }
+        }
+    }
+    Save-InstallerSettings -RootDir $rootFull -Mode $script:StrataMode -Version $script:StrataPin
     $verLabel = $tag.TrimStart('v')
     $buildSuffix = $(if ($script:GpuBackend -eq 'hip') { 'hip-' + $script:HipArch } else { 'cuda-' + $cudaLabel }) # v2026.12.0003
     $dir = Join-Path $rootFull ('Strata-{0}-avx-{1}' -f $verLabel, $buildSuffix)
     $terminal = Join-Path $dir 'terminal'
     $logDir = Join-Path $dir 'install-logs'
-    Write-Status pass 'Release' "Strata $tag"
-    Test-StrataVersionSupport # v2026.12.0002: R8 warn about the GSQ-RCO IQ3_XXS requirement
+    Write-Status pass 'Release' "Strata $tag ($tagNote)"
+    if ($script:StrataMode -eq 'latest' -and -not $script:PerfShown) { # v2026.12.0004: checked here when the release list was not readable on screen 4/7
+        $perfRowsNow = @($script:PerfRows)
+        Show-PerfLine -Status (Get-PerfStatus -Rows $perfRowsNow -Version $verLabel -GpuBackend $script:GpuBackend) -DbAvailable ($perfRowsNow.Count -gt 0)
+        $script:PerfShown = $true
+    }
+    Test-StrataVersionSupport -Version $verLabel # v2026.12.0002: R8 warn about the GSQ-RCO IQ3_XXS requirement
     Write-Status pass 'Folder' $dir
 
     if (-not (Test-Path -LiteralPath (Join-Path $dir 'engine\CMakeLists.txt'))) {
@@ -5123,6 +5568,7 @@ function Start-Installer {
     Write-Host ('    Build folder    ' + $dir) -ForegroundColor White
     Write-Host ('    Data folder     ' + $dataDir) -ForegroundColor White
     Write-Host ('    Engine          ' + $engineVersion + '  (' + $(if ($isHip) { 'HIP ' + $script:HipArch } else { 'CUDA ' + $cudaLabel + ', sm_' + $gpuArch }) + ', AVX)') -ForegroundColor White
+    Write-Host ('    Strata          ' + $tag + '  (' + $tagNote + ')') -ForegroundColor White
     foreach ($s in $summary) { Write-Host ('    Start (Desktop) ' + $s.Bat) -ForegroundColor Cyan }
     if ($trayNote) { Write-Host ('    Tray menu       ' + $trayNote) -ForegroundColor Cyan }
     Write-Host ''
