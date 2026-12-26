@@ -186,6 +186,10 @@ Reference PC: Xeon E5-1680 v2 (8 cores, AVX), RTX 4070 Ti 12 GB, 32 GB RAM, Wind
 
 The whole model gains less than one expert does, because a decode step is more than the CPU experts. The split was not profiled.
 
+| Official kernel (scalar / fallback) | AVX1 kernel (this contribution) |
+| --- | --- |
+| ![Official kernel](https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/refs/heads/main/assets/Mintral_Official_Kernel.png) | ![AVX1 kernel](https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/refs/heads/main/assets/Mintral_AVX1_Kernel.png) |
+
 ## Using the method again
 
 1. Read which ISA path the engine selects, then check which formats that path **really** implements. The log label is not enough.
