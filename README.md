@@ -20,7 +20,7 @@
 <a id="top"></a>
 # 🚀 **Strata AVX Installer**
 
-[![Version](https://img.shields.io/badge/Version-2026.12.0004-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA-76B900?style=flat-square&logo=nvidia)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
+[![Version](https://img.shields.io/badge/Version-2026.12.0006-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA%20%7C%20AMD%20ROCm-76B900?style=flat-square)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
 [![CPU](https://img.shields.io/badge/CPU-AVX-orange?style=flat-square)](#system-requirements)[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-Pending-008631?style=flat-square)](https://www.virustotal.com/)<!-- TODO: Replace with exact VirusTotal scan URL/badge once SFX EXE is uploaded -->[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
 <a href="https://github.com/FirstEverTech">
@@ -30,11 +30,11 @@
 
 ## 🔧 Run Local AI on AVX CPUs — No AVX2 Required
 
-**Strata AVX Installer** automates the Windows setup of the [Strata inference engine](https://github.com/Niko1221/Strata), compiling its `q4_lite` engine with `STRATA_ISA_FLOOR=avx` and NVIDIA CUDA. It downloads and prepares Qwen4-35B-A3B GGUF models, writes run configurations, creates desktop shortcuts and adds a notification-area (tray) menu.
+**Strata AVX Installer** automates the Windows setup of the [Strata inference engine](https://github.com/Niko1221/Strata), compiling it on your PC for CPUs without AVX2: the `q4_lite` engine for Qwen4-35B-A3B (NVIDIA CUDA or AMD ROCm) and, experimentally, the `ncx` engine for NemoChonk 95B (NVIDIA only). It downloads and prepares the GGUF models, writes run configurations, creates desktop shortcuts and adds a notification-area (tray) menu.
 
 The goal is local inference on systems whose CPUs support **AVX but not AVX2**, without assembling the build environment by hand.
 
-The model list is loaded from [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md), so models can be added without a new installer release. The engine geometry `q4_lite` is fixed at compile time: **only Qwen4-35B-A3B (`qwen4exp`) GGUF files work**.
+The model list is loaded from [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md), so models can be added without a new installer release. Each engine is fixed to one model family: **only Qwen4-35B-A3B (`qwen4exp`) GGUF files and the listed NemoChonk GSQ-RCO file work**.
 
 This project was built through a pragmatic collaboration between human expertise and AI-assisted tooling.
 
@@ -42,13 +42,14 @@ This project was built through a pragmatic collaboration between human expertise
 
 Many current inference binaries target newer CPU instruction sets. Older but still capable workstations and enthusiast systems may have AVX, substantial system memory and a modern NVIDIA GPU, but lack AVX2.
 
-This installer builds Strata locally with an AVX instruction-set floor and enables CUDA acceleration for supported NVIDIA GPUs.
+This installer builds Strata locally with an AVX instruction-set floor and enables GPU acceleration (CUDA or ROCm) for supported cards.
 
 > **Important:** AVX compatibility does not mean that every CPU-only operation is accelerated. CPU-side work, memory bandwidth, PCIe transfer speed, available RAM and GPU VRAM all affect performance. Upstream Strata labels the older-CPU build experimental.
 
 ---
 
 For detailed comparison articles and technical notes, see:  
+→ **[NemoChonk AVX1 kernel: technical write-up (EN)](docs/NEMOCHONK_AVX1_KERNEL_EN.md)** · **[PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md)**  
 → **[Strata AVX vs Magnitude: Head-to-Head on Identical Hardware (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)**  
 → **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
 → **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
@@ -149,175 +150,206 @@ If this project helped you, please click the "Star" button at the top of this pa
 ## 📑 **1. Table of Contents**
 
 1. [**Table of Contents**](#table_of_contents)  
-2. [**Project Status**](#project-status)  
-   2.1 [Release Highlights](#release-highlights)  
-3. [**Key Features**](#key-features)  
-   3.1 [Automated Build Environment](#automated-build-environment)  
-   3.2 [AVX-Only Engine Build](#avx-only-engine-build)  
-   3.3 [Model Download and Preparation](#model-download-and-preparation)  
-   3.4 [Launcher and Shortcuts](#dedicated-launcher)  
-   3.5 [Tray Menu](#tray-menu)  
-   3.6 [Context Window](#context-window)  
-   3.7 [Benchmark](#benchmark)  
-   3.8 [Update](#update)  
-   3.9 [Resumable Setup](#resumable-setup)  
-4. [**Application Overview**](#application-overview)  
-5. [**System Requirements**](#system-requirements)  
-   5.1 [Hardware and Software](#hardware-and-software)  
-   5.2 [GPU Backend Support (NVIDIA Only)](#gpu-backend-support-nvidia-only)  
-   5.3 [AVX and AVX2](#avx-and-avx2)  
-   5.4 [Memory and Storage Notes](#memory-and-storage-notes)  
-6. [**Quick Start**](#quick-start)  
-   6.1 [Method 1: SFX Executable (Recommended)](#method-1-sfx-executable-recommended)  
-   6.2 [Method 2: PowerShell Direct](#method-2-powershell-direct)  
-   6.3 [Method 3: PowerShell Gallery](#method-3-powershell-gallery)  
-   6.4 [Model Selection Examples](#model-selection-examples)  
-7. [**Command-Line Options**](#command-line-options)  
-8. [**How It Works**](#how-it-works)  
-   8.1 [Security Checks](#security-checks)  
-   8.2 [Hardware Pre-Check](#hardware-pre-check)  
-   8.3 [Dependency Detection](#dependency-detection)  
-   8.4 [Strata Source and Engine](#strata-source-and-engine)  
-   8.5 [Python Environment and Picture Reader](#python-environment-and-model-tools)  
-   8.6 [Model Acquisition and Preparation](#model-acquisition-and-preparation)  
-   8.7 [Runtime Configuration](#runtime-configuration)  
-   8.8 [Launch](#launch)  
-9. [**Installation Layout**](#installation-layout)  
-10. [**Release Structure**](#release-structure)  
-    10.1 [Release Assets](#release-assets)  
-    10.2 [Repository Layout](#repository-layout)  
-11. [**Performance**](#performance)  
-    11.1 [Maintainer-Reported Result](#maintainer-reported-result)  
-    11.2 [Context Size vs Speed](#context-vs-speed)  
-12. [**Models**](#model-variants-explained)  
-    12.1 [Model Database](#model-database)  
-    12.2 [Reading the File Names](#reading-the-file-names)  
-    12.3 [AVX1 Kernels](#avx1-kernels)  
-    12.4 [Custom Models and Manual Download](#custom-models)  
-13. [**Security and Verification**](#security-and-verification)  
-14. [**Current Scope**](#current-scope-and-future-model-support)  
-15. [**Frequently Asked Questions**](#frequently-asked-questions)  
-16. [**Known Issues**](#known-issues)  
-17. [**Download Options**](#download-options)  
-18. [**Contributing**](#contributing)  
-19. [**License**](#license)  
-20. [**Acknowledgments**](#acknowledgments)  
-21. [**Important Links**](#important-links)  
-22. [**Author & Contact**](#author--contact)  
-
-[↑ Back to top](#top)
-
----
-
-<a id="project-status"></a>
-## 📌 **2. Project Status**
-
-| Item | Current implementation |
-|---|---|
-| Installer version | 2026.12.0001 (first release) |
-| Operating system | Windows 10/11 x64 |
-| Installer & SFX package | SFX EXE in GitHub Releases; `src/strata-avx-installer.ps1`, Windows PowerShell 5.1+ |
-| Inference engine | Strata, built from source (latest release tag by default) |
-| Engine geometry | `q4_lite` |
-| CPU instruction floor | `STRATA_ISA_FLOOR=avx` |
-| GPU backend | NVIDIA CUDA |
-| Minimum GPU architecture | Compute capability 7.5 (`sm_75`, RTX 20-series) |
-| Models | Qwen4-35B-A3B GGUF variants from the model database, or a custom Hugging Face URL |
-| Default install root | `C:\AI` |
-| Default context | 131,072 tokens (up to 1,048,576) |
-| Default API port | 8080 |
-
-Latest maintainer setup: Strata **v0.2.33** (head-to-head benchmark platform, 2026-12-17), CUDA Toolkit **13.5**. Newer Strata releases are picked up automatically and are not validated in advance.
+2. [**Release Highlights**](#release-highlights)  
+   2.1 [Latest Version](#latest-version)  
+   2.2 [Previous Releases](#previous-releases)  
+   2.3 [Older Releases](#older-releases)  
+3. [**Project Status**](#project-status)  
+4. [**Key Features**](#key-features)  
+   4.1 [Automated Build Environment](#automated-build-environment)  
+   4.2 [AVX-Only Engine Build](#avx-only-engine-build)  
+   4.3 [Model Download and Preparation](#model-download-and-preparation)  
+   4.4 [Launcher and Shortcuts](#dedicated-launcher)  
+   4.5 [Tray Menu](#tray-menu)  
+   4.6 [Context Window](#context-window)  
+   4.7 [Benchmark](#benchmark)  
+   4.8 [Update](#update)  
+   4.9 [Resumable Setup](#resumable-setup)  
+5. [**Application Overview**](#application-overview)  
+6. [**System Requirements**](#system-requirements)  
+   6.1 [Hardware and Software](#hardware-and-software)  
+   6.2 [GPU Backend Support](#gpu-backend-support)  
+   6.3 [AVX and AVX2](#avx-and-avx2)  
+   6.4 [Memory and Storage Notes](#memory-and-storage-notes)  
+7. [**Quick Start**](#quick-start)  
+   7.1 [Method 1: SFX Executable (Recommended)](#method-1-sfx-executable-recommended)  
+   7.2 [Method 2: PowerShell Direct](#method-2-powershell-direct)  
+   7.3 [Method 3: PowerShell Gallery](#method-3-powershell-gallery)  
+   7.4 [Model Selection Examples](#model-selection-examples)  
+8. [**Command-Line Options**](#command-line-options)  
+9. [**How It Works**](#how-it-works)  
+   9.1 [Security Checks](#security-checks)  
+   9.2 [Hardware Pre-Check](#hardware-pre-check)  
+   9.3 [Dependency Detection](#dependency-detection)  
+   9.4 [Strata Source and Engine](#strata-source-and-engine)  
+   9.5 [Python Environment and Picture Reader](#python-environment-and-model-tools)  
+   9.6 [Model Acquisition and Preparation](#model-acquisition-and-preparation)  
+   9.7 [Runtime Configuration](#runtime-configuration)  
+   9.8 [Launch](#launch)  
+10. [**Installation Layout**](#installation-layout)  
+11. [**Release Structure**](#release-structure)  
+    11.1 [Release Assets](#release-assets)  
+    11.2 [Repository Layout](#repository-layout)  
+12. [**Performance**](#performance)  
+    12.1 [Maintainer-Reported Result](#maintainer-reported-result)  
+    12.2 [Context Size vs Speed](#context-vs-speed)  
+13. [**Models**](#model-variants-explained)  
+    13.1 [Model Database](#model-database)  
+    13.2 [Reading the File Names](#reading-the-file-names)  
+    13.3 [AVX1 Kernels](#avx1-kernels)  
+    13.4 [Custom Models and Manual Download](#custom-models)  
+14. [**Security and Verification**](#security-and-verification)  
+15. [**Current Scope**](#current-scope-and-future-model-support)  
+16. [**Frequently Asked Questions**](#frequently-asked-questions)  
+17. [**Known Issues**](#known-issues)  
+18. [**Download Options**](#download-options)  
+19. [**Contributing**](#contributing)  
+20. [**License**](#license)  
+21. [**Acknowledgments**](#acknowledgments)  
+22. [**Important Links**](#important-links)  
+23. [**Author & Contact**](#author--contact)  
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="release-highlights"></a>
-### 2.1 Release Highlights
+## 🆕 **2. Release Highlights**
 
-**v2026.12.0001** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0001)
+<a id="latest-version"></a>
+### 2.1 Latest Version
 
-### 🆕 **First Release**
-- **Strata AVX Installer** — automated Windows setup of the [Strata](https://github.com/Niko1221/Strata) inference engine for CPUs with AVX but without AVX2. Builds the `q4_lite` engine with `STRATA_ISA_FLOOR=avx` and NVIDIA CUDA, downloads and prepares Qwen4-35B-A3B GGUF models, writes run configurations, creates desktop shortcuts and adds a notification-area (tray) menu.
+**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 26 Dec 2026
 
-### ✨ **Features**
-- **Model database loaded from `data/gguf-llms-latest.md`** — models can be added without a new installer release; a built-in two-model list is the offline fallback.
-- **Universal Intel style screens** — 7-screen installer flow with `[PASS]` / `[WARN]` / `[FAIL]` / `[ .. ]` status lines, self-hash verification and credits screen.
-- **Launcher rewritten as `launch.ps1`** — colour-coded loading progress and a readiness box with the Chat and API endpoints.
-- **Tray menu** — start/stop a model (a running one is closed first), live status (`[MODEL]`, `[CHAT]`, `[API]`, `[CONTEXT]`, `[IMAGES]`, `[WEB]`, `[FILES]`), benchmark, Startup with Windows. Skip it with `-NoTray`.
-- **Context window** — own screen (7 screens in total); choices from 64K to 1M or a custom value; applies to all installed models and can be changed later in the tray menu `[CONTEXT]` (a running model is closed and reloaded).
-- **Benchmark** — `Run LLM Benchmark` in the tray menu runs `strata_benchmark.py`; the script is downloaded from `data/strata_benchmark.py` (the built-in copy is the offline fallback).
-- **Update** — `Update Strata AVX` (or `-Update`) reinstalls into the same folder with the installed models and the newest Strata release, without prompts; at the end it asks whether to delete the previous build folder(s).
+### 🆕 **Highlights**
+- **AVX1 CPU expert kernel for NemoChonk** — GGUF IQ quants (IQ1–IQ4, Q4_K, Q8_0) on the `ncx` engine had no AVX1 kernel and ran through the scalar loop. On the reference PC (Xeon E5-1680 v2 + RTX 4070 Ti 12 GB) decode 8k went from **3.9 to 27.9 t/s** (benchmark 1.4.1, mode quick, one run each). Write-up: [EN](docs/NEMOCHONK_AVX1_KERNEL_EN.md) · [PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md).
+- **Automatic rebuild** — an installed NemoChonk engine is rebuilt once to include the kernel (`-Update`). No model download is needed.
 
-### 🩹 **Bugfix**
-- **Fixed: duplicate `-Debug` switch** — `-Debug` is handled via the common parameter (`DebugPreference`), fixing the "parameter defined multiple times" error.
-- **Fixed: existing model files that differ from the current Hugging Face file** — kept with a warning instead of aborting (Strata pins an older revision).
-- **Fixed: models whose list entry has no picture file** — get the default `mmproj-BF16.gguf`.
-- **Fixed: a file already on disk with the same SHA-256 under another name** — linked instead of downloaded again (shard 2 of another quant).
-- **Fixed: missing Hugging Face icon** — the file in the repository is `hugging-face.ico`.
-- **Fixed: clipped buttons of the "Remove installed models" window.**
-- **Fixed: `stars-graph.py` date-axis tick bug** — `FixedLocator` is in `matplotlib.ticker`, not `matplotlib.dates`; the branch runs only when the first star is less than 32 days old.
+### ✨ **Changes**
+- NemoChonk is shown as `NemoChonk 95B (IQ2_XXS)` in the tray and on the desktop; the shortcut with the old name is removed.
+- The kernel is added to the cloned Strata sources only when every expected line is found; otherwise the engine is built without it and a warning is printed.
+
+---
+
+[↑ Back to top](#top)
+
+<a id="previous-releases"></a>
+### 2.2 Previous Releases
+
+**v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005) · 25 Dec 2026
+
+### 🆕 **Highlights**
+- **NemoChonk 95B (experimental, NVIDIA only)** — `-Model nemochonk` compiles the separate `ncx` engine of Strata (v0.2.42 on a new installation) and installs `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS` (26.2 GB) with picture input, a tray entry and a desktop shortcut.
+- **`-Update` rebuilds every installed engine** — Qwen4 and NemoChonk are built from the same Strata release; NemoChonk keeps its context, port and tray switches.
+- **CUDA 13.5 support for the NemoChonk build** — MSVC gets the standard preprocessor (`/Zc:preprocessor`), required to avoid CCCL error C1189.
+- **Tray and `models\_other`** — NemoChonk appears in the tray model list, `Stop running LLM model` stops it, and its GGUF is found loose or in any subfolder.
+
+### 🔧 **Compatibility**
+- NemoChonk needs compute capability 6.1 or newer.
+- Picture input uses the Strata Vision pack; GGUF `mmproj` files are not supported by this engine.
+- Qwen models get the Qwen icon, NemoChonk the Mistral icon.
+
+---
+
+[↑ Back to top](#top)
+
+<a id="older-releases"></a>
+### 2.3 Older Releases
+
+**v2026.12.0004** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0004)  
+**v2026.12.0003** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0003)  
+**v2026.12.0002** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0002)  
+**v2026.12.0001** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0001)  
+
+Full history: [CHANGELOG.md](CHANGELOG.md)
+
+[↑ Back to top](#top)
+
+---
+
+<a id="project-status"></a>
+## 📌 **3. Project Status**
+
+| Item | Current implementation |
+|---|---|
+| Installer version | 2026.12.0006 (26 Dec 2026) |
+| Operating system | Windows 10/11 x64 |
+| Installer & SFX package | SFX EXE in GitHub Releases; `src/strata-avx-installer.ps1`, Windows PowerShell 5.1+; PowerShell Gallery |
+| Inference engine | Strata, built from source on the target PC |
+| Engines | `q4_lite` (Qwen4-35B-A3B); `ncx` (NemoChonk 95B, experimental) |
+| CPU instruction floor | AVX (`STRATA_ISA_FLOOR=avx` for `q4_lite`) |
+| GPU backend | NVIDIA CUDA; AMD ROCm / HIP (Qwen4 only, not yet tested on a real card) |
+| Minimum NVIDIA GPU | `sm_75`; Pascal / Volta as legacy (CUDA 12.x, not tested on a physical card); NemoChonk `sm_61`+ |
+| Strata version | Qwen4: latest, latest high-performance, or a chosen one; NemoChonk: v0.2.42 on a new installation, the Qwen4 release on `-Update` |
+| Default install root | `C:\AI` |
+| Default context | 131,072 tokens (up to 1,048,576) |
+| Default API port | 8080 |
+
+Latest maintainer setup (26 Dec 2026): NemoChonk on Strata **v0.2.44**, CUDA Toolkit **13.5**, driver 621.47. The [Strata Performance Chart](data/strata-performance.md) (updated 2026-12-22) covers Qwen4 up to v0.2.38. Newer Strata releases are picked up automatically and are not validated in advance.
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="key-features"></a>
-## ✨ **3. Key Features**
+## ✨ **4. Key Features**
 
 <a id="automated-build-environment"></a>
-### 🧰 3.1 Automated Build Environment
+### 🧰 4.1 Automated Build Environment
 
 - Detects required tools and installs missing ones through `winget`.
-- Git, Python 3.12, Visual Studio 2022 Build Tools (CMake, Ninja) and CUDA Toolkit.
+- Git, Python 3.12, Visual Studio 2022 Build Tools (CMake, Ninja) and CUDA Toolkit (AMD: ROCm from AMD's TheRock Python wheels, no CUDA Toolkit).
 - Node.js LTS and `uv` for the Files and Web tools (skipped with `-NoWebFiles`).
 
 <a id="avx-only-engine-build"></a>
-### ⚙️ 3.2 AVX-Only Engine Build
+### ⚙️ 4.2 AVX-Only Engine Build
 
-- Clones the selected Strata release.
-- Compiles the `q4_lite` engine with CUDA, native experts and `STRATA_ISA_FLOOR=avx` for the detected GPU architecture.
+- Clones the selected Strata release: **[1]** latest (default), **[2]** latest high-performance according to the [Strata Performance Chart](data/strata-performance.md), **[3]** a specific version. The choice is remembered.
+- Compiles the `q4_lite` engine with CUDA or HIP, native experts and `STRATA_ISA_FLOOR=avx` for the detected GPU architecture.
+- For NemoChonk, compiles the separate `ncx` engine and adds the [AVX1 IQ kernel](#avx1-kernels).
 - Reuses a matching build (same Strata tag, CUDA and GPU architecture) unless `-Rebuild` is given.
 
 <a id="model-download-and-preparation"></a>
-### 📦 3.3 Model Download and Preparation
+### 📦 4.3 Model Download and Preparation
 
 - Model list downloaded from the repository; a built-in two-model list is the fallback.
+- `[O]` installs GGUF files already stored in `Strata-data\models\_other\`.
 - Resumable downloads with size and SHA-256 verification against Hugging Face metadata.
 - Identical files are stored once under `_shared` and hard-linked into model folders.
 - Prepares the 40-block trunk view, expert pack, tokenizer, expert profile and run configuration.
 - `[S]` prepares Strata AVX (engine, tools, tray) without models; add models later by running the installer again or via `Configure Strata AVX`.
 
 <a id="dedicated-launcher"></a>
-### 🖥️ 3.4 Launcher and Shortcuts
+### 🖥️ 4.4 Launcher and Shortcuts
 
 - `launch.ps1` shows colour-coded loading progress and a readiness box with the endpoints.
 - One desktop shortcut per model, with a vendor icon (Hugging Face icon as fallback).
 - `Strata AVX Tray` shortcut on the desktop and in the Start menu.
-- Closing the window or `Ctrl+C` stops the server.
+- Closing the window or `Ctrl+C` stops the server; after an unexpected stop a watchdog restarts it (up to 3 restarts).
 
 <a id="tray-menu"></a>
-### 🔔 3.5 Tray Menu
+### 🔔 4.5 Tray Menu
 
 | Item | Function |
 |---|---|
 | `Version` / `Built on Strata vX - Engine Y` | Installer version; Strata release and engine version (click opens the release) |
 | Model entries | Start a model (a running one is closed first). `[1]`, `[2]`… = number in the database; `[A]`, `[B]`… = models outside the list |
 | `Trending LLMs on Hugging Face` | Opens the trending GGUF list (most of these models do not work with this engine) |
-| `[MODEL]` `[CHAT]` `[API]` `[CONTEXT]` `[IMAGES]` `[WEB]` `[FILES]` | Live status; `[CONTEXT]` opens the context chooser |
+| `[MODEL]` `[CHAT]` `[API]` `[CONTEXT]` | Live status; `[CONTEXT]` opens the context chooser |
+| `[IMAGES]` `[WEB]` `[FILES]` | Clickable ON/OFF toggles for all models |
+| `[MONITOR]` `[SPEED]` | CPU / MEM / VRAM; decode and prefill t/s |
 | `Stop running LLM model` | Stops the server |
 | `Run LLM Benchmark` | Benchmarks the running model |
 | `Remove installed models...` | Deletes model, pack, config, log and shortcut |
 | `Configure Strata AVX` | Runs the installer again |
-| `Update Strata AVX` | See [3.8](#update) |
+| `Update Strata AVX` | See [4.8](#update); shows **(Update Available)** when a newer installer or Strata release is found (checked at start and every 6 hours) |
 | `Startup with Windows (ON/OFF)` | Enabled on first installation |
 | `Exit` | Closes the tray menu |
 
 Skip the tray with `-NoTray`. It can be started again from the Start menu (`Strata AVX Tray`) or from the desktop shortcut.
 
 <a id="context-window"></a>
-### 🧠 3.6 Context Window
+### 🧠 4.6 Context Window
 
 The installer asks for the context size (Enter = current value, 128K on a new installation; not asked when `[S]` skips the models). The same value applies to **all installed models** and can be changed later through `[CONTEXT]` in the tray menu; a running model is closed and reloaded.
 
@@ -333,12 +365,12 @@ Choices: 64K, 128K, 192K, 256K, 384K, 512K, 640K, 768K, 896K, 1M, or a custom va
 
 Maintainer observation: 32 GB system, CUDA 13.5, Cyber model at 256K — 23.7 of 31.9 GB RAM in use. Too large a context makes Windows swap to disk and the model becomes much slower.
 
-Measured speed for every context size on a 32 GB system: [11.2](#context-vs-speed). Up to 512K the decode speed stays within 82–95% of the 64K value; above 512K it drops sharply.
+Measured speed for every context size on a 32 GB system: [12.2](#context-vs-speed). Up to 512K the decode speed stays within 82–95% of the 64K value; above 512K it drops sharply.
 
 <a id="benchmark"></a>
-### ⏱️ 3.7 Benchmark
+### ⏱️ 4.7 Benchmark
 
-`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.2.1) against the running model. From a terminal:
+`Run LLM Benchmark` in the tray menu runs `strata_benchmark.py` (1.4.1) against the running model. From a terminal:
 
     <build folder>\terminal\.venv\Scripts\python.exe C:\AI\Strata-data\files\strata_benchmark.py --mode full
 
@@ -348,16 +380,17 @@ Measured speed for every context size on a 32 GB system: [11.2](#context-vs-spee
 - `--nick <name>`, `--publish` and `--no-publish` skip the questions.
 
 <a id="update"></a>
-### 🔄 3.8 Update
+### 🔄 4.8 Update
 
-`Update Strata AVX` (or `-Update`) reinstalls the installed models with the newest Strata release without installer questions (the Windows UAC prompt remains):
+`Update Strata AVX` (or `-Update`) reinstalls the installed models without installer questions (the Windows UAC prompt remains):
 
+- every installed engine (Qwen4 and NemoChonk) is built from the same Strata release, according to the saved version choice;
 - model files are kept, nothing is downloaded for them;
 - port and context come from the existing run configurations;
 - at the end it asks whether to delete the previous build folders (their processes are stopped and shortcuts removed).
 
 <a id="resumable-setup"></a>
-### 🔁 3.9 Resumable Setup
+### 🔁 4.9 Resumable Setup
 
 - Completed build and preparation steps are reused.
 - Partial downloads resume.
@@ -368,7 +401,7 @@ Measured speed for every context size on a 32 GB system: [11.2](#context-vs-spee
 ---
 
 <a id="application-overview"></a>
-## 🖼️ **4. Application Overview**
+## 🖼️ **5. Application Overview**
 
 <!-- TODO: Replace with real screenshots once captured -->
 | Phase 1 | Phase 2 | Phase 3 | Phase 4 |
@@ -388,17 +421,17 @@ The script requests Administrator rights and elevates itself. No Windows service
 ---
 
 <a id="system-requirements"></a>
-## 📋 **5. System Requirements**
+## 📋 **6. System Requirements**
 
 <a id="hardware-and-software"></a>
-### 5.1 Hardware and Software
+### 6.1 Hardware and Software
 
 | Component | Requirement | Notes |
 |---|---|---|
 | Windows | 10/11, x64 | |
 | CPU | AVX | AVX2 not required |
-| GPU | NVIDIA, `sm_75`+ | RTX 20-series or newer |
-| NVIDIA driver | Working `nvidia-smi` | Must support the installed CUDA Toolkit |
+| GPU | NVIDIA `sm_75`+ or AMD RDNA2+ | Pascal / Volta accepted as legacy; see [6.2](#gpu-backend-support) |
+| NVIDIA driver (NVIDIA cards) | Working `nvidia-smi` | Must support the installed CUDA Toolkit |
 | VRAM | Warning below 11 GB | Less VRAM keeps more experts in RAM |
 | RAM | Warning below 24 GB; 32 GB+ recommended | About 20 GB of experts are held in RAM |
 | Disk | About 18 GB + model download sizes | ≈50 GB for one 32 GB model; about 5 GB for `-Update`. Checked right after model selection; if it does not fit, the choice is asked again |
@@ -406,26 +439,32 @@ The script requests Administrator rights and elevates itself. No Windows service
 | Package manager | `winget` | Required for automatic dependency installation |
 | Python | 3.12 by default | `-PythonVersion` |
 | Build tools | VS 2022 Build Tools (C++, CMake, Ninja) | Installed or modified automatically |
-| CUDA Toolkit | Newest installed by default | Or `-CudaVersion` |
+| CUDA Toolkit (NVIDIA) | Newest installed by default | Or `-CudaVersion`; 12.x for Pascal / Volta |
+| NemoChonk | NVIDIA `sm_61`+, 26.2 GB model + 1.6 GB Vision pack | Experimental |
 
-`-Force` bypasses the hardware and disk gates; it cannot make an unsupported GPU or a CPU without AVX work.
+`-Force` bypasses the hardware and disk gates; it cannot make an unsupported GPU or a CPU without AVX work. `-SelfTest` checks the PC, saves a report to the desktop and changes nothing.
 
-<a id="gpu-backend-support-nvidia-only"></a>
-### 5.2 GPU Backend Support (NVIDIA Only)
+<a id="gpu-backend-support"></a>
+### 6.2 GPU Backend Support
 
-The installer is **NVIDIA CUDA only**: it detects the GPU through `nvidia-smi` and builds with `-DSTRATA_ENABLE_CUDA=ON`. With several GPUs, GPU 0 is used.
+| GPU | Backend | Qwen4 | NemoChonk | Status |
+|---|---|:---:|:---:|---|
+| NVIDIA RTX 20-series and newer (`sm_75`+) | CUDA | ✅ | ✅ | Maintainer tested on RTX 4070 Ti |
+| NVIDIA Pascal / Volta (`sm_60`–`sm_70`) | CUDA 12.x | ✅ | `sm_61`+ | Experimental, not tested on a physical card |
+| AMD RDNA2 and newer (wave32) | ROCm / HIP | ✅ | ❌ | Not tested on a real card |
+| AMD Vega / GCN (wave64) | — | ❌ | ❌ | Refused |
 
-AMD GPUs are not configured. Strata upstream ships AMD HIP packages for **RDNA2 (RX 6000) and newer**. Older AMD cards (RX 580 / Polaris, gfx803) are not supported by Strata on Windows; use **llama.cpp with Vulkan** instead.
+NVIDIA is detected first, otherwise an AMD Radeon; `-Backend` and `-AmdArch` override the detection. With several NVIDIA GPUs, GPU 0 is used.
 
 <a id="avx-and-avx2"></a>
-### 5.3 AVX and AVX2
+### 6.3 AVX and AVX2
 
 - The CPU must expose AVX.
 - If AVX2 is present, the installer warns that the official Strata app can run the model directly; it still builds the AVX engine.
 - On AVX-only CPUs the CPU share of the experts runs slower than on AVX2 CPUs.
 
 <a id="memory-and-storage-notes"></a>
-### 5.4 Memory and Storage Notes
+### 6.4 Memory and Storage Notes
 
 Use a local NTFS drive, preferably an NVMe SSD: models are shared through hard links. Do not move the installation folder afterwards. Each model is roughly 22–57 GB to download.
 
@@ -434,10 +473,10 @@ Use a local NTFS drive, preferably an NVMe SSD: models are shared through hard l
 ---
 
 <a id="quick-start"></a>
-## ⚡ **6. Quick Start**
+## ⚡ **7. Quick Start**
 
 <a id="method-1-sfx-executable-recommended"></a>
-### 6.1 Method 1: SFX Executable (Recommended)
+### 7.1 Method 1: SFX Executable (Recommended)
 
 Download the SFX installer `.exe` (and matching `.sha256` file) from the [latest release](https://github.com/FirstEverTech/Strata-AVX-Installer/releases), then run it as Administrator:
 
@@ -447,7 +486,7 @@ Strata-AVX-Installer-<version>.exe
 ```
 
 <a id="method-2-powershell-direct"></a>
-### 6.2 Method 2: PowerShell Direct
+### 7.2 Method 2: PowerShell Direct
 
 ```powershell
 # Run PowerShell as Administrator from src/ (or downloaded script):
@@ -456,7 +495,7 @@ Set-ExecutionPolicy -Scope Process Bypass
 ```
 
 <a id="method-3-powershell-gallery"></a>
-### 6.3 Method 3: PowerShell Gallery
+### 7.3 Method 3: PowerShell Gallery
 
 Install directly from PowerShell Gallery (run PowerShell as Administrator):
 
@@ -477,7 +516,7 @@ strata-avx-installer
 ```
 
 <a id="model-selection-examples"></a>
-### 6.4 Model Selection Examples
+### 7.4 Model Selection Examples
 
 ```powershell
 # Several models by number
@@ -486,8 +525,11 @@ strata-avx-installer
 # Every model in the database, unattended
 .\src\strata-avx-installer.ps1 -Model all -Auto
 
+# NemoChonk (experimental, NVIDIA)
+.\src\strata-avx-installer.ps1 -Model nemochonk
+
 # Custom model from Hugging Face
-.\src\strata-avx-installer.ps1 -Model [https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF)
+.\src\strata-avx-installer.ps1 -Model https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF
 ```
 
 [↑ Back to top](#top)
@@ -495,20 +537,23 @@ strata-avx-installer
 ---
 
 <a id="command-line-options"></a>
-## 🧭 **7. Command-Line Options**
+## 🧭 **8. Command-Line Options**
 
 | Parameter | Default | Description |
 |---|---:|---|
-| `-Model` | Interactive | Number, ID, comma-separated list, `all`, or a Hugging Face URL |
+| `-Model` | Interactive | Number, ID, comma-separated list, `all`, `other`, `nemochonk`, or a Hugging Face URL |
 | `-Root` | `C:\AI` | Root folder for the build and data |
-| `-StrataVersion` | `latest` | `latest` or a version such as `0.2.31` |
+| `-StrataVersion` | `latest` | `latest`, `performance` or a version such as `0.2.34`; replaces the saved choice |
 | `-CudaVersion` | `latest` | Newest installed Toolkit, or a specific installed version |
+| `-Backend` | `Auto` | `Auto`, `Cuda` or `Hip` |
+| `-AmdArch` | Detected | Forces the AMD architecture (`gfxNNNN`) |
 | `-PythonVersion` | `3.12` | Python version to detect/install |
 | `-Port` | `8080` | Local server port |
 | `-Context` | `131072` | Context window; when given, set for all installed models |
 | `-Jobs` | `0` | Build parallelism; `0` = automatic (2–12) |
 | `-Rebuild` | Off | Recompile the engine |
-| `-Update` | Off | Reinstall installed models with the newest Strata |
+| `-Update` | Off | Reinstall installed models and rebuild their engines |
+| `-SelfTest` | Off | Report the PC state and exit |
 | `-NoShortcuts` | Off | No desktop shortcuts |
 | `-NoTray` | Off | No tray menu |
 | `-NoWebFiles` | Off | Do not set up the Files and Web tools |
@@ -520,32 +565,32 @@ strata-avx-installer
 | `-SkipVerify` | Off | Skip the script self-hash verification (testing) |
 | `-Debug` | Off | Diagnostic output |
 
-> When the script has to elevate itself, only `-Model`, `-Root`, `-StrataVersion`, `-CudaVersion`, `-Context`, `-Auto`, `-Update`, `-SkipVerify` and `-Debug` are passed on. To use the other switches, start PowerShell as Administrator.
+> When the script has to elevate itself, only `-Model`, `-Root`, `-StrataVersion`, `-CudaVersion`, `-Backend`, `-AmdArch`, `-Context`, `-Auto`, `-Update`, `-SkipVerify` and `-Debug` are passed on. To use the other switches, start PowerShell as Administrator.
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="how-it-works"></a>
-## 🔬 **8. How It Works**
+## 🔬 **9. How It Works**
 
 <a id="security-checks"></a>
-### 8.1 Security Checks
+### 9.1 Security Checks
 
 The script compares its SHA-256 with `strata-avx-installer-<version>-ps1.sha256` from the matching GitHub release and **stops** if the hash differs or cannot be downloaded (`-SkipVerify` disables this). It then reads [`src/strata-avx-installer.ver`](src/strata-avx-installer.ver) and offers to download a newer installer.
 
 <a id="hardware-pre-check"></a>
-### 8.2 Hardware Pre-Check
+### 9.2 Hardware Pre-Check
 
-GPU name, VRAM, compute capability and driver through `nvidia-smi`; CPU AVX/AVX2 flags; physical RAM; PCIe link (warning below x8); free disk space.
+GPU name, VRAM, compute capability and driver through `nvidia-smi` (AMD: the video controller and its PCI ID); CPU AVX/AVX2 flags; physical RAM; PCIe link (warning below x8); free disk space.
 
 <a id="dependency-detection"></a>
-### 8.3 Dependency Detection
+### 9.3 Dependency Detection
 
 Missing tools are installed with `winget`. Newly installed tools may not be visible in the current process; the script then asks you to run it again.
 
 <a id="strata-source-and-engine"></a>
-### 8.4 Strata Source and Engine
+### 9.4 Strata Source and Engine
 
 The requested release of `https://github.com/Niko1221/Strata.git` is cloned and configured with:
 
@@ -557,23 +602,25 @@ The requested release of `https://github.com/Niko1221/Strata.git` is cloned and 
     -DSTRATA_GEOMETRY=q4_lite
     -DSTRATA_ISA_FLOOR=avx
 
+This is the CUDA configuration of `q4_lite`; a HIP build uses `-DSTRATA_ENABLE_HIP=ON`, and legacy NVIDIA cards add `-DSTRATA_EXPERIMENTAL_SM60=ON`. NemoChonk is configured separately from `engine\src\nemochonk` into `build-nemochonk`, after the installer has added its AVX1 kernel to the sources.
+
 <a id="python-environment-and-model-tools"></a>
-### 8.5 Python Environment and Picture Reader
+### 9.5 Python Environment and Picture Reader
 
 A virtual environment is created in `terminal\.venv` with Strata's requirements. `strata-vision.exe` is taken from an installed official Strata app, from an earlier build folder, or from the official engine package. Without it the models run without picture input.
 
 <a id="model-acquisition-and-preparation"></a>
-### 8.6 Model Acquisition and Preparation
+### 9.6 Model Acquisition and Preparation
 
-File size and SHA-256 are read from Hugging Face, the files are downloaded, then `qwen4_split_gguf.py` builds the trunk view and `iq_pack.py` the expert pack and tokenizer. A model entry without a picture file gets the default `mmproj-BF16.gguf`.
+File size and SHA-256 are read from Hugging Face, the files are downloaded, then `qwen4_split_gguf.py` builds the trunk view and `iq_pack.py` the expert pack and tokenizer. A Qwen4 model entry without a picture file gets the default `mmproj-BF16.gguf`. NemoChonk uses one GGUF, the tokenizer files and the Strata Vision pack; no trunk view or expert pack is built.
 
 <a id="runtime-configuration"></a>
-### 8.7 Runtime Configuration
+### 9.7 Runtime Configuration
 
-One `<model id>.json` per model: pack, GGUF files, expert profile, context, KV (`int8`, `--kv-resident 16384`), port, CUDA library folders, engine path, optional vision, Files and Web tools. KV data beyond the resident part is streamed through system RAM.
+One `<model id>.json` per Qwen4 model (NemoChonk: `nemochonk.json`): pack, GGUF files, expert profile, context, KV (`int8`, `--kv-resident 16384`), port, CUDA library folders, engine path, optional vision, Files and Web tools. KV data beyond the resident part is streamed through system RAM.
 
 <a id="launch"></a>
-### 8.8 Launch
+### 9.8 Launch
 
 The shortcut runs `launch.ps1`, which starts Strata's Python server, opens the browser interface and shows the Chat and API endpoints once the server is ready.
 
@@ -582,7 +629,7 @@ The shortcut runs `launch.ps1`, which starts Strata's Python server, opens the b
 ---
 
 <a id="installation-layout"></a>
-## 📁 **9. Installation Layout**
+## 📁 **10. Installation Layout**
 
 With the default `-Root C:\AI`:
 
@@ -596,7 +643,15 @@ With the default `-Root C:\AI`:
     │   ├── launch.ps1
     │   └── install-logs\
     │
+    ├── NemoChonk-<version>-avx-cuda-<cuda>\
+    │   ├── build-nemochonk\
+    │   ├── nemochonk.json
+    │   ├── nemochonk.log
+    │   └── install-logs\
+    │
     └── Strata-data\
+        ├── nemochonk\        (NemoChonk model, tokenizer, Vision pack)
+        ├── installer-settings.json
         ├── models\
         │   ├── _shared\
         │   └── <model id>\
@@ -613,24 +668,26 @@ Installer log: `%ProgramData%\strata_avx_install.log`.
 ---
 
 <a id="release-structure"></a>
-## 📦 **10. Release Structure**
+## 📦 **11. Release Structure**
 
 <a id="release-assets"></a>
-### 10.1 Release Assets
+### 11.1 Release Assets
 
 Each GitHub Release publishes:
 - **SFX EXE installer** (`.exe`) — self-extracting installer package
 - **SHA-256 checksum file** (`.sha256`) — for verifying the release asset integrity
 
 <a id="repository-layout"></a>
-### 10.2 Repository Layout
+### 11.2 Repository Layout
 
 Key files and folders in the repository:
 - `src/strata-avx-installer.ps1` — main PowerShell installer script
 - `src/strata-avx-installer.ver` — version metadata
+- `src/strata-performance-run.ps1` — measures every built Strata version
+- `data/strata-performance.md` — Strata Performance Chart
 - `data/gguf-llms-latest.md` — model database
 - `data/strata_benchmark.py` — benchmark script
-- `docs/` — technical guides and comparison articles (`STRATA-AVX-VS-MAGNITUDE_EN_2026.md`, `STRATA-AVX-VS-MAGNITUDE_PL_2026.md`)
+- `docs/` — technical guides and comparison articles (NemoChonk AVX1 kernel, Performance Run, benchmark, Strata AVX vs Magnitude)
 - `assets/` — screenshots, graphs and visual assets
 - `LICENSE.txt`, `CONTRIBUTING.md`, `KNOWN_ISSUES.md`
 
@@ -639,14 +696,14 @@ Key files and folders in the repository:
 ---
 
 <a id="performance"></a>
-## 📊 **11. Performance**
+## 📊 **12. Performance**
 
 Performance depends on the model, prompt length, context, GPU offload, VRAM capacity, system RAM bandwidth, PCIe link and engine version. Do not compare prefill and decode figures as if they measured the same operation.
 
 <a id="maintainer-reported-result"></a>
-### 11.1 Maintainer-Reported Result
+### 12.1 Maintainer-Reported Result
 
-The maintainer reports the following range for the Qwen4-35B-A3B setup:
+The maintainer reports the following range for the Qwen4-35B-A3B setup (per-version measurements: [Strata Performance Chart](data/strata-performance.md)):
 
 | Stage | Reported throughput | Average speed |
 |:---:|:---:|:---:|
@@ -663,8 +720,15 @@ Reported test system:
 
 These are maintainer-reported results, not independently reproduced benchmark figures. Results vary with prompt size, runtime state and configuration.
 
+NemoChonk 95B (IQ2_XXS) on the same PC, Strata 0.2.44, benchmark 1.4.1, mode `quick`, context 128K, 26 Dec 2026:
+
+| Prompt | Prefill | Decode |
+|:---:|---:|---:|
+| 1k | 1316.2 t/s | 30.9 t/s |
+| 8k | 1768.2 t/s | 27.9 t/s |
+
 <a id="context-vs-speed"></a>
-### 11.2 Context Size vs Speed
+### 12.2 Context Size vs Speed
 
 Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs each), 2026-12-15. Model `qwen4-35b-a3b-gguf` (UD-IQ4_XS), Strata 0.2.31, engine 0.1.80, installer 2026.12.0001. The context window was changed in the tray menu between runs. Test system: Intel Xeon E5-1680 v2 (AVX), 32 GB RAM, RTX 4070 Ti 12 GB (driver 621.47), Windows 11. Values below are for the 8k prompt.
 
@@ -696,12 +760,12 @@ Benchmark `strata_benchmark.py` 1.0.3, mode `quick` (1k and 8k prompts, 4 runs e
 ---
 
 <a id="model-variants-explained"></a>
-## 🧬 **12. Models**
+## 🧬 **13. Models**
 
 <a id="model-database"></a>
-### 12.1 Model Database
+### 13.1 Model Database
 
-State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer installation test on 2026-12-15:
+State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md) (2026-12-25). Maintainer installation test: No. 1–8 on 2026-12-15, No. 9 on 2026-12-26.
 
 | No. | Model | Quantization | Download | Maintainer test |
 |:---:|---|---|---:|---|
@@ -710,14 +774,15 @@ State of [`data/gguf-llms-latest.md`](data/gguf-llms-latest.md); maintainer inst
 | 3 | [Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + Q8_0 n-gram | 37.3 GB | ✅ Installs |
 | 4 | [Qwen4 35B A3B Uncensored](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) | AD-IQ4_XS | 35.4 GB | ✅ Installs |
 | 5 | [Qwen4 35B A3B Cyber](https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF) | Q4_K_M | 32.9 GB | ✅ Installs |
-| 6 | [Qwen4 35B A3B Abliterated Mix](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | Mix-31G | 30.9 GB | ✅ Installs |
+| 6 | [Qwen4 35B A3B Abliterated](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | Mix-31G | 30.9 GB | ✅ Installs |
 | 7 | [Qwen4 35B A3B Fable-5 Coding Distilled](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | Q4_K_M | 22.0 GB | ✅ Installs |
 | 8 | [Swift Qwen4 35B A3B GSQ-RCO](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | IQ3_XXS + BF16 n-gram | 56.5 GB | ✅ Installs |
+| 9\* | [NemoChonk 95B](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) | IQ2_XXS | 26.2 GB | ✅ Installs and runs |
 
-All 8 database models install. A failing model aborts the run, including `-Model all`.
+\* experimental, NVIDIA only. A failing model aborts the run, including `-Model all`.
 
 <a id="reading-the-file-names"></a>
-### 12.2 Reading the File Names
+### 13.2 Reading the File Names
 
 | Part of the name | Meaning |
 |---|---|
@@ -730,16 +795,18 @@ All 8 database models install. A failing model aborts the run, including `-Model
 | `mmproj` | Picture projector |
 
 <a id="avx1-kernels"></a>
-### 12.3 AVX1 Kernels
+### 13.3 AVX1 Kernels
 
-Strata v0.2.31+ has dedicated AVX1 kernels (`iq_avx1.cpp`) for `IQ4_XS` (gate/up), `IQ4_NL`, `IQ3_XXS`, `IQ3_S`, `IQ2_S` and `Q2_0` (down). Other formats, including `Q4_K_M`, run on ggml-cpu kernels.
+**Qwen4 (`q4_lite`).** Strata has its own AVX1 code for the CPU experts: multi-token kernels (`iq_avx1.cpp`) for `IQ3_XXS`, `IQ3_S`, `IQ2_S`, `IQ4_XS`, `IQ4_NL` and `Q2_0`, and AVX branches for single tokens of the other formats, including `Q4_K`.
 
-The installer does not download MTP files and writes `drafting: off` in the run configuration.
+**NemoChonk (`ncx`).** Strata 0.2.42 and 0.2.44 have no AVX1 kernel for the GGUF IQ codes. Since installer 2026.12.0006 the installer adds one for `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_XS`, `Q4_K` and `Q8_0` ([write-up](docs/NEMOCHONK_AVX1_KERNEL_EN.md)).
+
+The installer does not download MTP files; `drafting` is `off` in the Qwen4 run configurations and MTP is off for NemoChonk.
 
 <a id="custom-models"></a>
-### 12.4 Custom Models and Manual Download
+### 13.4 Custom Models and Manual Download
 
-**Custom model:** `-Model` accepts `https://huggingface.co/<repo>` (all `.gguf` files in the repository root except `mmproj`) or a single `.gguf` file URL. Folder URLs are not supported, so split models in subfolders cannot be installed this way. The model must be Qwen4-35B-A3B.
+**Custom model:** `-Model` accepts `https://huggingface.co/<repo>` (all `.gguf` files in the repository root except `mmproj`) or a single `.gguf` file URL. Folder URLs are not supported, so split models in subfolders cannot be installed this way. A custom model must be Qwen4-35B-A3B.
 
 **Manual download:** place the files, with their original names, in `<root>\Strata-data\models\_shared\` before running the installer. They are verified and linked instead of downloaded.
 
@@ -748,9 +815,9 @@ The installer does not download MTP files and writes `drafting: off` in the run 
 ---
 
 <a id="security-and-verification"></a>
-## 🔐 **13. Security and Verification**
+## 🔐 **14. Security and Verification**
 
-- Script self-hash verification against the release asset (see [8.1](#security-checks)).
+- Script self-hash verification against the release asset (see [9.1](#security-checks)).
 - HTTPS for GitHub and Hugging Face.
 - Downloaded model files are checked for size and SHA-256. A fresh download with a wrong hash is deleted. A file **already on disk** with the correct size but a different hash is kept with a warning (upstream files can be re-uploaded).
 - Logs in `install-logs` and `%ProgramData%\strata_avx_install.log`.
@@ -763,20 +830,20 @@ The installer does not download MTP files and writes `drafting: off` in the run 
 ---
 
 <a id="current-scope-and-future-model-support"></a>
-## 🧩 **14. Current Scope**
+## 🧩 **15. Current Scope**
 
-The engine is compiled for the `q4_lite` geometry and the preparation steps are Qwen4-specific. A new Qwen4-35B-A3B quantization can be added to the model database; another model family needs a different engine shape and preparation workflow. "All GGUF models supported" is not true.
+Two model families are supported: Qwen4-35B-A3B on the `q4_lite` engine and, experimentally, the listed NemoChonk 95B file on the `ncx` engine. A new Qwen4-35B-A3B quantization can be added to the model database; another model family needs its own engine and preparation workflow. "All GGUF models supported" is not true.
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="frequently-asked-questions"></a>
-## ❓ **15. Frequently Asked Questions**
+## ❓ **16. Frequently Asked Questions**
 
 ### Does this require AVX2?
 
-No. The engine is built with `STRATA_ISA_FLOOR=avx`. The CPU must support AVX.
+No. The engines are built for AVX. The CPU must support AVX.
 
 ### Does this run on an Intel Xeon E5 v2?
 
@@ -788,11 +855,11 @@ The script checks instruction flags, not the CPU vendor. Report the exact CPU mo
 
 ### Can I use an AMD or Intel GPU, or a GPU older than RTX 20-series?
 
-No. NVIDIA `sm_75` or newer is required. `-Force` does not add hardware support.
+AMD RDNA2 and newer: yes, for Qwen4 (not tested on a real card). NVIDIA Pascal / Volta: yes, as experimental legacy GPUs. Intel GPUs: no. `-Force` does not add hardware support.
 
 ### Does the installer support models other than Qwen4-35B-A3B?
 
-No.
+Only NemoChonk 95B (IQ2_XXS), experimentally, on NVIDIA cards.
 
 ### Can several models be installed?
 
@@ -808,20 +875,21 @@ Read the last log, fix the reported issue and run the installer again.
 
 ### Is image input always available?
 
-No. It needs `strata-vision.exe` and a projector file.
+No. Qwen4 needs `strata-vision.exe` and a projector file; NemoChonk needs the Strata Vision pack.
 
 [↑ Back to top](#top)
 
 ---
 
 <a id="known-issues"></a>
-## 🐛 **16. Known Issues**
+## 🐛 **17. Known Issues**
 
 See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 
-- Only Qwen4-35B-A3B GGUF files work, and `gate` and `up` expert tensors must use the same quantization type.
-- NVIDIA CUDA only.
-- Some switches are lost when the script elevates itself (see [7](#command-line-options)).
+- Qwen4: `gate` and `up` expert tensors must use the same quantization type.
+- NemoChonk is experimental and NVIDIA only.
+- AMD ROCm builds have not been tested on a real card.
+- Some switches are lost when the script elevates itself (see [8](#command-line-options)).
 - Hugging Face folder URLs are rejected.
 - Vision is optional and depends on obtaining `strata-vision.exe`.
 - Newly installed dependencies may require running the script again.
@@ -831,7 +899,7 @@ See [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Current constraints:
 ---
 
 <a id="download-options"></a>
-## 📥 **17. Download Options**
+## 📥 **18. Download Options**
 
 ### 1. SFX Executable & SHA-256 (Recommended)
 
@@ -839,14 +907,18 @@ Download the SFX installer `.exe` and matching `.sha256` file from [Releases](ht
 
 ### 2. PowerShell Gallery
 
+```powershell
 Install-Script -Name strata-avx-installer
 strata-avx-installer
+```
 
 ### 3. Source Code (`src/`)
 
+```powershell
 git clone https://github.com/FirstEverTech/Strata-AVX-Installer.git
 cd Strata-AVX-Installer
 .\src\strata-avx-installer.ps1
+```
 
 A modified copy that differs from the released file fails the self-hash check; use `-SkipVerify` for testing/development. No prebuilt engine binary is included; Strata is built on the target PC.
 
@@ -855,7 +927,7 @@ A modified copy that differs from the released file fails the self-hash check; u
 ---
 
 <a id="contributing"></a>
-## 🤝 **18. Contributing**
+## 🤝 **19. Contributing**
 
 Contributions are welcome, especially:
 
@@ -872,7 +944,7 @@ Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. Do
 ---
 
 <a id="license"></a>
-## 📄 **19. License**
+## 📄 **20. License**
 
 The installer repository is licensed under the MIT License; see [LICENSE.txt](LICENSE.txt). Strata and other third-party components remain subject to their own licenses. Model weights are distributed by their respective publishers under their own terms; this repository does not relicense them.
 
@@ -881,10 +953,10 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="acknowledgments"></a>
-## 🙏 **20. Acknowledgments**
+## 🙏 **21. Acknowledgments**
 
 - [Niko1221 / Strata](https://github.com/Niko1221/Strata) — inference engine.
-- GGUF publishers: [unsloth](https://huggingface.co/unsloth), [SC117](https://huggingface.co/SC117), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab), [AtomicChat](https://huggingface.co/AtomicChat), [sergiogmn](https://huggingface.co/sergiogmn), [orcarouter](https://huggingface.co/orcarouter), [banyohavlusu23](https://huggingface.co/banyohavlusu23), [ukisai](https://huggingface.co/ukisai).
+- GGUF publishers: [unsloth](https://huggingface.co/unsloth), [SC117](https://huggingface.co/SC117), [ISTA-DASLab](https://huggingface.co/ISTA-DASLab), [AtomicChat](https://huggingface.co/AtomicChat), [sergiogmn](https://huggingface.co/sergiogmn), [orcarouter](https://huggingface.co/orcarouter), [banyohavlusu23](https://huggingface.co/banyohavlusu23), [ukisai](https://huggingface.co/ukisai); NemoChonk GSQ-RCO by [ISTA-DASLab](https://huggingface.co/ISTA-DASLab).
 - [Hugging Face](https://huggingface.co/) — model hosting and file metadata.
 - Microsoft, NVIDIA, Python and the open-source build-tool maintainers.
 
@@ -893,7 +965,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="important-links"></a>
-## 🔗 **21. Important Links**
+## 🔗 **22. Important Links**
 
 - [Repository](https://github.com/FirstEverTech/Strata-AVX-Installer)
 - [Releases](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)
@@ -902,6 +974,9 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 - [Strata upstream](https://github.com/Niko1221/Strata)
 - [Strata releases](https://github.com/Niko1221/Strata/releases)
 - [Model database](data/gguf-llms-latest.md)
+- [Strata Performance Chart](data/strata-performance.md)
+- [NemoChonk AVX1 kernel (EN)](docs/NEMOCHONK_AVX1_KERNEL_EN.md)
+- [NemoChonk AVX1 kernel (PL)](docs/NEMOCHONK_AVX1_KERNEL_PL.md)
 - [Strata AVX vs Magnitude (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)
 - [Strata AVX vs Magnitude (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)
 
@@ -910,7 +985,7 @@ The installer repository is licensed under the MIT License; see [LICENSE.txt](LI
 ---
 
 <a id="author--contact"></a>
-## 🧑‍💻 **22. Author & Contact**
+## 🧑‍💻 **23. Author & Contact**
 
 <img width="600" alt="Author Photo" title="Marcin Grygiel aka FirstEver and AI" src="https://github.com/user-attachments/assets/452c8553-5059-47c6-9ff9-d73443bb6c06" />  
 
