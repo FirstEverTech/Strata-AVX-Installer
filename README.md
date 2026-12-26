@@ -63,6 +63,36 @@ For detailed comparison articles and technical notes, see:
 
 <sub>Short updates from the project — newest first.</sub>
 
+### 🆕 26 Dec 2026 - NemoChonk AVX1 kernel: 7.2× faster decode on CPUs without AVX2
+
+NemoChonk (Mistral 5) was leaving significant CPU performance on the table when running on older AVX-only processors. Although Strata reported selecting its AVX1 execution path, GGUF IQ quantization formats were actually falling back to scalar computation because the corresponding AVX1 vector kernels were missing.
+
+I implemented a dedicated AVX1 IQ kernel for the NemoChonk (`ncx`) engine, translating the existing AVX2 implementation while preserving its arithmetic. The solution uses pairs of 128-bit integer operations instead of AVX2's 256-bit integer instructions, eliminating the AVX2, FMA and F16C requirements.
+
+The results on the reference machine (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB RAM`) using `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS`:
+
+| **Metric** | **Scalar** | **AVX1 Kernel** | **Improvement** |
+| ---------- | ---------- | -------------- | --------------- |
+| Decode 1K | 4.0 t/s | **30.9 t/s** | **7.7×** |
+| Decode 8K | 3.9 t/s | **27.9 t/s** | **7.2×** |
+| Prefill 1K | 1273.6 t/s | 1316.2 t/s | +3% |
+| Prefill 8K | 1634.0 t/s | 1768.2 t/s | +8% |
+| Benchmark time | 207 s | **42 s** | **4.9× shorter** |
+
+The kernel covers IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K and Q8_0. It also skips zero activation chunks, reducing unnecessary CPU work.
+
+Correctness was checked against both the scalar implementation and the AVX2 kernel using random inputs, dense and sparse activations, and multiple batch sizes. The AVX1 implementation closely matches AVX2, with relative L2 differences generally around 10⁻⁷.
+
+[![Strata AVX1 NemoChonk Kernel](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/News_NemoChonk_AVX1.png)](https://github.com/FirstEverTech/Strata-AVX-Installer)
+
+This is not a general 7× improvement for every model or CPU. The benchmark covers one reference PC and one quick run per configuration. The improvement applies specifically to NemoChonk's `ncx` CPU expert execution path; the Qwen4 engine already has AVX1 kernels and does not benefit from this addition.
+
+The important result: older AVX-only CPUs can now execute these NemoChonk IQ kernels using vectorized integer operations instead of falling back to scalar code.
+
+Full technical write-up: [English](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/NEMOCHONK_AVX1_KERNEL_EN.md) · [Polish](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/NEMOCHONK_AVX1_KERNEL_PL.md).
+
+Raw benchmark data and community results → [Issue #1](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)
+
 ### 🆕 17 Dec 2026 - Head-to-head: Strata AVX vs Magnitude on identical hardware
 
 A user on the upstream Strata tracker noted that Magnitude needs zero compilation and “just works.” Fair point — so I installed Magnitude 0.3.36 on the exact same rig running Strata AVX (`Xeon E5-1680 v2`, AVX-only + `RTX 4070 Ti` + `32 GB DDR3`) and tested the identical `Qwen4-35B-A3B (UD-IQ4_XS)` model at 128K context (8K benchmark prompt, same benchmark on both: `strata_benchmark.py` v1.2.1, mode quick, 4 runs, tool *Score*):
