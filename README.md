@@ -49,7 +49,8 @@ This installer builds Strata locally with an AVX instruction-set floor and enabl
 ---
 
 For detailed comparison articles and technical notes, see:  
-→ **[NemoChonk AVX1 kernel: technical write-up (EN)](docs/NEMOCHONK_AVX1_KERNEL_EN.md)** · **[PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md)**  
+→ **[NemoChonk AVX1 kernel: technical write-up (EN)](docs/NEMOCHONK_AVX1_KERNEL_EN.md)**  
+→ **[Kernel AVX1 dla NemoChonk — z 3,9 do 27,9 t/s na CPU bez AVX2 (PL)](docs/NEMOCHONK_AVX1_KERNEL_PL.md)**  
 → **[Strata AVX vs Magnitude: Head-to-Head on Identical Hardware (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)**  
 → **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
 → **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
