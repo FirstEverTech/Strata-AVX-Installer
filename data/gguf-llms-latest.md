@@ -14,7 +14,7 @@ Latest Update = 2026-12-25
 | 6 | [Qwen4 35B A3B Abliterated (Mix-31G)](https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated-GGUF) | qwen4-35b-a3b-abliterated-mix | Mix-31G | 30.9 GB | 56.8B (3.8B active) | 1M | [orcarouter](https://huggingface.co/orcarouter) | 1 | 2026-12-04 |
 | 7 | [Qwen4 35B A3B Fable-5 Coding Distilled (Q4_K_M)](https://huggingface.co/banyohavlusu23/Qwen4-35B-A3B-Fable-5-Coding-Distilled-GGUF) | qwen4-35b-a3b-fable5-coding | Q4_K_M | 22.0 GB | 36B (3B active) | 1M | [banyohavlusu23](https://huggingface.co/banyohavlusu23) | 2 | 2026-12-13 |
 | 8 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai) | 2 | 2026-12-14 |
-| 9* | [NemoChonk 95B IQ2_XXS](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) | nemochonk-nano-95b-gsq-rco | IQ2_XXS | 26.2 GB | 95B (7B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 1 | 2026-12-25 |
+| 9* | [NemoChonk 95B (IQ2_XXS)](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) | nemochonk-nano-95b-gsq-rco | IQ2_XXS | 26.2 GB | 95B (7B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 1 | 2026-12-25 |
 
 `9*` = experimental, NVIDIA only, needs Strata AVX Installer 2026.12.0005 or newer.
 
