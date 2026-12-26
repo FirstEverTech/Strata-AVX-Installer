@@ -172,6 +172,10 @@ Przed wydaniem instalatora kernel porównano ze ścieżką skalarną i z kernele
 
 Funkcję nakładającą zmiany uruchomiono na źródłach 0.2.42 i 0.2.44, z końcami linii LF i CRLF, za każdym razem dwukrotnie.
 
+| Oficjalny kernel (skalarny / rezerwowy) | Kernel AVX1 (niniejszy wkład) |
+| --- | --- |
+| ![Official kernel](https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/refs/heads/main/assets/Mintral_Official_Kernel.png) | ![AVX1 kernel](https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/refs/heads/main/assets/Mintral_AVX1_Kernel.png) |
+
 ## Wynik
 
 Komputer referencyjny: Xeon E5-1680 v2 (8 rdzeni, AVX), RTX 4070 Ti 12 GB, 32 GB RAM, Windows 11, sterownik 621.47, kontekst 128K. Model: `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS`. Oba przebiegi: Strata 0.2.44, benchmark 1.4.1, tryb `quick`, 26 grudnia 2026.
