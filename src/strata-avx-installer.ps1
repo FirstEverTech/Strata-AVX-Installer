@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0004
+.VERSION 2026.12.0006
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,14 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0006
+- NemoChonk: AVX1 CPU expert kernel for GGUF IQ quants (was scalar); the engine is rebuilt once.
+v2026.12.0005
+- Experimental: -Model nemochonk compiles the ncx engine of Strata v0.2.42 on this PC and installs
+  NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (NVIDIA only) with picture input and a tray entry; it can
+  be picked from the model list or from models\_other. -Update rebuilds every installed engine with
+  the same Strata release and keeps the NemoChonk context, port and tray switches.
+- Tray: Qwen models get the Qwen icon, NemoChonk the Mistral icon.
 v2026.12.0004
 - Strata version choice (screen 4/7): latest (default), latest high-performance, or a specific version.
   Saved in <Root>\Strata-data\installer-settings.json and reused by -Update.
@@ -58,6 +66,8 @@ Releases: https://github.com/FirstEverTech/Strata-AVX-Installer/releases
     Model ID, number from the list, a comma-separated combination ("1,2") or "all".
     It can also be a Hugging Face URL (https://huggingface.co/<repo> or .../<file>.gguf),
     which installs that repository as a custom model. Default: No. 1.
+    'nemochonk' (experimental) builds the NemoChonk engine and installs NemoChonk-Nano-95B-A7B
+    GSQ-RCO IQ2_XXS; NVIDIA only.
 
 .PARAMETER Root
     Installation root. Default: C:\AI
@@ -160,7 +170,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0004" # v2026.12.0004: Strata version choice, Strata Performance Chart
+$ScriptVersion = "2026.12.0006" # v2026.12.0006: AVX1 CPU expert kernel for NemoChonk
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -1275,7 +1285,7 @@ function Get-ModelDatabase {
             if (-not $filesById.ContainsKey($currentId)) { $filesById[$currentId] = @() }
             $filesById[$currentId] += $matches[1]
         }
-        if ($line -match '^\|\s*(\d+)\s*\|\s*\[(?<title>[^\]]+)\]\((?<site>[^)]+)\)\s*\|\s*(?<id>[A-Za-z0-9._-]+)\s*\|\s*(?<quant>[^|]+?)\s*\|\s*(?<size>[^|]+?)\s*\|\s*(?<params>[^|]+?)\s*\|\s*(?<ctx>[^|]+?)\s*\|\s*\[(?<pub>[^\]]+)\]\([^)]*\)\s*\|\s*(?<files>[^|]+?)\s*\|\s*(?<date>[^|]+?)\s*\|') { # v2026.12.0002: the Model column carries the Hugging Face page link
+        if ($line -match '^\|\s*(\d+)\*?\s*\|\s*\[(?<title>[^\]]+)\]\((?<site>[^)]+)\)\s*\|\s*(?<id>[A-Za-z0-9._-]+)\s*\|\s*(?<quant>[^|]+?)\s*\|\s*(?<size>[^|]+?)\s*\|\s*(?<params>[^|]+?)\s*\|\s*(?<ctx>[^|]+?)\s*\|\s*\[(?<pub>[^\]]+)\]\([^)]*\)\s*\|\s*(?<files>[^|]+?)\s*\|\s*(?<date>[^|]+?)\s*\|') { # v2026.12.0002: the Model column carries the Hugging Face page link
             $id = $matches['id']
             $tableRows[$id] = [pscustomobject]@{
                 No        = [int]$matches[1]
@@ -1319,6 +1329,10 @@ function Get-BuiltInModelDatabase {
 function Test-ModelInstalled {
     # A model counts as installed when its trunk view and expert pack are already prepared.
     param([string]$RootDir, [string]$Id)
+    if ($Id -match '^(?i)nemochonk') { # v2026.12.0005: model file in Strata-data\nemochonk and a run config
+        return (Test-Path -LiteralPath (Join-Path $RootDir ('Strata-data\nemochonk\' + $NemoModelFile))) -and
+            (@(Get-ChildItem -Path (Join-Path $RootDir 'NemoChonk-*\nemochonk.json') -ErrorAction SilentlyContinue).Count -gt 0)
+    }
     $trunk = Join-Path $RootDir ('Strata-data\models\' + $Id + '\trunk40-' + $Id + '.gguf')
     $pack  = Join-Path $RootDir ('Strata-data\packs\' + $Id + '\native_experts.txt')
     return (Test-Path -LiteralPath $trunk) -and (Test-Path -LiteralPath $pack)
@@ -1389,12 +1403,27 @@ function Get-OtherModels { # v2026.12.0002: R2 new function
     if (-not (Test-Path -LiteralPath $otherRoot)) { return @() }
     $sharedDir = Join-Path $RootDir 'Strata-data\models\_shared'
     $result = @()
+    # v2026.12.0005: the NemoChonk GGUF is one file, loose or in any subfolder; it never enters the Qwen4 grouping
+    $nemoFile = Get-ChildItem -LiteralPath $otherRoot -Recurse -File -Filter $NemoModelFile -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($nemoFile) {
+        $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $NemoId
+        if ($IncludeInstalled -or -not $isInstalled) {
+            $obj = [pscustomobject]@{
+                No = 0; Title = $NemoTitle; Id = $NemoId; Quant = 'IQ2_XXS'; Tag = ''
+                Size = (Format-Size ([double]$nemoFile.Length)); Params = 'n/a'; Context = 'n/a'; Publisher = ''; Date = ''; Files = @()
+                Local = $true; PleName = ''; MmprojName = ''; MaxContext = ''; Port = 0
+                MmprojPath = ''; MmprojSource = ''; NeedsMmproj = $false; SourceFiles = @()
+            }
+            if ($isInstalled) { $obj | Add-Member -NotePropertyName Installed -NotePropertyValue $true -Force }
+            $result += ,$obj
+        }
+    }
     foreach ($d in @(Get-ChildItem -LiteralPath $otherRoot -Directory | Sort-Object Name)) {
         $id = $d.Name
         $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $id
         if ($isInstalled -and -not $IncludeInstalled) { continue } # v2026.12.0002: R2 skip installed folders
         $ggufs = @(Get-ChildItem -LiteralPath $d.FullName -Recurse -Filter '*.gguf' -File |
-            Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name)
+            Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk' } | Sort-Object Name)
         if ($ggufs.Count -eq 0) { continue }
         $sourceFiles = @($ggufs | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Name = $_.FullName.Substring($d.FullName.Length).TrimStart('\') } })
         $obj = New-OtherModelObject -Id $id -FolderName $d.Name -SourceRoot $d.FullName -Ggufs $ggufs -SourceFiles $sourceFiles -SharedDir $sharedDir
@@ -1402,7 +1431,7 @@ function Get-OtherModels { # v2026.12.0002: R2 new function
     }
     # v2026.12.0002: GGUF files placed loose directly in _other - the shards of one model share the
     # prefix in front of -0000N-of- (e.g. Model-X-IQ3_XXS-00001-of-00002.gguf and ...-00002-of-...)
-    $loose = @(Get-ChildItem -LiteralPath $otherRoot -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' } | Sort-Object Name)
+    $loose = @(Get-ChildItem -LiteralPath $otherRoot -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk' } | Sort-Object Name)
     $groups = [ordered]@{}
     $attached = @()
     foreach ($f in $loose) {
@@ -2497,6 +2526,17 @@ function Set-AllConfigsContext([int]$ContextTokens) {
             } catch { Write-Log ('Context rewrite failed for {0}: {1}' -f $cf, $_.Exception.Message) }
         }
     }
+    foreach ($m in @($script:M.models | Where-Object { [string]$_.id -like 'nemochonk*' })) { # v2026.12.0005: ncx takes --ctx
+        try {
+            $j = Get-Content -LiteralPath ([string]$m.config) -Raw -Encoding UTF8 | ConvertFrom-Json
+            $a = @($j.args)
+            $i = [Array]::IndexOf($a, '--ctx')
+            if ($i -ge 0 -and ($i + 1) -lt $a.Count) { $a[$i + 1] = [string]$ContextTokens } else { $a += @('--ctx', [string]$ContextTokens) }
+            $j.args = $a
+            [IO.File]::WriteAllText([string]$m.config, ($j | ConvertTo-Json -Depth 10), $utf8)
+            $changed++
+        } catch { Write-Log ('Context rewrite failed for NemoChonk: {0}' -f $_.Exception.Message) }
+    }
     return $changed
 }
 
@@ -2507,6 +2547,7 @@ function Get-ConfiguredContext {
             $j = Get-Content -LiteralPath ([string]$m.config) -Raw -Encoding UTF8 | ConvertFrom-Json
             $a = @($j.args)
             $i = [Array]::IndexOf($a, '--max-context')
+            if ($i -lt 0) { $i = [Array]::IndexOf($a, '--ctx') }
             if ($i -ge 0 -and ($i + 1) -lt $a.Count) { return [int]$a[$i + 1] }
         } catch { }
     }
@@ -2528,7 +2569,7 @@ function Get-AllModelConfigs {
 
 function Test-ModelFeatureOn($j, [string]$Feature) {
     # is the feature present in this run config?
-    if ($Feature -eq 'images') { return [bool]$j.PSObject.Properties['vision'] }
+    if ($Feature -eq 'images') { return [bool]($j.PSObject.Properties['vision'] -or $j.PSObject.Properties['nemochonk_vision']) }
     $mc = $j.mcp_servers
     if (-not $mc) { return $false }
     if ($Feature -eq 'web') { return [bool]$mc.PSObject.Properties['web'] }
@@ -2558,7 +2599,15 @@ function Toggle-ModelFeature {
     foreach ($c in $cfgs) {
         try {
             $j = Get-Content -LiteralPath $c -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($Feature -eq 'images') {
+            if ($Feature -eq 'images' -and ($j.PSObject.Properties['nemochonk_vision'] -or $j.PSObject.Properties['nemochonk_vision_off'])) {
+                # v2026.12.0005: NemoChonk - serve adds --vision only while the key nemochonk_vision exists
+                $from = if ($on) { 'nemochonk_vision' } else { 'nemochonk_vision_off' }
+                $to = if ($on) { 'nemochonk_vision_off' } else { 'nemochonk_vision' }
+                if ($j.PSObject.Properties[$from]) {
+                    $j | Add-Member -NotePropertyName $to -NotePropertyValue $j.$from -Force
+                    $j.PSObject.Properties.Remove($from)
+                }
+            } elseif ($Feature -eq 'images') {
                 if ($on) {
                     # park the vision section (and the --vision argument) in the config, then drop it
                     if ($j.PSObject.Properties['vision']) {
@@ -2607,7 +2656,7 @@ function Toggle-ModelFeature {
     foreach ($m in @($script:M.models)) {
         try {
             $j2 = Get-Content -LiteralPath ([string]$m.config) -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($Feature -eq 'images') { $m.images = [bool]$j2.PSObject.Properties['vision'] }
+            if ($Feature -eq 'images') { $m.images = Test-ModelFeatureOn $j2 'images' }
             elseif ($Feature -eq 'web') { $m.web = [bool]($j2.mcp_servers -and $j2.mcp_servers.PSObject.Properties['web']) }
             elseif ($Feature -eq 'files') {
                 $mc = $j2.mcp_servers
@@ -2824,6 +2873,7 @@ function Remove-InstalledModels($menuItems) {
     $installed = @(Get-ChildItem -LiteralPath $modelsRoot -Directory | Where-Object { $_.Name -ne '_shared' -and $_.Name -ne '_other' } | Sort-Object Name | ForEach-Object { $_.Name })
     # v2026.12.0002: model folders inside _other are listed one by one (_other\<name>); the _other folder itself stays
     $installed += @(Get-ChildItem -LiteralPath (Join-Path $modelsRoot '_other') -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { '_other\' + $_.Name })
+    $installed += @($script:M.models | Where-Object { [string]$_.id -like 'nemochonk*' } | ForEach-Object { [string]$_.id }) # v2026.12.0005
     if ($installed.Count -eq 0) {
         $script:TrayIcon.ShowBalloonTip(4000, 'Strata AVX Installer', 'No models are installed.', [System.Windows.Forms.ToolTipIcon]::Info)
         return
@@ -2872,6 +2922,7 @@ function Remove-InstalledModels($menuItems) {
         # there is one); the (empty) _other folder itself stays
         $id = $entry
         $removePaths = @((Join-Path $modelsRoot $id), (Join-Path (Join-Path $dataDir 'packs') $id))
+        if ($id -like 'nemochonk-*-gsq-rco') { $removePaths = @(Join-Path $dataDir 'nemochonk') } # v2026.12.0005: the engine build stays
         if ($id -like '_other\*') {
             $id = $id.Substring('_other\'.Length)
             $removePaths = @((Join-Path $modelsRoot ('_other\' + $id)), (Join-Path (Join-Path $dataDir 'packs') $id))
@@ -3909,7 +3960,11 @@ function Install-StrataTray {
                         $o | Add-Member -NotePropertyName buildDir -NotePropertyValue $NewBuildDir -Force
                     }
                 }
-                if (Test-Path -LiteralPath ([string]$o.config)) { $models += $o }
+                if (Test-Path -LiteralPath ([string]$o.config)) {
+                    $newIcon = Resolve-ModelIcon $o # v2026.12.0005: entries of earlier runs get the current icon
+                    if ($newIcon) { $o | Add-Member -NotePropertyName icon -NotePropertyValue $newIcon -Force }
+                    $models += $o
+                }
             }
         } catch { }
     }
@@ -3935,6 +3990,7 @@ function Install-StrataTray {
     }
 
     $strataTag = [string]$StrataTag
+    if (-not $strataTag) { try { $strataTag = [string](Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json).strataTag } catch { } }
     $strataUrl = 'https://github.com/Niko1221/Strata/releases/latest'
     if ($strataTag -match '^v\d') { $strataUrl = 'https://github.com/Niko1221/Strata/releases/tag/' + $strataTag }
     # engine version for the "Based on Strata" menu entry; kept from the previous manifest when unknown
@@ -4061,10 +4117,13 @@ function Get-InstalledModels([string]$RootDir) {
     return @($result | Sort-Object No, Id)
 }
 
-function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir) {
+function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir, [string]$NemoDir = '') {
     # Asks once, then deletes every other build folder, its running processes and shortcuts that point to it.
     $old = @(Get-ChildItem -LiteralPath $RootDir -Directory -ErrorAction SilentlyContinue |
-        Where-Object { $_.Name -match '^Strata-\d+(\.\d+)+-avx-(cuda-\d+(\.\d+)+|hip-gfx[0-9a-f]+)$' -and $_.FullName -ne $CurrentDir })
+        Where-Object {
+            ($CurrentDir -and $_.Name -match '^Strata-\d+(\.\d+)+-avx-(cuda-\d+(\.\d+)+|hip-gfx[0-9a-f]+)$' -and $_.FullName -ne $CurrentDir) -or
+            ($NemoDir -and $_.Name -match '^NemoChonk-\d+(\.\d+)+-avx-cuda-\d+(\.\d+)+$' -and $_.FullName -ne $NemoDir)
+        })
     if ($old.Count -eq 0) { return }
     Write-Host ''
     Write-Host '  Previous version(s):' -ForegroundColor Yellow
@@ -4085,7 +4144,7 @@ function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir) {
         try {
             $procs = Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
                 $_.ProcessId -ne $PID -and
-                @('powershell.exe', 'cmd.exe', 'python.exe', 'strata.exe', 'strata-vision.exe') -contains $_.Name -and
+                @('powershell.exe', 'cmd.exe', 'python.exe', 'strata.exe', 'strata-vision.exe', 'strata-nemochonk.exe') -contains $_.Name -and
                 (([string]$_.CommandLine).IndexOf($prefix, $ic) -ge 0 -or ([string]$_.ExecutablePath).StartsWith($prefix, $ic))
             }
             foreach ($p in @($procs)) { Start-Process -FilePath 'taskkill.exe' -ArgumentList @('/PID', [string]$p.ProcessId, '/T', '/F') -WindowStyle Hidden -Wait }
@@ -4245,6 +4304,975 @@ function Show-FinalSummary {
 # =============================================
 # MAIN
 # =============================================
+# =============================================
+# NEMOCHONK (-Model nemochonk): v2026.12.0005
+# NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS on the ncx engine of Strata, compiled on this PC.
+# The model file table and the engine arguments come from the Python modules of the cloned Strata sources.
+# =============================================
+$NemoStrataTag = 'v0.2.42'
+$NemoBuild     = 'GSQ-RCO-IQ2_XXS'
+$NemoId        = 'nemochonk-nano-95b-gsq-rco'   # the ID of the model list
+$NemoTitle     = 'NemoChonk 95B (IQ2_XXS)'
+$NemoModelFile = 'NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf'
+
+# v2026.12.0005: icons and the benchmark script are shared by the Qwen4 and the NemoChonk path
+$script:IconDir = ''
+$IconBase = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/assets/'
+$IconAliases = @{ hy = 'tencent'; hunyuan = 'tencent'; inkling = 'thinkingmachines' }
+
+function Get-IconFile([string]$Name) {
+    if (-not $script:IconDir) { return $null }
+    New-Item -ItemType Directory -Force -Path $script:IconDir | Out-Null
+    $target = Join-Path $script:IconDir ($Name + '.ico')
+    if (Test-Path -LiteralPath $target) { return $target }
+    try {
+        Invoke-WebRequest -Uri ($IconBase + $Name + '.ico') -OutFile $target -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
+        if ((Get-Item -LiteralPath $target).Length -lt 100) { Remove-Item -LiteralPath $target -Force; return $null }
+        return $target
+    } catch { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue; return $null }
+}
+
+# icon: assets/<vendor>.ico from the repository, else hugging-face.ico (strata.ico is reserved for the tray)
+function Resolve-ModelIcon($Def) {
+    $icon = $null
+    $all = ('{0} {1}' -f $Def.id, $Def.title)
+    if ($all -match '(?i)nemochonk') { $icon = Get-IconFile 'mistral' }
+    elseif ($all -match '(?i)qwen') { $icon = Get-IconFile 'qwen' }
+    else {
+        foreach ($src in @($Def.id, $Def.title)) {
+            $key = ([regex]::Match(([string]$src).ToLower(), '^[a-z]+')).Value
+            if (-not $key) { continue }
+            if ($IconAliases.ContainsKey($key)) { $key = $IconAliases[$key] }
+            $icon = Get-IconFile $key
+            if ($icon) { break }
+        }
+    }
+    if (-not $icon) { $icon = Get-IconFile 'hugging-face' }
+    return $icon
+}
+
+function Install-BenchmarkScript([string]$FilesDir) {
+    New-Item -ItemType Directory -Force -Path $FilesDir | Out-Null
+    $path = Join-Path $FilesDir 'strata_benchmark.py'
+    $content = Get-RemoteText -Url $benchmarkUrl
+    if ($content) {
+        [IO.File]::WriteAllText($path, ($content -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Status pass 'Benchmark' ('{0} (from the repository, editable there)' -f $path)
+    } else {
+        [IO.File]::WriteAllText($path, ($BenchmarkSource -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Status warn 'Benchmark' ('Repository copy unavailable ({0}): using the built-in copy' -f $script:LastDownloadError)
+    }
+    $version = ''
+    try {
+        $text = if ($content) { $content } else { $BenchmarkSource }
+        $m = [regex]::Match([string]$text, '(?m)^BENCH_VERSION\s*=\s*"([^"]+)"')
+        if ($m.Success) { $version = $m.Groups[1].Value }
+    } catch { }
+    return @{ Path = $path; Version = $version }
+}
+
+# newest NemoChonk run config of any build folder; $null when there is none
+function Get-NemoConfig([string]$RootDir) {
+    $f = @(Get-ChildItem -Path (Join-Path $RootDir 'NemoChonk-*\nemochonk.json') -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending) | Select-Object -First 1
+    if (-not $f) { return $null }
+    try { return (Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+
+# features switched off in the tray stay off in a new run config (the tray parks them in *_off keys)
+function Copy-NemoSwitches($From, $To) {
+    if (-not $From.PSObject.Properties['nemochonk_vision'] -and $From.PSObject.Properties['nemochonk_vision_off'] -and $To.PSObject.Properties['nemochonk_vision']) {
+        $To | Add-Member -NotePropertyName nemochonk_vision_off -NotePropertyValue $To.nemochonk_vision -Force
+        $To.PSObject.Properties.Remove('nemochonk_vision')
+    }
+    foreach ($n in 'web', 'files') {
+        $key = 'mcp_off_' + $n
+        if ($From.PSObject.Properties[$key] -and $To.PSObject.Properties['mcp_servers'] -and $To.mcp_servers.PSObject.Properties[$n]) {
+            $To | Add-Member -NotePropertyName $key -NotePropertyValue $To.mcp_servers.$n -Force
+            $To.mcp_servers.PSObject.Properties.Remove($n)
+        }
+    }
+}
+
+# tray entry of the NemoChonk install ($script:NemoResult is set by Install-NemoChonk)
+function New-NemoTrayEntry([string]$MenuTag, [string]$BenchPath) {
+    $r = $script:NemoResult
+    return [pscustomobject]@{
+        tag = $MenuTag
+        id = $NemoId; title = $NemoTitle; modelName = $r.ModelName; quant = 'IQ2_XXS'; config = $r.Config; launcher = $r.Launcher; buildDir = $r.BuildDir
+        python = $r.Python; port = $r.Port; filesDir = $r.FilesDir; web = $r.Web; images = $r.Images
+        icon = (Resolve-ModelIcon ([pscustomobject]@{ id = $NemoId; title = $NemoTitle })); benchmark = $BenchPath
+        site = 'https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF'
+    }
+}
+
+$NemoHelperSource = @'
+import json
+import sys
+from pathlib import Path
+
+spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+sys.path.insert(0, spec["terminal"])
+from strata_control import nemochonk_family as fam
+
+if sys.argv[2] == "files":
+    sources = json.loads((Path(spec["terminal"]) / "data" / "nemochonk-sources.json").read_text(encoding="utf-8"))
+    rows = []
+    for name in [fam.build_file(spec["build"]), *fam.TOKENIZER_FILES]:
+        is_model = name.endswith(".gguf")
+        source = sources["gsqrco_sources" if is_model else "sources"][0]
+        size, sha = fam.GSQRCO_FILES[name] if is_model else fam.TOKENIZER_FILES[name]
+        rows.append({"Name": name, "Path": name if is_model else fam.TOKENIZER_DIR + "/" + name,
+                     "Url": fam.urls_for(name, source)[0], "Size": size, "Sha": sha})
+    # picture reader: ncx loads the Vision pack of Strata (a GGUF mmproj is refused, its arch is not nemochonk)
+    size, sha = fam.FILES[fam.VISION_FILE]
+    rows.append({"Name": fam.VISION_FILE, "Path": fam.VISION_FILE,
+                 "Url": fam.urls_for(fam.VISION_FILE, sources["sources"][0])[0], "Size": size, "Sha": sha})
+    print(json.dumps(rows))
+else:
+    model = Path(spec["model"])
+    built = fam.build_run_config(model, spec["exe"], [spec["card"]], spec["ram_gib"], ctx=spec["ctx"], mtp=False)
+    cfg = {
+        "exe": spec["exe"],
+        "args": built["args"],
+        "cwd": spec["terminal"],
+        "tokenizer": str(fam.serve_tokenizer_dir(model.parent / fam.TOKENIZER_DIR)),
+        "model_name": fam.model_key(spec["build"]),
+        "arch": fam.ARCH,
+        "family": fam.FAMILY,
+        "shape_title": fam.TITLE,
+        "log": spec["log"],
+        "lib_dirs": spec["lib_dirs"],
+        "port": spec["port"],
+        "drafting": "off",
+        "gpu": spec["card"]["index"],
+        "gpus_asked": True,
+        "sampling": {k: fam.SAMPLING_DEFAULTS[k] for k in ("temperature", "top_p", "min_p")},
+        "nemochonk_vision": spec["vision"],                 # serve turns these two into --vision / --vision-mode
+        "nemochonk_vision_device": spec["vision_device"],
+    }
+    if spec["mcp_servers"]:
+        cfg["mcp_servers"] = spec["mcp_servers"]
+        cfg["mcp"] = {"start_timeout_s": 180}
+    Path(spec["config"]).write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    print(built["mode"] + ": " + " ".join(built["args"][2:]))
+'@
+
+# v2026.12.0006: Strata has no AVX1 kernels for the GGUF IQ codes (IQ1..IQ4, Q4_K, Q8_0); without them every
+# CPU expert of NemoChonk runs through the scalar loop. This adds them to the cloned sources.
+$NemoAvx1IqSource = @'
+// ncx_cpu_expert_iq_avx1.cpp - AVX1 (no AVX2 / FMA / F16C) integer Q8_K CPU expert kernels for GGUF IQ1..Q8_0.
+// Derived from ncx_cpu_expert_iq_avx2.cpp: same arithmetic, 256-bit integer ops done as two 128-bit halves.
+// Runtime-dispatched only after cpu_has("avx1"). Upstream: Copyright (c) 2026 Niko1221 and the Strata contributors, MIT.
+#include "ncx_cpu_expert_impl.hpp"
+#include "ncx_cpu_expert_iq.hpp"
+
+#include <immintrin.h>
+
+#include <algorithm>
+#include <cmath>
+
+namespace ncx::cpux {
+namespace {
+
+struct vi { __m128i lo, hi; };
+inline vi v_zero() { return {_mm_setzero_si128(), _mm_setzero_si128()}; }
+inline vi v_set1_8(char v) { const __m128i x = _mm_set1_epi8(v); return {x, x}; }
+inline vi v_set1_16(short v) { const __m128i x = _mm_set1_epi16(v); return {x, x}; }
+inline vi v_set_64(long long a3, long long a2, long long a1, long long a0) { return {_mm_set_epi64x(a1, a0), _mm_set_epi64x(a3, a2)}; }
+inline vi v_set_32(int a7, int a6, int a5, int a4, int a3, int a2, int a1, int a0) { return {_mm_set_epi32(a3, a2, a1, a0), _mm_set_epi32(a7, a6, a5, a4)}; }
+inline vi v_load(const void* p) { const __m128i* q = static_cast<const __m128i*>(p); return {_mm_load_si128(q), _mm_load_si128(q + 1)}; }
+inline vi v_loadu(const void* p) { const __m128i* q = static_cast<const __m128i*>(p); return {_mm_loadu_si128(q), _mm_loadu_si128(q + 1)}; }
+inline vi v_and(vi a, vi b) { return {_mm_and_si128(a.lo, b.lo), _mm_and_si128(a.hi, b.hi)}; }
+inline vi v_add8(vi a, vi b) { return {_mm_add_epi8(a.lo, b.lo), _mm_add_epi8(a.hi, b.hi)}; }
+inline vi v_add32(vi a, vi b) { return {_mm_add_epi32(a.lo, b.lo), _mm_add_epi32(a.hi, b.hi)}; }
+inline vi v_srli16_4(vi a) { return {_mm_srli_epi16(a.lo, 4), _mm_srli_epi16(a.hi, 4)}; }
+inline vi v_sign8(vi a, vi b) { return {_mm_sign_epi8(a.lo, b.lo), _mm_sign_epi8(a.hi, b.hi)}; }
+inline vi v_abs8(vi a) { return {_mm_abs_epi8(a.lo), _mm_abs_epi8(a.hi)}; }
+inline vi v_maddubs(vi a, vi b) { return {_mm_maddubs_epi16(a.lo, b.lo), _mm_maddubs_epi16(a.hi, b.hi)}; }
+inline vi v_madd16(vi a, vi b) { return {_mm_madd_epi16(a.lo, b.lo), _mm_madd_epi16(a.hi, b.hi)}; }
+inline vi v_shuffle8(vi a, vi b) { return {_mm_shuffle_epi8(a.lo, b.lo), _mm_shuffle_epi8(a.hi, b.hi)}; }
+inline vi v_cmpeq8(vi a, vi b) { return {_mm_cmpeq_epi8(a.lo, b.lo), _mm_cmpeq_epi8(a.hi, b.hi)}; }
+inline vi v_cmpgt8(vi a, vi b) { return {_mm_cmpgt_epi8(a.lo, b.lo), _mm_cmpgt_epi8(a.hi, b.hi)}; }
+inline vi v_or(vi a, vi b) { return {_mm_or_si128(a.lo, b.lo), _mm_or_si128(a.hi, b.hi)}; }
+inline __m256 v_cvt_ps(vi a) { return _mm256_cvtepi32_ps(_mm256_insertf128_si256(_mm256_castsi128_si256(a.lo), a.hi, 1)); }
+inline __m256 v_fmadd(__m256 a, __m256 b, __m256 c) { return _mm256_add_ps(_mm256_mul_ps(a, b), c); }
+
+inline float hsum8_ps(__m256 v) {
+    __m128 s = _mm_add_ps(_mm256_castps256_ps128(v), _mm256_extractf128_ps(v, 1));
+    s = _mm_add_ps(s, _mm_movehl_ps(s, s));
+    s = _mm_add_ss(s, _mm_movehdup_ps(s));
+    return _mm_cvtss_f32(s);
+}
+
+// Quantize x[0..K) into nsb = K/256 Q8KBlk blocks, recording nz32/nz64 sparsity masks and 8-elem sums.
+inline void quantize_q8k_avx1(const float* x, int nsb, Q8KBlk* out) {
+    const __m256 sign_mask = _mm256_set1_ps(-0.0f);
+    const __m256 v_max = _mm256_set1_ps(127.0f);
+    const __m256 v_min = _mm256_set1_ps(-127.0f);
+    const __m128i ones16 = _mm_set1_epi16(1);
+
+    for (int s = 0; s < nsb; ++s) {
+        const float* xs = x + s * 256;
+        __m256 am0 = _mm256_setzero_ps(), am1 = _mm256_setzero_ps();
+        for (int i = 0; i < 256; i += 16) {
+            am0 = _mm256_max_ps(am0, _mm256_andnot_ps(sign_mask, _mm256_loadu_ps(xs + i)));
+            am1 = _mm256_max_ps(am1, _mm256_andnot_ps(sign_mask, _mm256_loadu_ps(xs + i + 8)));
+        }
+        __m256 am = _mm256_max_ps(am0, am1);
+        __m128 a128 = _mm_max_ps(_mm256_castps256_ps128(am), _mm256_extractf128_ps(am, 1));
+        a128 = _mm_max_ps(a128, _mm_movehl_ps(a128, a128));
+        a128 = _mm_max_ss(a128, _mm_movehdup_ps(a128));
+        const float amax = _mm_cvtss_f32(a128);
+
+        Q8KBlk& b = out[s];
+        if (amax == 0.0f) {
+            b.d = 0.0f;
+            b.nz64 = 0;
+            b.nz32 = 0;
+            std::memset(b.bsums8, 0, sizeof(b.bsums8));
+            std::memset(b.qs, 0, sizeof(b.qs));
+            continue;
+        }
+        b.d = amax * (1.0f / 127.0f);
+        const __m256 inv = _mm256_set1_ps(127.0f / amax);
+        uint8_t nz32 = 0, nz64 = 0;
+
+        for (int ib = 0; ib < 8; ++ib) {
+            const float* xb = xs + ib * 32;
+            __m128i w16[4];  // 8 x int16 per 8-element slice, natural order
+            for (int k = 0; k < 4; ++k) {
+                const __m256i q = _mm256_cvtps_epi32(_mm256_max_ps(v_min, _mm256_min_ps(v_max, _mm256_mul_ps(_mm256_loadu_ps(xb + 8 * k), inv))));
+                w16[k] = _mm_packs_epi32(_mm256_castsi256_si128(q), _mm256_extractf128_si256(q, 1));
+            }
+            const __m128i b0 = _mm_packs_epi16(w16[0], w16[1]);
+            const __m128i b1 = _mm_packs_epi16(w16[2], w16[3]);
+            _mm_store_si128(reinterpret_cast<__m128i*>(b.qs + ib * 32), b0);
+            _mm_store_si128(reinterpret_cast<__m128i*>(b.qs + ib * 32 + 16), b1);
+
+            const __m128i any = _mm_or_si128(b0, b1);
+            if (!_mm_testz_si128(any, any)) {
+                nz32 |= static_cast<uint8_t>(1u << ib);
+                nz64 |= static_cast<uint8_t>(1u << (ib >> 1));
+            }
+            const __m128i s01 = _mm_hadd_epi32(_mm_madd_epi16(w16[0], ones16), _mm_madd_epi16(w16[1], ones16));
+            const __m128i s23 = _mm_hadd_epi32(_mm_madd_epi16(w16[2], ones16), _mm_madd_epi16(w16[3], ones16));
+            const __m128i s4 = _mm_hadd_epi32(s01, s23);
+            const __m128i s4_16 = _mm_packs_epi32(s4, _mm_setzero_si128());
+            std::memcpy(b.bsums8 + ib * 4, &s4_16, 8);
+        }
+        b.nz32 = nz32;
+        b.nz64 = nz64;
+    }
+}
+
+// 32 sign bits from 4 bytes at p -> 32 bytes of -1 (bit set) / +1
+inline vi sgn_vec_at(const uint8_t* p) {
+    const __m128i w = _mm_set1_epi32(static_cast<int>(iq_u32(p)));
+    const vi bits = v_shuffle8({w, w}, {_mm_setr_epi8(0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1),
+                                       _mm_setr_epi8(2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3)});
+    const __m128i s8 = _mm_setr_epi8(1, 2, 4, 8, 16, 32, 64, static_cast<char>(0x80), 1, 2, 4, 8, 16, 32, 64, static_cast<char>(0x80));
+    const vi sel = {s8, s8};
+    const vi nz = v_cmpeq8(v_and(bits, sel), sel);
+    return v_or(nz, v_set1_8(1));
+}
+
+inline void grid_indices_avx1(const uint8_t* q, uint64_t hi, uint16_t* sp) {
+    _mm_storeu_si128(reinterpret_cast<__m128i*>(sp),
+                     _mm_unpacklo_epi8(_mm_cvtsi64_si128(static_cast<long long>(iq_u64(q))),
+                                       _mm_cvtsi64_si128(static_cast<long long>(hi))));
+}
+
+// Per-format 32-weight decoder (ib = 0..7 in a 256-weight superblock) -> unsigned mag g, sign vector {-1,+1} sgn, int16 scale sc
+template <int CODE> struct IqDec32Avx1;
+
+template <> struct IqDec32Avx1<DC_IQ2_XXS> {
+    static constexpr int SBB = 66;
+    static constexpr float K = 0.125f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        const uint8_t* q = sb + 2 + ib * 8;
+        const uint32_t w0 = iq_u32(q), w1 = iq_u32(q + 4);
+        g = v_set_64(static_cast<long long>(iqtab::iq2xxs_grid[w0 >> 24]),
+                              static_cast<long long>(iqtab::iq2xxs_grid[(w0 >> 16) & 255]),
+                              static_cast<long long>(iqtab::iq2xxs_grid[(w0 >> 8) & 255]),
+                              static_cast<long long>(iqtab::iq2xxs_grid[w0 & 255]));
+        sgn = v_set_64(static_cast<long long>(kEvenSignsIq.vec[(w1 >> 21) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[(w1 >> 14) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[(w1 >> 7) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[w1 & 127]));
+        sc = v_loadu((kScaleVecsIq.s32[w1 >> 28]));
+    }
+};
+
+template <> struct IqDec32Avx1<DC_IQ2_XS> {
+    static constexpr int SBB = 74;
+    static constexpr float K = 0.125f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        uint16_t v[4];
+        std::memcpy(v, sb + 2 + ib * 8, 8);
+        g = v_set_64(static_cast<long long>(iqtab::iq2xs_grid[v[3] & 511]),
+                              static_cast<long long>(iqtab::iq2xs_grid[v[2] & 511]),
+                              static_cast<long long>(iqtab::iq2xs_grid[v[1] & 511]),
+                              static_cast<long long>(iqtab::iq2xs_grid[v[0] & 511]));
+        sgn = v_set_64(static_cast<long long>(kEvenSignsIq.vec[v[3] >> 9]),
+                                static_cast<long long>(kEvenSignsIq.vec[v[2] >> 9]),
+                                static_cast<long long>(kEvenSignsIq.vec[v[1] >> 9]),
+                                static_cast<long long>(kEvenSignsIq.vec[v[0] >> 9]));
+        sc = v_loadu((kScaleVecsIq.s16[sb[66 + ib]]));
+    }
+};
+
+template <> struct IqDec32Avx1<DC_IQ2_S> {
+    static constexpr int SBB = 82;
+    static constexpr float K = 0.125f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        alignas(16) uint16_t sp[8];
+        grid_indices_avx1(sb + 2 + ib * 4, kHiSpreadIq.iq2s[sb[66 + ib]], sp);
+        g = v_set_64(static_cast<long long>(iqtab::iq2s_grid[sp[3]]),
+                              static_cast<long long>(iqtab::iq2s_grid[sp[2]]),
+                              static_cast<long long>(iqtab::iq2s_grid[sp[1]]),
+                              static_cast<long long>(iqtab::iq2s_grid[sp[0]]));
+        sgn = sgn_vec_at(sb + 34 + ib * 4);
+        sc = v_loadu((kScaleVecsIq.s16[sb[74 + ib]]));
+    }
+};
+
+template <> struct IqDec32Avx1<DC_IQ3_XXS> {
+    static constexpr int SBB = 98;
+    static constexpr float K = 0.25f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        const uint8_t* q = sb + 2 + ib * 8;
+        g = v_set_32(static_cast<int>(iqtab::iq3xxs_grid[q[7]]), static_cast<int>(iqtab::iq3xxs_grid[q[6]]),
+                             static_cast<int>(iqtab::iq3xxs_grid[q[5]]), static_cast<int>(iqtab::iq3xxs_grid[q[4]]),
+                             static_cast<int>(iqtab::iq3xxs_grid[q[3]]), static_cast<int>(iqtab::iq3xxs_grid[q[2]]),
+                             static_cast<int>(iqtab::iq3xxs_grid[q[1]]), static_cast<int>(iqtab::iq3xxs_grid[q[0]]));
+        const uint32_t aux = iq_u32(sb + 66 + ib * 4);
+        sgn = v_set_64(static_cast<long long>(kEvenSignsIq.vec[(aux >> 21) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[(aux >> 14) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[(aux >> 7) & 127]),
+                                static_cast<long long>(kEvenSignsIq.vec[aux & 127]));
+        sc = v_loadu((kScaleVecsIq.s32[aux >> 28]));
+    }
+};
+
+template <> struct IqDec32Avx1<DC_IQ3_S> {
+    static constexpr int SBB = 110;
+    static constexpr float K = 1.0f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        alignas(16) uint16_t sp[8];
+        grid_indices_avx1(sb + 2 + ib * 8, kHiSpreadIq.iq3s[sb[66 + ib]], sp);
+        g = v_set_32(static_cast<int>(iqtab::iq3s_grid[sp[7]]), static_cast<int>(iqtab::iq3s_grid[sp[6]]),
+                             static_cast<int>(iqtab::iq3s_grid[sp[5]]), static_cast<int>(iqtab::iq3s_grid[sp[4]]),
+                             static_cast<int>(iqtab::iq3s_grid[sp[3]]), static_cast<int>(iqtab::iq3s_grid[sp[2]]),
+                             static_cast<int>(iqtab::iq3s_grid[sp[1]]), static_cast<int>(iqtab::iq3s_grid[sp[0]]));
+        sgn = sgn_vec_at(sb + 74 + ib * 4);
+        const uint8_t s = sb[106 + (ib >> 1)];
+        const int si = (ib & 1) ? (s >> 4) : (s & 15);
+        sc = v_loadu((kScaleVecsIq.s32[si]));
+    }
+};
+
+template <> struct IqDec32Avx1<DC_IQ4_XS> {
+    static constexpr int SBB = 136;
+    static constexpr float K = 1.0f;
+    static inline void decode(const uint8_t* sb, int ib, vi& g, vi& sgn, vi& sc) {
+        const __m128i raw = _mm_loadu_si128(reinterpret_cast<const __m128i*>(sb + 8 + ib * 16));
+        const __m128i m0f = _mm_set1_epi8(0x0F);
+        const __m128i lo = _mm_and_si128(raw, m0f);
+        const __m128i hi = _mm_and_si128(_mm_srli_epi16(raw, 4), m0f);
+        const vi nib = {lo, hi};
+        const __m128i l16 = _mm_loadu_si128(reinterpret_cast<const __m128i*>(iqtab::kvalues_iq4nl));
+        const vi lut = {l16, l16};
+        const vi q4 = v_shuffle8(lut, nib);
+        g = v_abs8(q4);
+        // sgn: -1 where q4 < 0, +1 otherwise
+        const vi neg = v_cmpgt8(v_zero(), q4);
+        sgn = v_or(neg, v_set1_8(1));
+        const uint8_t scl = sb[4 + (ib >> 1)];
+        const uint16_t sch = iq_u16(sb + 2);
+        const int ls = static_cast<int>(((scl >> (4 * (ib & 1))) & 0x0Fu) | (((sch >> (2 * ib)) & 3u) << 4)) - 32;
+        sc = v_set1_16(static_cast<short>(ls));
+    }
+};
+
+// Generic M-token row dot for IQ2_XXS / IQ2_XS / IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS
+template <int CODE, int M>
+void rows_iq_std_m_avx1(const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    using Dec = IqDec32Avx1<CODE>;
+    const size_t rowb = static_cast<size_t>(nsb) * Dec::SBB;
+    for (int i = 0; i < nrows; ++i) {
+        const uint8_t* rowp = base + static_cast<size_t>(r0 + i) * rowb;
+        __m256 accf[M];
+        for (int m = 0; m < M; ++m) accf[m] = _mm256_setzero_ps();
+        for (int s = 0; s < nsb; ++s) {
+            uint8_t any_nz = 0;
+            for (int m = 0; m < M; ++m) any_nz |= qx[m][s].nz32;
+            if (!any_nz) continue;
+            const uint8_t* sb = rowp + static_cast<size_t>(s) * Dec::SBB;
+            _mm_prefetch(reinterpret_cast<const char*>(sb + 2048), _MM_HINT_T0);
+            vi acci[M];
+            for (int m = 0; m < M; ++m) acci[m] = v_zero();
+            for (int ib = 0; ib < 8; ++ib) {
+                const uint8_t bit = static_cast<uint8_t>(1u << ib);
+                if (!(any_nz & bit)) continue;
+                vi g, sgn, sc;
+                Dec::decode(sb, ib, g, sgn, sc);
+                for (int m = 0; m < M; ++m) {
+                    if (!(qx[m][s].nz32 & bit)) continue;
+                    const vi xv = v_load((qx[m][s].qs + ib * 32));
+                    const vi xs = v_sign8(xv, sgn);
+                    const vi p16 = v_maddubs(g, xs);
+                    acci[m] = v_add32(acci[m], v_madd16(p16, sc));
+                }
+            }
+            const float dx = half_to_float(iq_u16(sb)) * Dec::K;
+            for (int m = 0; m < M; ++m) {
+                if (!qx[m][s].nz32) continue;
+                accf[m] = v_fmadd(_mm256_set1_ps(dx * qx[m][s].d), v_cvt_ps(acci[m]), accf[m]);
+            }
+        }
+        for (int m = 0; m < M; ++m) outs[m][i] = hsum8_ps(accf[m]);
+    }
+}
+
+// IQ1_S AVX1: w_u8 = iq1s_grid[idx] + 1 in {0,1,2}; exact integer: 8*dot(w_u8, x) - (neg?9:7)*sum32
+template <int M>
+void rows_iq1s_m_avx1(const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    const size_t rowb = static_cast<size_t>(nsb) * 50u;
+    const vi one8 = v_set1_8(1);
+    for (int i = 0; i < nrows; ++i) {
+        const uint8_t* rowp = base + static_cast<size_t>(r0 + i) * rowb;
+        __m256 accf[M];
+        for (int m = 0; m < M; ++m) accf[m] = _mm256_setzero_ps();
+        for (int s = 0; s < nsb; ++s) {
+            uint8_t any_nz = 0;
+            for (int m = 0; m < M; ++m) any_nz |= qx[m][s].nz32;
+            if (!any_nz) continue;
+            const uint8_t* sb = rowp + static_cast<size_t>(s) * 50u;
+            _mm_prefetch(reinterpret_cast<const char*>(sb + 2048), _MM_HINT_T0);
+            const float dx = half_to_float(iq_u16(sb)) * 0.125f;
+            const uint8_t* qs = sb + 2;
+            const uint8_t* qh = sb + 34;
+            vi acci[M];
+            int32_t bias[M];
+            for (int m = 0; m < M; ++m) { acci[m] = v_zero(); bias[m] = 0; }
+            for (int ib = 0; ib < 8; ++ib) {
+                const uint8_t bit = static_cast<uint8_t>(1u << ib);
+                if (!(any_nz & bit)) continue;
+                const uint16_t hw = iq_u16(qh + ib * 2);
+                const int scv = 2 * static_cast<int>((hw >> 12) & 7u) + 1;
+                const uint32_t i0 = static_cast<uint32_t>(qs[ib * 4 + 0]) | ((static_cast<uint32_t>(hw) & 7u) << 8);
+                const uint32_t i1 = static_cast<uint32_t>(qs[ib * 4 + 1]) | (((static_cast<uint32_t>(hw) >> 3) & 7u) << 8);
+                const uint32_t i2 = static_cast<uint32_t>(qs[ib * 4 + 2]) | (((static_cast<uint32_t>(hw) >> 6) & 7u) << 8);
+                const uint32_t i3 = static_cast<uint32_t>(qs[ib * 4 + 3]) | (((static_cast<uint32_t>(hw) >> 9) & 7u) << 8);
+                const vi gv = v_add8(
+                    v_set_64(static_cast<long long>(iqtab::iq1s_grid[i3]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i2]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i1]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i0])),
+                    one8);
+                const vi sc = v_set1_16(static_cast<short>(scv * 8));
+                const int cb = scv * ((hw & 0x8000u) ? 9 : 7);
+                for (int m = 0; m < M; ++m) {
+                    if (!(qx[m][s].nz32 & bit)) continue;
+                    const vi xv = v_load((qx[m][s].qs + ib * 32));
+                    const vi p16 = v_maddubs(gv, xv);
+                    acci[m] = v_add32(acci[m], v_madd16(p16, sc));
+                    const int16_t* bs = qx[m][s].bsums8 + ib * 4;
+                    bias[m] += cb * (bs[0] + bs[1] + bs[2] + bs[3]);
+                }
+            }
+            for (int m = 0; m < M; ++m) {
+                if (!qx[m][s].nz32) continue;
+                const float scf = dx * qx[m][s].d;
+                accf[m] = v_fmadd(_mm256_set1_ps(scf), v_cvt_ps(acci[m]), accf[m]);
+                accf[m] = _mm256_sub_ps(accf[m], _mm256_setr_ps(scf * static_cast<float>(bias[m]), 0, 0, 0, 0, 0, 0, 0));
+            }
+        }
+        for (int m = 0; m < M; ++m) outs[m][i] = hsum8_ps(accf[m]);
+    }
+}
+
+// IQ1_M AVX1: w_u8 = iq1s_grid[idx] + 1 in {0,1,2}; exact integer: 8*dot(w_u8, x) - (neg?9:7)*sum8
+template <int M>
+void rows_iq1m_m_avx1(const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    const size_t rowb = static_cast<size_t>(nsb) * 56u;
+    const vi one8 = v_set1_8(1);
+    for (int i = 0; i < nrows; ++i) {
+        const uint8_t* rowp = base + static_cast<size_t>(r0 + i) * rowb;
+        __m256 accf[M];
+        for (int m = 0; m < M; ++m) accf[m] = _mm256_setzero_ps();
+        for (int s = 0; s < nsb; ++s) {
+            uint8_t any_nz = 0;
+            for (int m = 0; m < M; ++m) any_nz |= qx[m][s].nz32;
+            if (!any_nz) continue;
+            const uint8_t* sb = rowp + static_cast<size_t>(s) * 56u;
+            _mm_prefetch(reinterpret_cast<const char*>(sb + 2048), _MM_HINT_T0);
+            const uint8_t* qs = sb;
+            const uint8_t* qh = sb + 32;
+            const uint16_t scw[4] = {iq_u16(sb + 48), iq_u16(sb + 50), iq_u16(sb + 52), iq_u16(sb + 54)};
+            const uint16_t db = static_cast<uint16_t>((scw[0] >> 12) | ((scw[1] >> 8) & 0x00F0u) |
+                                                      ((scw[2] >> 4) & 0x0F00u) | (scw[3] & 0xF000u));
+            const float dx = half_to_float(db) * 0.125f;
+            vi acci[M];
+            int32_t bias[M];
+            for (int m = 0; m < M; ++m) { acci[m] = v_zero(); bias[m] = 0; }
+            for (int ib = 0; ib < 8; ++ib) {
+                const uint8_t bit = static_cast<uint8_t>(1u << ib);
+                if (!(any_nz & bit)) continue;
+                const uint16_t sw = scw[ib >> 1];
+                const int sh = 6 * (ib & 1);
+                const int s0 = 2 * static_cast<int>((sw >> sh) & 7u) + 1;
+                const int s1 = 2 * static_cast<int>((sw >> (sh + 3)) & 7u) + 1;
+                const uint8_t h0 = qh[ib * 2 + 0], h1 = qh[ib * 2 + 1];
+                const uint32_t i0 = static_cast<uint32_t>(qs[ib * 4 + 0]) | ((static_cast<uint32_t>(h0) << 8) & 0x700u);
+                const uint32_t i1 = static_cast<uint32_t>(qs[ib * 4 + 1]) | ((static_cast<uint32_t>(h0) << 4) & 0x700u);
+                const uint32_t i2 = static_cast<uint32_t>(qs[ib * 4 + 2]) | ((static_cast<uint32_t>(h1) << 8) & 0x700u);
+                const uint32_t i3 = static_cast<uint32_t>(qs[ib * 4 + 3]) | ((static_cast<uint32_t>(h1) << 4) & 0x700u);
+                const vi gv = v_add8(
+                    v_set_64(static_cast<long long>(iqtab::iq1s_grid[i3]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i2]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i1]),
+                                      static_cast<long long>(iqtab::iq1s_grid[i0])),
+                    one8);
+                const vi sc = {_mm_set1_epi16(static_cast<short>(s0 * 8)), _mm_set1_epi16(static_cast<short>(s1 * 8))};
+                const int c0 = s0 * ((h0 & 0x08u) ? 9 : 7);
+                const int c1 = s0 * ((h0 & 0x80u) ? 9 : 7);
+                const int c2 = s1 * ((h1 & 0x08u) ? 9 : 7);
+                const int c3 = s1 * ((h1 & 0x80u) ? 9 : 7);
+                for (int m = 0; m < M; ++m) {
+                    if (!(qx[m][s].nz32 & bit)) continue;
+                    const vi xv = v_load((qx[m][s].qs + ib * 32));
+                    const vi p16 = v_maddubs(gv, xv);
+                    acci[m] = v_add32(acci[m], v_madd16(p16, sc));
+                    const int16_t* bs = qx[m][s].bsums8 + ib * 4;
+                    bias[m] += c0 * bs[0] + c1 * bs[1] + c2 * bs[2] + c3 * bs[3];
+                }
+            }
+            for (int m = 0; m < M; ++m) {
+                if (!qx[m][s].nz32) continue;
+                const float scf = dx * qx[m][s].d;
+                accf[m] = v_fmadd(_mm256_set1_ps(scf), v_cvt_ps(acci[m]), accf[m]);
+                accf[m] = _mm256_sub_ps(accf[m], _mm256_setr_ps(scf * static_cast<float>(bias[m]), 0, 0, 0, 0, 0, 0, 0));
+            }
+        }
+        for (int m = 0; m < M; ++m) outs[m][i] = hsum8_ps(accf[m]);
+    }
+}
+
+// Q4_K AVX1
+template <int M>
+void rows_q4k_m_avx1(const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    const size_t rowb = static_cast<size_t>(nsb) * 144u;
+    const vi m0f = v_set1_8(0x0F);
+    for (int i = 0; i < nrows; ++i) {
+        const uint8_t* rowp = base + static_cast<size_t>(r0 + i) * rowb;
+        __m256 accf[M];
+        for (int m = 0; m < M; ++m) accf[m] = _mm256_setzero_ps();
+        for (int s = 0; s < nsb; ++s) {
+            uint8_t any_nz = 0;
+            for (int m = 0; m < M; ++m) any_nz |= qx[m][s].nz32;
+            if (!any_nz) continue;
+            const uint8_t* sb = rowp + static_cast<size_t>(s) * 144u;
+            const float d = half_to_float(iq_u16(sb));
+            const float dmin = half_to_float(iq_u16(sb + 2));
+            const uint8_t* sc12 = sb + 4;
+            vi acci[M];
+            int32_t msum[M];
+            for (int m = 0; m < M; ++m) { acci[m] = v_zero(); msum[m] = 0; }
+            for (int ib = 0; ib < 8; ++ib) {
+                const uint8_t bit = static_cast<uint8_t>(1u << ib);
+                if (!(any_nz & bit)) continue;
+                uint8_t scv = 0, mnv = 0;
+                if (ib < 4) { scv = sc12[ib] & 63u; mnv = sc12[ib + 4] & 63u; }
+                else { scv = (sc12[ib + 4] & 0x0Fu) | ((sc12[ib - 4] >> 6) << 4); mnv = (sc12[ib + 4] >> 4) | ((sc12[ib] >> 6) << 4); }
+                const vi raw = v_loadu((sb + 16 + ((ib >> 1) << 5)));
+                const vi q4 = (ib & 1) ? v_and(v_srli16_4(raw), m0f) : v_and(raw, m0f);
+                const vi sc = v_set1_16(static_cast<short>(scv));
+                for (int m = 0; m < M; ++m) {
+                    if (!(qx[m][s].nz32 & bit)) continue;
+                    const vi xv = v_load((qx[m][s].qs + ib * 32));
+                    acci[m] = v_add32(acci[m], v_madd16(v_maddubs(q4, xv), sc));
+                    const int16_t* bs = qx[m][s].bsums8 + ib * 4;
+                    msum[m] += static_cast<int>(mnv) * (bs[0] + bs[1] + bs[2] + bs[3]);
+                }
+            }
+            for (int m = 0; m < M; ++m) {
+                if (!qx[m][s].nz32) continue;
+                accf[m] = v_fmadd(_mm256_set1_ps(d * qx[m][s].d), v_cvt_ps(acci[m]), accf[m]);
+                accf[m] = _mm256_sub_ps(accf[m], _mm256_setr_ps(dmin * qx[m][s].d * static_cast<float>(msum[m]), 0, 0, 0, 0, 0, 0, 0));
+            }
+        }
+        for (int m = 0; m < M; ++m) outs[m][i] = hsum8_ps(accf[m]);
+    }
+}
+
+// Q8_0 AVX1
+template <int M>
+void rows_q80_m_avx1(const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    const size_t rowb = static_cast<size_t>(nsb) * 272u;
+    const vi ones16 = v_set1_16(1);
+    for (int i = 0; i < nrows; ++i) {
+        const uint8_t* rowp = base + static_cast<size_t>(r0 + i) * rowb;
+        __m256 accf[M];
+        for (int m = 0; m < M; ++m) accf[m] = _mm256_setzero_ps();
+        for (int s = 0; s < nsb; ++s) {
+            uint8_t any_nz = 0;
+            for (int m = 0; m < M; ++m) any_nz |= qx[m][s].nz32;
+            if (!any_nz) continue;
+            const uint8_t* sb = rowp + static_cast<size_t>(s) * 272u;
+            for (int ib = 0; ib < 8; ++ib) {
+                const uint8_t bit = static_cast<uint8_t>(1u << ib);
+                if (!(any_nz & bit)) continue;
+                const uint8_t* blk = sb + ib * 34;
+                const float dw = half_to_float(iq_u16(blk));
+                const vi wv = v_loadu((blk + 2));
+                const vi wa = v_abs8(wv);
+                for (int m = 0; m < M; ++m) {
+                    if (!(qx[m][s].nz32 & bit)) continue;
+                    const vi xv = v_load((qx[m][s].qs + ib * 32));
+                    const vi xs = v_sign8(xv, wv);
+                    const vi dp = v_madd16(v_maddubs(wa, xs), ones16);
+                    accf[m] = v_fmadd(_mm256_set1_ps(dw * qx[m][s].d), v_cvt_ps(dp), accf[m]);
+                }
+            }
+        }
+        for (int m = 0; m < M; ++m) outs[m][i] = hsum8_ps(accf[m]);
+    }
+}
+
+template <int M>
+void dispatch_iq_m_avx1(int code, const uint8_t* base, int nsb, int r0, int nrows, const Q8KBlk* const* qx, float* const* outs) {
+    switch (code) {
+        case DC_IQ1_S:   rows_iq1s_m_avx1<M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ1_M:   rows_iq1m_m_avx1<M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ2_XXS: rows_iq_std_m_avx1<DC_IQ2_XXS, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ2_XS:  rows_iq_std_m_avx1<DC_IQ2_XS, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ2_S:   rows_iq_std_m_avx1<DC_IQ2_S, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ3_XXS: rows_iq_std_m_avx1<DC_IQ3_XXS, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ3_S:   rows_iq_std_m_avx1<DC_IQ3_S, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_IQ4_XS:  rows_iq_std_m_avx1<DC_IQ4_XS, M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_Q4_K:    rows_q4k_m_avx1<M>(base, nsb, r0, nrows, qx, outs); break;
+        case DC_Q8_0:    rows_q80_m_avx1<M>(base, nsb, r0, nrows, qx, outs); break;
+        default: break;
+    }
+}
+
+}  // namespace
+
+void rows_dot_iq_avx1(int code, const uint8_t* base, int K, int r0, int nrows, const float* x, float* out) {
+    const int nsb = K >> 8;
+    if ((K & 255) != 0 || nsb <= 0 || nsb > 32) return;
+    alignas(64) Q8KBlk qx[32];
+    quantize_q8k_avx1(x, nsb, qx);
+    const Q8KBlk* qp[1] = {qx};
+    float* op[1] = {out};
+    dispatch_iq_m_avx1<1>(code, base, nsb, r0, nrows, qp, op);
+}
+
+void rows_dot_iq_m_avx1(int code, const uint8_t* base, int K, int r0, int nrows, const float* const* xs, int M, float* const* outs) {
+    const int nsb = K >> 8;
+    if ((K & 255) != 0 || nsb <= 0 || nsb > 32) return;
+    for (int m0 = 0; m0 < M; m0 += 4) {
+        const int mc = std::min(4, M - m0);
+        alignas(64) Q8KBlk qx[4][32];
+        const Q8KBlk* qp[4];
+        float* op[4];
+        for (int k = 0; k < mc; ++k) {
+            quantize_q8k_avx1(xs[m0 + k], nsb, qx[k]);
+            qp[k] = qx[k];
+            op[k] = outs[m0 + k];
+        }
+        switch (mc) {
+            case 1: dispatch_iq_m_avx1<1>(code, base, nsb, r0, nrows, qp, op); break;
+            case 2: dispatch_iq_m_avx1<2>(code, base, nsb, r0, nrows, qp, op); break;
+            case 3: dispatch_iq_m_avx1<3>(code, base, nsb, r0, nrows, qp, op); break;
+            default: dispatch_iq_m_avx1<4>(code, base, nsb, r0, nrows, qp, op); break;
+        }
+    }
+}
+
+}  // namespace ncx::cpux
+'@
+
+function Add-NemoAvx1Kernel([string]$Dir) {
+    # returns $true when the sources hold the kernel; changes nothing if any expected line is missing
+    $src = Join-Path $Dir 'engine\src\nemochonk'
+    $new = Join-Path $src 'ncx\ncx_cpu_expert_iq_avx1.cpp'
+    $implFile = Join-Path $src 'ncx\ncx_cpu_expert_impl.hpp'
+    $incFile = Join-Path $src 'ncx\ncx_cpu_expert_avx1.inc'
+    $cmlFile = Join-Path $src 'CMakeLists.txt'
+    foreach ($f in @($implFile, $incFile, $cmlFile, (Join-Path $src 'ncx\ncx_cpu_expert_iq_avx2.cpp'))) {
+        if (-not (Test-Path -LiteralPath $f)) { return $false }
+    }
+    $impl = [IO.File]::ReadAllText($implFile).Replace("`r`n", "`n")
+    $inc = [IO.File]::ReadAllText($incFile).Replace("`r`n", "`n")
+    $cml = [IO.File]::ReadAllText($cmlFile).Replace("`r`n", "`n")
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    if (-not $cml.Contains('ncx_cpu_expert_iq_avx1.cpp')) {
+        if ($inc.Contains('rows_dot_iq_avx1') -or $impl.Contains('rows_dot_iq_avx1')) { return $false } # upstream has its own
+        $aImpl = 'void rows_dot_iq_avx2(int code,'
+        $aOne = '    if (code == DC_MX && (K & 63) == 0) {'
+        $aMany = '    const bool ok = (code == DC_MX'
+        $aCml = 'add_library(ncx_cpuexp STATIC ${_ncx_cpuexp_srcs})'
+        foreach ($pair in @(@($impl, $aImpl), @($inc, $aOne), @($inc, $aMany), @($cml, $aCml))) {
+            if ([regex]::Matches($pair[0], [regex]::Escape($pair[1])).Count -ne 1) { return $false }
+        }
+        $decl = @(
+            'void rows_dot_iq_avx1(int code, const uint8_t* base, int K, int r0, int nrows, const float* x, float* out);'
+            'void rows_dot_iq_m_avx1(int code, const uint8_t* base, int K, int r0, int nrows, const float* const* xs, int M, float* const* outs);'
+        ) -join "`n"
+        $impl = $impl.Replace($aImpl, $decl + "`n" + $aImpl)
+        $one = @(
+            '    if (code >= DC_IQ1_S && code <= DC_Q8_0 && (K & 255) == 0 && K <= 32 * 256) {'
+            '        rows_dot_iq_avx1(code, base, K, r0, nrows, x, out);'
+            '        return;'
+            '    }'
+        ) -join "`n"
+        $inc = $inc.Replace($aOne, $one + "`n" + $aOne)
+        $many = $one.Replace('rows_dot_iq_avx1(code, base, K, r0, nrows, x, out)', 'rows_dot_iq_m_avx1(code, base, K, r0, nrows, xs, M, outs)')
+        $inc = $inc.Replace($aMany, $many + "`n" + $aMany)
+        $add = @(
+            'target_sources(ncx_cpuexp PRIVATE ncx/ncx_cpu_expert_iq_avx1.cpp)'
+            'if(MSVC)'
+            '  set_source_files_properties(ncx/ncx_cpu_expert_iq_avx1.cpp PROPERTIES COMPILE_OPTIONS "/arch:AVX")'
+            'else()'
+            '  set_source_files_properties(ncx/ncx_cpu_expert_iq_avx1.cpp PROPERTIES COMPILE_OPTIONS "-mavx")'
+            'endif()'
+        ) -join "`n"
+        $cml = $cml.Replace($aCml, $aCml + "`n" + $add)
+        [IO.File]::WriteAllText($new, $NemoAvx1IqSource, $utf8)
+        [IO.File]::WriteAllText($implFile, $impl, $utf8)
+        [IO.File]::WriteAllText($incFile, $inc, $utf8)
+        [IO.File]::WriteAllText($cmlFile, $cml, $utf8)
+    } else {
+        [IO.File]::WriteAllText($new, $NemoAvx1IqSource, $utf8)
+    }
+    return $true
+}
+
+function Install-NemoChonk {
+    param(
+        [string]$RootDir, [string]$Python, [string]$VsPath, $Cuda, [int]$GpuArch, [string]$GpuName,
+        [double]$GpuMemGb, [double]$RamGb, [string]$NpxExe, [string]$UvxExe,
+        [string]$Release = ''   # -Update: the release the other engine is built from
+    )
+
+    Show-ScreenTitle '6' '7' 'STRATA SOURCES AND NEMOCHONK ENGINE'
+
+    if ($GpuArch -lt 61) { throw ('The ncx engine needs compute capability 6.1 or newer; this GPU is sm_{0}.' -f $GpuArch) }
+    $tag = $NemoStrataTag
+    if ($Release) { $tag = $Release }
+    elseif ($script:BoundParams.ContainsKey('StrataVersion') -and $StrataVersion -match '^v?\d+(\.\d+){2,3}$') { $tag = 'v' + $StrataVersion.TrimStart('v') }
+    if ($tag -ne $NemoStrataTag) { Write-Status warn 'Strata' ('{0}: the NemoChonk path was written against {1} only' -f $tag, $NemoStrataTag) }
+
+    $verLabel = $tag.TrimStart('v')
+    $cudaLabel = $Cuda.Version.ToString()
+    $dir = Join-Path $RootDir ('NemoChonk-{0}-avx-cuda-{1}' -f $verLabel, $cudaLabel)  # not Strata-*: -Update never removes it
+    $terminal = Join-Path $dir 'terminal'
+    $logDir = Join-Path $dir 'install-logs'
+    $dataDir = Join-Path $RootDir 'Strata-data'
+    $nemoDir = Join-Path $dataDir 'nemochonk'     # outside models\, so the Qwen4 scans never see it
+    $filesDir = Join-Path $dataDir 'files'
+    Write-Status pass 'Folder' $dir
+    $prev = $null
+    if ($Update) { # v2026.12.0005: -Update keeps context, port and tray switches (read before anything is written)
+        $prev = Get-NemoConfig $RootDir
+        if ($prev) {
+            $i = [Array]::IndexOf([object[]]@($prev.args), '--ctx')
+            if ($i -ge 0 -and -not $script:BoundParams.ContainsKey('Context')) { $Context = [int]@($prev.args)[$i + 1] }
+            if ($prev.PSObject.Properties['port'] -and -not $script:BoundParams.ContainsKey('Port')) { $Port = [int]$prev.port }
+        }
+    }
+
+    $script:InstallStage = 'NemoChonk sources'
+    $srcCml = Join-Path $dir 'engine\src\nemochonk\CMakeLists.txt'
+    if (-not (Test-Path -LiteralPath $srcCml)) {
+        if (Test-Path -LiteralPath $dir) { throw "$dir exists but holds no NemoChonk sources. Move or delete it and run the script again." }
+        Write-Status info 'Download' ('Cloning Strata {0} ...' -f $tag)
+        Invoke-Streaming -CommandLine ('git -c advice.detachedHead=false clone --depth 1 --branch "{0}" "{1}" "{2}"' -f $tag, $StrataRepo, $dir) -LogFile (Join-Path $env:TEMP 'strata-avx-clone.log') -OnLine { param($line) }
+        if ($script:LastExit -ne 0 -or -not (Test-Path -LiteralPath $srcCml)) { throw ('git clone of Strata {0} failed; log: {1}' -f $tag, (Join-Path $env:TEMP 'strata-avx-clone.log')) }
+    }
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $script:StepLogDir = $logDir
+    Write-Status pass 'Sources' ('Strata {0}' -f $tag)
+
+    $avx1Iq = if (Add-NemoAvx1Kernel $dir) { '1' } else { '0' } # v2026.12.0006
+    if ($avx1Iq -eq '1') { Write-Status pass 'Kernel' 'AVX1 CPU experts for GGUF IQ codes added' }
+    else { Write-Status warn 'Kernel' ('Strata {0} differs from the expected sources: built without the AVX1 IQ kernel' -f $tag) }
+
+    # ---- engine: standalone build of target ncx, shipped by upstream as strata-nemochonk
+    $script:InstallStage = 'NemoChonk engine'
+    $buildDir = Join-Path $dir 'build-nemochonk'
+    $exe = Join-Path $buildDir 'strata-nemochonk.exe'
+    $infoFile = Join-Path $dir 'nemochonk-build.json'
+    $env:CUDA_PATH = $Cuda.Path
+    $env:Path = (Join-Path $Cuda.Path 'bin') + ';' + (Join-Path $Cuda.Path 'bin\x64') + ';' + $env:Path
+    $current = $false
+    if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $infoFile) -and -not $Rebuild) {
+        try {
+            $info = Get-Content -LiteralPath $infoFile -Raw | ConvertFrom-Json
+            $current = ($info.tag -eq $tag -and $info.cuda -eq $cudaLabel -and [int]$info.arch -eq $GpuArch -and [string]$info.avx1iq -eq $avx1Iq)
+        } catch { }
+    }
+    if ($current) {
+        Write-Status pass 'Engine' 'Already built (use -Rebuild to compile again)'
+    } else {
+        if (Test-Path -LiteralPath $buildDir) { Remove-Item -LiteralPath $buildDir -Recurse -Force }
+        $vcvars = Join-Path $VsPath 'VC\Auxiliary\Build\vcvars64.bat'
+        $jobs = $Jobs
+        if ($jobs -le 0) { $jobs = [math]::Max(2, [math]::Min(12, [Environment]::ProcessorCount)) }
+        $cudaF = $Cuda.Path.Replace('\', '/')
+        Write-Status info 'Compile' ('Configuring ncx (sm_{0}, CUDA {1}) ...' -f $GpuArch, $cudaLabel)
+        # CUDA 13.5: CCCL stops with C1189 under the traditional MSVC preprocessor; CUDAFLAGS keeps CMake's default CUDA flags
+        # no global /arch:AVX2 in this project: AVX2 / AVX-512 files are separate and chosen at run time, AVX1 kernels are inside the baseline file
+        $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && set "CUDAFLAGS=-Xcompiler=/Zc:preprocessor" && cmake -S engine\src\nemochonk -B build-nemochonk -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES={2} "-DCMAKE_CUDA_COMPILER={3}/bin/nvcc.exe" "-DCUDAToolkit_ROOT={3}"' -f $vcvars, $dir, $GpuArch, $cudaF)
+        [void](Invoke-Tool -What 'configure' -CommandLine $cfgCmd -LogFile (Join-Path $logDir 'cmake-configure.log'))
+        Write-Status pass 'Configure' 'Done'
+        Write-Status info 'Compile' ('Building with {0} parallel jobs' -f $jobs)
+        $buildCmd = ('call "{0}" >nul && cd /d "{1}" && cmake --build build-nemochonk --target ncx -j {2}' -f $vcvars, $dir, $jobs)
+        $span = Invoke-Tool -What 'compile' -CommandLine $buildCmd -LogFile (Join-Path $logDir 'cmake-build.log')
+        $built = Join-Path $buildDir 'ncx.exe'
+        if (-not (Test-Path -LiteralPath $built)) { throw 'ncx.exe was not produced. See install-logs\cmake-build.log.' }
+        Copy-Item -LiteralPath $built -Destination $exe -Force   # Strata recognises the engine by this name
+        [ordered]@{ tag = $tag; cuda = $cudaLabel; arch = $GpuArch; avx1iq = $avx1Iq; built = (Get-Date).ToString('s') } | ConvertTo-Json | Set-Content -LiteralPath $infoFile -Encoding ASCII
+        Write-Status pass 'Compile' ('Done in {0:N0} min {1:N0} s' -f [math]::Floor($span.TotalMinutes), $span.Seconds)
+    }
+    $engineVersion = [string](@(& $exe --version) | Select-Object -First 1)
+    if ($engineVersion -notmatch '^strata-nemochonk ') { throw ('The built engine does not answer --version (got: "{0}", exit code {1}).' -f $engineVersion, $LASTEXITCODE) }
+    Write-Status pass 'Engine' $engineVersion
+
+    # ---- python environment
+    $script:InstallStage = 'NemoChonk packages'
+    $venvPy = Join-Path $terminal '.venv\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $venvPy)) {
+        & $Python -m venv (Join-Path $terminal '.venv')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
+    }
+    [void](Invoke-Tool -What 'requirements' -CommandLine ('"{0}" -m pip install --disable-pip-version-check -r "{1}"' -f $venvPy, (Join-Path $terminal 'requirements.txt')) -LogFile (Join-Path $logDir 'pip-requirements.log'))
+    Write-Status pass 'Packages' 'Strata requirements installed'
+    Wait-Screen
+
+    # =========================================================
+    Show-ScreenTitle '7' '7' 'NEMOCHONK MODEL, CONFIG AND LAUNCHER'
+    # =========================================================
+    $script:InstallStage = 'NemoChonk model'
+    $script:InstallModelId = 'nemochonk'
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $helper = Join-Path $logDir 'nemochonk_helper.py'
+    $specPath = Join-Path $logDir 'nemochonk-spec.json'
+    [IO.File]::WriteAllText($helper, $NemoHelperSource, $utf8)
+    $script:NemoResult = $null
+    [IO.File]::WriteAllText($specPath, (@{ terminal = $terminal; build = $NemoBuild } | ConvertTo-Json), $utf8)
+    $rowsJson = (& $venvPy $helper $specPath files) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or -not $rowsJson) { throw 'Could not read the NemoChonk file list from the Strata sources.' }
+    $rows = ConvertFrom-Json $rowsJson
+
+    New-Item -ItemType Directory -Force -Path $nemoDir | Out-Null
+    $missing = 0.0
+    foreach ($r in $rows) {
+        $dest = Join-Path $nemoDir $r.Path.Replace('/', '\')
+        if (-not (Test-Path -LiteralPath $dest)) {
+            # a copy the user already put into models\_other is hard-linked instead of downloaded again
+            $other = Get-ChildItem -LiteralPath (Join-Path $dataDir 'models\_other') -Recurse -File -Filter $r.Name -ErrorAction SilentlyContinue |
+                Where-Object { $_.Length -eq $r.Size } | Select-Object -First 1
+            if ($other) { Link-File -Source $other.FullName -Dest $dest } else { $missing += [double]$r.Size }
+        }
+    }
+    $free = (Get-PSDrive -Name (Split-Path $nemoDir -Qualifier).TrimEnd(':')).Free
+    if ($missing -gt 0 -and $free -lt ($missing + 2GB) -and -not $Force) { throw ('Not enough free disk space for NemoChonk: {0} to download, {1} free.' -f (Format-Size $missing), (Format-Size $free)) }
+    foreach ($r in $rows) { Get-RemoteFile -Entry $r -Dest (Join-Path $nemoDir $r.Path.Replace('/', '\')) }
+    $modelPath = Join-Path $nemoDir $rows[0].Name
+
+    New-Item -ItemType Directory -Force -Path $filesDir | Out-Null
+    $mcp = [ordered]@{}
+    if ($NpxExe) { $mcp['files'] = [ordered]@{ command = $NpxExe; args = @('-y', '@modelcontextprotocol/server-filesystem', $filesDir) } }
+    if ($UvxExe) { $mcp['web'] = [ordered]@{ command = $UvxExe; args = @('mcp-server-fetch') } }
+    $cfgPath = Join-Path $dir 'nemochonk.json'
+    $spec = [ordered]@{
+        terminal = $terminal; build = $NemoBuild; model = $modelPath; exe = $exe; config = $cfgPath
+        ctx = $Context; port = $Port; ram_gib = $RamGb; log = (Join-Path $dir 'nemochonk.log')
+        card = [ordered]@{ index = 0; name = $GpuName; vram_gb = $GpuMemGb; compute_cap = ('{0}.{1}' -f [math]::Floor($GpuArch / 10), ($GpuArch % 10)) }
+        lib_dirs = @((Join-Path $Cuda.Path 'bin\x64'), (Join-Path $Cuda.Path 'bin') | Where-Object { Test-Path -LiteralPath $_ })
+        mcp_servers = $mcp
+        vision = (Join-Path $nemoDir 'NemoChonk-Nano-95B-A7B-Vision.strata')
+        # without AVX2 the CPU picture reader of ncx runs as scalar code, so the card reads pictures when it has room
+        vision_device = $(if ($GpuMemGb -ge 11) { 'gpu' } else { 'cpu' })
+    }
+    [IO.File]::WriteAllText($specPath, ($spec | ConvertTo-Json -Depth 6), $utf8)
+    $planText = (& $venvPy $helper $specPath config) -join ' '
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $cfgPath)) { throw 'Could not write the NemoChonk run config.' }
+    $new = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($prev) {
+        Copy-NemoSwitches -From $prev -To $new
+        [IO.File]::WriteAllText($cfgPath, ($new | ConvertTo-Json -Depth 10), $utf8)
+    }
+    $imagesOn = [bool]$new.PSObject.Properties['nemochonk_vision']
+    $webOn = [bool]($new.PSObject.Properties['mcp_servers'] -and $new.mcp_servers.PSObject.Properties['web'])
+    $filesOn = [bool]($new.PSObject.Properties['mcp_servers'] -and $new.mcp_servers.PSObject.Properties['files'])
+    Write-Status pass 'Config' $cfgPath -Detail $planText
+
+    $launcherPath = Join-Path $dir 'launch.ps1'
+    [IO.File]::WriteAllText($launcherPath, $LauncherSource, $utf8)
+    Write-Status pass 'Launcher' $launcherPath
+    $title = $NemoTitle
+    $script:IconDir = Join-Path $dataDir 'icons'
+    $arguments = ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Config "{1}" -Title "{2}" -Version "{3}" -FilesDir "{4}" -Web "{5}" -Port {6}' -f $launcherPath, $cfgPath, $title, $ScriptVersion, $(if ($filesOn) { $filesDir } else { '' }), $(if ($webOn) { 'On' } else { 'Off' }), $Port)
+    if (-not $NoShortcuts) {
+        $lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) ('{0} AVX CUDA {1}.lnk' -f $title, $cudaLabel)
+        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkPath)
+        $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $lnk.Arguments = $arguments
+        $lnk.WorkingDirectory = $dir
+        $icon = Resolve-ModelIcon ([pscustomobject]@{ id = $NemoId; title = $title })
+        if ($icon) { $lnk.IconLocation = ($icon + ',0') }
+        $lnk.Save()
+        # v2026.12.0006: the title got parentheses; the shortcut under the old name is removed
+        Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) ('NemoChonk 95B IQ2_XXS AVX CUDA {0}.lnk' -f $cudaLabel)) -Force -ErrorAction SilentlyContinue
+        Write-Status pass 'Shortcut' $lnkPath
+    }
+    Write-Host ''
+    Write-Host '  NemoChonk is installed (experimental).' -ForegroundColor Green
+    Write-Host ('  Start: powershell ' + $arguments) -ForegroundColor Gray
+    Write-Host ('  Engine log: ' + (Join-Path $dir 'nemochonk.log') + '  (look for "[ncx] CPU experts: ... (avx1)")') -ForegroundColor Gray
+    $script:NemoResult = @{
+        ModelName = [string]$new.model_name
+        Config = $cfgPath; Launcher = $launcherPath; BuildDir = $dir; Python = $venvPy; Port = $Port
+        FilesDir = $(if ($filesOn) { $filesDir } else { '' }); Web = $webOn; Images = $imagesOn; Engine = $engineVersion; Tag = $tag
+        Link = ('{0} AVX CUDA {1}' -f $title, $cudaLabel)
+    }
+}
+
+function Resolve-StrataTag {
+    # v2026.12.0004: the release follows the choice of screen 4/7 (latest, latest with high performance, or a pinned version)
+    $tags = @()
+    foreach ($l in (& git ls-remote --tags --refs $StrataRepo)) {
+        if ($l -match 'refs/tags/v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
+    }
+    $tagNote = 'latest release'
+    if ($script:StrataMode -eq 'custom') {
+        $tag = 'v' + $script:StrataPin.TrimStart('v')
+        $tagNote = 'pinned version'
+        if ($tags.Count -gt 0 -and @($tags | Where-Object { $_.Tag -eq $tag }).Count -eq 0) {
+            throw ('Strata {0} was not found among the release tags of {1}. Newest tags: {2}' -f $tag, $StrataRepo, ((@($tags | Sort-Object Ver -Descending | Select-Object -First 8 | ForEach-Object { $_.Tag })) -join ', '))
+        }
+    } else {
+        if ($tags.Count -eq 0) { throw 'Could not read the Strata release tags from GitHub.' }
+        $tag = ($tags | Sort-Object Ver | Select-Object -Last 1).Tag
+        if ($script:StrataMode -eq 'performance') {
+            $perfTag = ''
+            if ($script:StrataPerfPick) { $perfTag = 'v' + $script:StrataPerfPick }
+            if ($perfTag -and @($tags | Where-Object { $_.Tag -eq $perfTag }).Count -gt 0) {
+                $tag = $perfTag
+                $tagNote = 'latest version ensuring high performance'
+            } else {
+                Write-Status warn 'Strata' 'No usable version with a measured result in strata-performance.md (or its tag is missing): the latest release is used'
+            }
+        }
+    }
+    return @{ Tag = $tag; Note = $tagNote; Tags = $tags }
+}
+
 function Start-Installer {
     Show-ScreenTitle '1' '7' 'INITIALIZATION AND SECURITY CHECKS'
 
@@ -4490,6 +5518,13 @@ function Start-Installer {
 
     if (-not $filesAsked) { Wait-Screen } # the question itself is the pause
 
+    # v2026.12.0005: -Model nemochonk skips the Qwen4 model database and Strata version screens
+    $nemo = (-not $Update -and $Model -match '^\s*(?i:nemochonk)\s*$')
+    if ($nemo -and $script:GpuBackend -ne 'cuda') { throw '-Model nemochonk is implemented for NVIDIA (CUDA) only.' }
+
+    $nemoSel = @(); $nemoOnly = $nemo; $wanted = @(); $dbNoMap = @{}; $dbSiteMap = @{}
+
+  if (-not $nemo) {
     # =========================================================
     Show-ScreenTitle '3' '7' 'MODEL DATABASE AND SELECTION'
     # =========================================================
@@ -4498,6 +5533,13 @@ function Start-Installer {
         # v2026.12.0002 (R5): update also re-processes the model folders found in models\_other
         $installedM = @(Get-InstalledModels $rootFull)                 # v2026.12.0002: R5
         $otherM = @(Get-OtherModels -RootDir $rootFull)                # v2026.12.0002: R5
+        if (Test-ModelInstalled -RootDir $rootFull -Id $NemoId) { # v2026.12.0005: NemoChonk has no trunk view, it is listed here
+            $nemoPort = 0; $nemoTag0 = ''
+            $prev = Get-NemoConfig $rootFull
+            if ($prev -and $prev.PSObject.Properties['port']) { $nemoPort = [int]$prev.port }
+            try { $nemoTag0 = [string](@((Get-Content -LiteralPath (Join-Path $rootFull 'Strata-data\tray\tray.json') -Raw -Encoding UTF8 | ConvertFrom-Json).models) | Where-Object { $_.id -eq $NemoId } | Select-Object -First 1).tag } catch { }
+            $installedM += [pscustomobject]@{ No = 0; Title = $NemoTitle; Id = $NemoId; Tag = $nemoTag0; Port = $nemoPort; Size = '0 GB'; Local = $true }
+        }
         $wanted = @($installedM + $otherM | Sort-Object Id -Unique)    # v2026.12.0002: R5 (Get-OtherModels skips installed folders, so no duplicates)
         if ($wanted.Count -eq 0) { throw "Update: no installed models were found under $rootFull\Strata-data\models." }
         # v2026.12.0002: the database date for the tray menu, from the downloaded list or the update check
@@ -4610,11 +5652,24 @@ function Start-Installer {
     # the 5 s pause keeps the summary (e.g. the [R] reinstall list) readable; -Yes and -Update have no prompt to read
     if ($script:Reinstall -or $Yes -or $Update) { Wait-Screen }
 
+    # v2026.12.0005: NemoChonk has its own engine; it is taken out of the Qwen4 list here
+    $nemoSel = @($wanted | Where-Object { $_.Id -match '^(?i)nemochonk' })
+    if ($nemoSel.Count -gt 0) {
+        $wanted = @($wanted | Where-Object { $_.Id -notmatch '^(?i)nemochonk' })
+        if ($script:GpuBackend -ne 'cuda') {
+            Write-Status warn 'NemoChonk' 'NVIDIA (CUDA) only - skipped on this PC'
+            $nemoSel = @()
+            if ($wanted.Count -eq 0) { throw 'NemoChonk is implemented for NVIDIA (CUDA) only.' }
+        }
+    }
+    $nemoOnly = ($nemoSel.Count -gt 0 -and $wanted.Count -eq 0)
+
     # =========================================================
     Show-ScreenTitle '4' '7' 'STRATA VERSION AND CONTEXT WINDOW'
     # =========================================================
 
-    Select-StrataVersion -RootDir $rootFull -GpuBackend $script:GpuBackend # v2026.12.0004
+    if ($nemoOnly -and -not $Update) { Write-Status pass 'Strata' ('{0} (NemoChonk)' -f $NemoStrataTag) }
+    else { Select-StrataVersion -RootDir $rootFull -GpuBackend $script:GpuBackend } # v2026.12.0004
     Write-Host ''
 
     # -Context on the command line, or the answer to the question below, applies to ALL installed models
@@ -4648,6 +5703,8 @@ function Start-Installer {
     Write-Host ''
     if ($script:SkipModels) {
         Write-Wrapped ('Plan: build Strata for AVX + {0}, without models (add them later by running the installer again).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' })) 2 'White'
+    } elseif ($nemoOnly) {
+        Write-Wrapped 'Plan: compile the NemoChonk engine for this PC and set up NemoChonk.' 2 'White'
     } else {
         Write-Wrapped ('Plan: build Strata for AVX + {0}, then set up: {1} model(s).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' }), @($wanted).Count) 2 'White'
     }
@@ -4659,6 +5716,8 @@ function Start-Installer {
     }
 
     if ($Yes -or $Update) { Wait-Screen }
+
+  } # end of: if (-not $nemo)
 
     # =========================================================
     Show-ScreenTitle '5' '7' 'TOOLS (MISSING ONES ARE INSTALLED)'
@@ -4751,36 +5810,61 @@ function Start-Installer {
 
     Wait-Screen
 
+    if ($nemoOnly) {
+        $nemoRelease = ''
+        if ($Update) {
+            $nemoRelease = (Resolve-StrataTag).Tag
+            Save-InstallerSettings -RootDir $rootFull -Mode $script:StrataMode -Version $script:StrataPin
+            if ([version]$nemoRelease.TrimStart('v') -lt [version]$NemoStrataTag.TrimStart('v')) {
+                throw ('Strata {0} cannot run NemoChonk ({1} or newer is needed); the installed NemoChonk is left as it is.' -f $nemoRelease, $NemoStrataTag)
+            }
+        }
+        Install-NemoChonk -RootDir $rootFull -Python $python -VsPath $vs -Cuda $cuda -GpuArch $gpuArch -GpuName $gpuName -GpuMemGb $gpuMemGb -RamGb $ramGb -NpxExe $npxExe -UvxExe $uvxExe -Release $nemoRelease
+        $tr = $null
+        if ($makeFilesLnk -and -not $NoShortcuts) { # v2026.12.0005: the shared files shortcut asked for on screen 2/7
+            try {
+                $lnkF = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Strata AVX Files.lnk'))
+                $lnkF.TargetPath = Join-Path $rootFull 'Strata-data\files'
+                $lnkF.Save()
+            } catch { Write-Status warn 'Shortcut' ('Strata AVX Files: ' + $_.Exception.Message) }
+        }
+        if (-not $NoTray) {
+            $dataDir = Join-Path $rootFull 'Strata-data'
+            $script:IconDir = Join-Path $dataDir 'icons'
+            $bench = Install-BenchmarkScript (Join-Path $dataDir 'files')
+            if (-not $dbDate) {
+                $dbRaw3 = Get-RemoteText -Url $modelDbUrl
+                if ($dbRaw3 -and $dbRaw3 -match 'Latest Update\s*=\s*(\d{4}-\d{2}-\d{2})') { $dbDate = $Matches[1] }
+            }
+            $menuTag = ''
+            if ($nemoSel.Count -gt 0 -and $dbNoMap.ContainsKey($NemoId)) { $menuTag = [string]$dbNoMap[$NemoId] }
+            else { try { $hit = @(Get-ModelDatabase -Url $modelDbUrl) | Where-Object { $_.Id -eq $NemoId } | Select-Object -First 1; if ($hit) { $menuTag = [string]$hit.No } } catch { } }
+            $trayDir = Join-Path $dataDir 'tray'
+            # an existing menu keeps its Strata and engine versions (they describe the Qwen4 build)
+            $fresh = -not (Test-Path -LiteralPath (Join-Path $trayDir 'tray.json'))
+            try {
+                $tr = Install-StrataTray -TrayDir $trayDir -IconPath (Get-IconFile 'strata') -Entries @(New-NemoTrayEntry $menuTag $bench.Path) `
+                    -StrataTag $(if ($fresh -or $Update) { $script:NemoResult.Tag } else { '' }) -EngineVersion $(if ($fresh -or $Update) { [regex]::Match([string]$script:NemoResult.Engine, '\d+(?:\.\d+)+').Value } else { '' }) `
+                    -HfIcon (Get-IconFile 'hugging-face') -DbNoMap @{} -NewBuildDir '' -BenchVersion $bench.Version
+                if ($tr.Started) { Write-Status pass 'Tray' 'Notification-area menu started' }
+                else { Write-Status warn 'Tray' 'The menu did not start; open "Strata AVX Tray" from the Start menu' }
+            } catch { Write-Status warn 'Tray' ('Not set up: {0}' -f $_.Exception.Message) }
+        }
+        if ($Update -and -not $Auto -and ($NoTray -or $tr)) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir '' -NemoDir $script:NemoResult.BuildDir }
+        if (-not $Auto) {
+            Write-Host "`n Press any key to continue..." -ForegroundColor Gray
+            $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
+        }
+        Show-FinalCredits
+        exit 0
+    }
+
     # =========================================================
     Show-ScreenTitle '6' '7' 'STRATA SOURCES, ENGINE AND ENVIRONMENT'
     # =========================================================
 
-    # v2026.12.0004: the release follows the choice of screen 4/7 (latest, latest with high performance, or a pinned version)
-    $tags = @()
-    foreach ($l in (& git ls-remote --tags --refs $StrataRepo)) {
-        if ($l -match 'refs/tags/v(\d+\.\d+\.\d+(?:\.\d+)?)$') { $tags += [pscustomobject]@{ Tag = "v$($Matches[1])"; Ver = [version]$Matches[1] } }
-    }
-    $tagNote = 'latest release'
-    if ($script:StrataMode -eq 'custom') {
-        $tag = 'v' + $script:StrataPin.TrimStart('v')
-        $tagNote = 'pinned version'
-        if ($tags.Count -gt 0 -and @($tags | Where-Object { $_.Tag -eq $tag }).Count -eq 0) {
-            throw ('Strata {0} was not found among the release tags of {1}. Newest tags: {2}' -f $tag, $StrataRepo, ((@($tags | Sort-Object Ver -Descending | Select-Object -First 8 | ForEach-Object { $_.Tag })) -join ', '))
-        }
-    } else {
-        if ($tags.Count -eq 0) { throw 'Could not read the Strata release tags from GitHub.' }
-        $tag = ($tags | Sort-Object Ver | Select-Object -Last 1).Tag
-        if ($script:StrataMode -eq 'performance') {
-            $perfTag = ''
-            if ($script:StrataPerfPick) { $perfTag = 'v' + $script:StrataPerfPick }
-            if ($perfTag -and @($tags | Where-Object { $_.Tag -eq $perfTag }).Count -gt 0) {
-                $tag = $perfTag
-                $tagNote = 'latest version ensuring high performance'
-            } else {
-                Write-Status warn 'Strata' 'No usable version with a measured result in strata-performance.md (or its tag is missing): the latest release is used'
-            }
-        }
-    }
+    $release = Resolve-StrataTag
+    $tags = @($release.Tags); $tag = $release.Tag; $tagNote = $release.Note
     Save-InstallerSettings -RootDir $rootFull -Mode $script:StrataMode -Version $script:StrataPin
     $verLabel = $tag.TrimStart('v')
     $buildSuffix = $(if ($script:GpuBackend -eq 'hip') { 'hip-' + $script:HipArch } else { 'cuda-' + $cudaLabel }) # v2026.12.0003
@@ -5277,34 +6361,21 @@ function Start-Installer {
     [IO.File]::WriteAllText($launcherPath, $LauncherSource, (New-Object System.Text.UTF8Encoding($false)))
     Write-Status pass 'Launcher' $launcherPath
 
-    $desktop = [Environment]::GetFolderPath('Desktop')
-    $iconDir = Join-Path $dataDir 'icons'
-    New-Item -ItemType Directory -Force -Path $iconDir | Out-Null
-    $iconBase = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/assets/'
-    $iconAliases = @{ hy = 'tencent'; hunyuan = 'tencent'; inkling = 'thinkingmachines' }
-    function Get-IconFile([string]$Name) {
-        $target = Join-Path $iconDir ($Name + '.ico')
-        if (Test-Path -LiteralPath $target) { return $target }
+    $script:NemoResult = $null
+    if ($nemoSel.Count -gt 0) { # v2026.12.0005: NemoChonk chosen together with Qwen4 models
         try {
-            Invoke-WebRequest -Uri ($iconBase + $Name + '.ico') -OutFile $target -UseBasicParsing -TimeoutSec 20 -ErrorAction Stop
-            if ((Get-Item -LiteralPath $target).Length -lt 100) { Remove-Item -LiteralPath $target -Force; return $null }
-            return $target
-        } catch { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue; return $null }
-    }
-    # icon: assets/<vendor>.ico from the repository (first letters of the model id / title),
-    # else hugging-face.ico (strata.ico is reserved for the tray and its shortcuts)
-    function Resolve-ModelIcon($Def) {
-        $icon = $null
-        foreach ($src in @($Def.Id, $Def.Title)) {
-            $key = ([regex]::Match(([string]$src).ToLower(), '^[a-z]+')).Value
-            if (-not $key) { continue }
-            if ($iconAliases.ContainsKey($key)) { $key = $iconAliases[$key] }
-            $icon = Get-IconFile $key
-            if ($icon) { break }
+            $nemoRelease = $(if ($Update) { $tag } else { '' })
+            if ($nemoRelease -and [version]$nemoRelease.TrimStart('v') -lt [version]$NemoStrataTag.TrimStart('v')) {
+                Write-Status warn 'NemoChonk' ('Strata {0} cannot run it ({1} or newer is needed): the installed NemoChonk is left as it is' -f $nemoRelease, $NemoStrataTag)
+            } else {
+                Install-NemoChonk -RootDir $rootFull -Python $python -VsPath $vs -Cuda $cuda -GpuArch $gpuArch -GpuName $gpuName -GpuMemGb $gpuMemGb -RamGb $ramGb -NpxExe $npxExe -UvxExe $uvxExe -Release $nemoRelease
+            }
         }
-        if (-not $icon) { $icon = Get-IconFile 'hugging-face' }
-        return $icon
+        catch { Write-Status warn 'NemoChonk' ('Not installed: {0}' -f $_.Exception.Message); $script:NemoResult = $null }
     }
+
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    $script:IconDir = Join-Path $dataDir 'icons'
     foreach ($s in $summary) {
         $linkName = $(if ($isHip) { '{0} AVX HIP {1}' -f $s.Def.Title, $script:HipArch } else { '{0} AVX CUDA {1}' -f $s.Def.Title, $cudaLabel })
         $s | Add-Member -NotePropertyName Bat -NotePropertyValue $linkName -Force
@@ -5336,22 +6407,9 @@ function Start-Installer {
     }
 
     # ---- benchmark script and the notification-area (tray) menu
-    $benchPath = Join-Path $filesDir 'strata_benchmark.py'
-    $benchContent = Get-RemoteText -Url $benchmarkUrl
-    if ($benchContent) {
-        [IO.File]::WriteAllText($benchPath, ($benchContent -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
-        Write-Status pass 'Benchmark' ('{0} (from the repository, editable there)' -f $benchPath)
-    } else {
-        [IO.File]::WriteAllText($benchPath, ($BenchmarkSource -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
-        Write-Status warn 'Benchmark' ('Repository copy unavailable ({0}): using the built-in copy' -f $script:LastDownloadError)
-    }
-    # v2026.12.0002: the benchmark version for the tray label, read from the script that was just written
-    $benchVersion = ''
-    try {
-        $benchText = if ($benchContent) { $benchContent } else { $BenchmarkSource }
-        $bvm = [regex]::Match([string]$benchText, '(?m)^BENCH_VERSION\s*=\s*"([^"]+)"')
-        if ($bvm.Success) { $benchVersion = $bvm.Groups[1].Value }
-    } catch { }
+    $bench = Install-BenchmarkScript $filesDir
+    $benchPath = $bench.Path
+    $benchVersion = $bench.Version
     $trayNote = ''
     $trayResult = $null
     if (-not $NoTray) {
@@ -5395,6 +6453,11 @@ function Start-Installer {
                 site = $siteUrl # v2026.12.0002: the model's Hugging Face page for the tray [MODEL] click
             }
         }
+        if ($script:NemoResult) {
+            $nemoTag = ''
+            if ($dbNoMap.ContainsKey($NemoId)) { $nemoTag = [string]$dbNoMap[$NemoId] }
+            $entries += New-NemoTrayEntry $nemoTag $benchPath
+        }
         try {
             $engineNum = [regex]::Match([string]$engineVersion, '\d+(?:\.\d+)+').Value
             $trayResult = Install-StrataTray -TrayDir (Join-Path $dataDir 'tray') -IconPath (Get-IconFile 'strata') -Entries $entries -StrataTag $tag -EngineVersion $engineNum -HfIcon (Get-IconFile 'hugging-face') -DbNoMap $dbNoMap -NewBuildDir $dir -BenchVersion $benchVersion # v2026.12.0002: kept entries follow the new build folder; v2026.12.0002: benchmark version
@@ -5429,6 +6492,7 @@ function Start-Installer {
     Write-Host ('    Engine          ' + $engineVersion + '  (' + $(if ($isHip) { 'HIP ' + $script:HipArch } else { 'CUDA ' + $cudaLabel + ', sm_' + $gpuArch }) + ', AVX)') -ForegroundColor White
     Write-Host ('    Strata          ' + $tag + '  (' + $tagNote + ')') -ForegroundColor White
     foreach ($s in $summary) { Write-Host ('    Start (Desktop) ' + $s.Bat) -ForegroundColor Cyan }
+    if ($script:NemoResult) { Write-Host ('    Start (Desktop) ' + $script:NemoResult.Link) -ForegroundColor Cyan }
     if ($trayNote) { Write-Host ('    Tray menu       ' + $trayNote) -ForegroundColor Cyan }
     Write-Host ''
     Write-Host ('    Installer time  {0:N0} min {1:N0} s' -f [math]::Floor($total.TotalMinutes), $total.Seconds) -ForegroundColor DarkGray
@@ -5438,7 +6502,7 @@ function Start-Installer {
     Show-FinalSummary
     if ($Update -and -not $Auto) {
         # keep the old build while the tray menu may still point to it
-        if ($NoTray -or $trayResult) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir $dir }
+        if ($NoTray -or $trayResult) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir $dir -NemoDir $(if ($script:NemoResult) { $script:NemoResult.BuildDir } else { '' }) }
         else { Write-Status warn 'Cleanup' 'The tray menu was not updated: the previous build folder is kept' }
     }
     Write-Host "`n Installation process completed. Any issues report at:" -ForegroundColor Cyan
