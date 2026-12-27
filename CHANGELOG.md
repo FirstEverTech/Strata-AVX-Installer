@@ -2,7 +2,7 @@
 
 All notable changes of the Strata AVX Installer. Versions are `year.month.build`.
 
-## [2026.12.0006] - 2026-12-26
+## [2026.12.0006] - 2026-12-27
 
 ### Added
 - **AVX1 CPU expert kernel for NemoChonk** (`ncx_cpu_expert_iq_avx1.cpp`, embedded in the installer): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K and Q8_0. Before, these formats ran through the scalar loop on CPUs without AVX2. Reference PC, Strata 0.2.44, benchmark 1.4.1: decode 8k 3.9 → 27.9 t/s, decode 1k 4.0 → 30.9 t/s. Details: `docs/NEMOCHONK_AVX1_KERNEL_EN.md` / `_PL.md`.
@@ -13,7 +13,7 @@ All notable changes of the Strata AVX Installer. Versions are `year.month.build`
 - Model title `NemoChonk 95B (IQ2_XXS)` (tray, desktop shortcut); the shortcut with the old name is removed.
 - The closing message of the NemoChonk installation no longer says that the IQ experts run as scalar code.
 
-## [2026.12.0005] - 2026-12-25
+## [2026.12.0005] - 2026-12-26
 
 ### Added
 - **Experimental NemoChonk path** (`-Model nemochonk`, NVIDIA only, compute capability 6.1+): builds the `ncx` engine of Strata (v0.2.42 on a new installation) in `NemoChonk-<version>-avx-cuda-<cuda>` and installs `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS` with the tokenizer and the Vision pack in `Strata-data\nemochonk`.
