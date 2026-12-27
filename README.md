@@ -220,7 +220,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 <a id="latest-version"></a>
 ### 2.1 Latest Version
 
-**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 26 Dec 2026
+**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 27 Dec 2026
 
 ### 🆕 **Highlights**
 - **AVX1 CPU expert kernel for NemoChonk** — GGUF IQ quants (IQ1–IQ4, Q4_K, Q8_0) on the `ncx` engine had no AVX1 kernel and ran through the scalar loop. On the reference PC (Xeon E5-1680 v2 + RTX 4070 Ti 12 GB) decode 8k went from **3.9 to 27.9 t/s** (benchmark 1.4.1, mode quick, one run each). Write-up: [EN](docs/NEMOCHONK_AVX1_KERNEL_EN.md) · [PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md).
