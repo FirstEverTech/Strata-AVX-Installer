@@ -237,7 +237,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 <a id="previous-releases"></a>
 ### 2.2 Previous Releases
 
-**v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005) · 25 Dec 2026
+**v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005) · 26 Dec 2026
 
 ### 🆕 **Highlights**
 - **NemoChonk 95B (experimental, NVIDIA only)** — `-Model nemochonk` compiles the separate `ncx` engine of Strata (v0.2.42 on a new installation) and installs `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS` (26.2 GB) with picture input, a tray entry and a desktop shortcut.
