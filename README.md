@@ -20,7 +20,7 @@
 <a id="top"></a>
 # 🚀 **Strata AVX Installer**
 
-[![Version](https://img.shields.io/badge/Version-2026.12.0006-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA%20%7C%20AMD%20ROCm-76B900?style=flat-square)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
+[![Version](https://img.shields.io/badge/Version-2026.12.0007-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-NVIDIA%20CUDA%20%7C%20AMD%20ROCm-76B900?style=flat-square)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
 [![CPU](https://img.shields.io/badge/CPU-AVX-orange?style=flat-square)](#system-requirements)[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-Pending-008631?style=flat-square)](https://www.virustotal.com/)<!-- TODO: Replace with exact VirusTotal scan URL/badge once SFX EXE is uploaded -->[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
 <a href="https://github.com/FirstEverTech">
@@ -220,7 +220,25 @@ If this project helped you, please click the "Star" button at the top of this pa
 <a id="latest-version"></a>
 ### 2.1 Latest Version
 
-**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 27 Dec 2026
+**v2026.12.0007** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0007) · 28 Dec 2026
+
+### 🆕 **Highlights**
+- **Muse Glimmer 1.5 30B (experimental, NVIDIA only)** — `-Model glimmer` compiles the `strata-glimmer` engine of Strata v0.2.44 and installs the ISTA-DASLab GSQ-RCO `IQ3_XXS` GGUF with picture input, a tray entry and a desktop shortcut (14.7 GB).
+- **Settings for 12 GB cards** — KV cache `q4_1` and the picture reader on the CPU, as chosen by the Strata planner; no drafter.
+- **New name** — NemoChonk is shown as `Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS)`.
+
+### ✨ **Changes**
+- `-Update` rebuilds the Glimmer engine together with the others.
+- Muse Glimmer gets the Meta icon.
+
+---
+
+[↑ Back to top](#top)
+
+<a id="previous-releases"></a>
+### 2.2 Previous Releases
+
+**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 26 Dec 2026
 
 ### 🆕 **Highlights**
 - **AVX1 CPU expert kernel for NemoChonk** — GGUF IQ quants (IQ1–IQ4, Q4_K, Q8_0) on the `ncx` engine had no AVX1 kernel and ran through the scalar loop. On the reference PC (Xeon E5-1680 v2 + RTX 4070 Ti 12 GB) decode 8k went from **3.9 to 27.9 t/s** (benchmark 1.4.1, mode quick, one run each). Write-up: [EN](docs/NEMOCHONK_AVX1_KERNEL_EN.md) · [PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md).
@@ -234,29 +252,10 @@ If this project helped you, please click the "Star" button at the top of this pa
 
 [↑ Back to top](#top)
 
-<a id="previous-releases"></a>
-### 2.2 Previous Releases
-
-**v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005) · 26 Dec 2026
-
-### 🆕 **Highlights**
-- **NemoChonk 95B (experimental, NVIDIA only)** — `-Model nemochonk` compiles the separate `ncx` engine of Strata (v0.2.42 on a new installation) and installs `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS` (26.2 GB) with picture input, a tray entry and a desktop shortcut.
-- **`-Update` rebuilds every installed engine** — Qwen4 and NemoChonk are built from the same Strata release; NemoChonk keeps its context, port and tray switches.
-- **CUDA 13.5 support for the NemoChonk build** — MSVC gets the standard preprocessor (`/Zc:preprocessor`), required to avoid CCCL error C1189.
-- **Tray and `models\_other`** — NemoChonk appears in the tray model list, `Stop running LLM model` stops it, and its GGUF is found loose or in any subfolder.
-
-### 🔧 **Compatibility**
-- NemoChonk needs compute capability 6.1 or newer.
-- Picture input uses the Strata Vision pack; GGUF `mmproj` files are not supported by this engine.
-- Qwen models get the Qwen icon, NemoChonk the Mistral icon.
-
----
-
-[↑ Back to top](#top)
-
 <a id="older-releases"></a>
 ### 2.3 Older Releases
 
+**v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005)  
 **v2026.12.0004** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0004)  
 **v2026.12.0003** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0003)  
 **v2026.12.0002** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0002)  
