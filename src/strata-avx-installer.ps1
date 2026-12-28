@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0006
+.VERSION 2026.12.0007
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,10 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0007
+- Experimental: -Model glimmer installs Muse Glimmer 1.5 30B (ISTA-DASLab GSQ-RCO IQ3_XXS) on the
+  strata-glimmer engine of Strata v0.2.44 (NVIDIA only).
+- NemoChonk is now listed as Mistral 5 Nano (NemoChonk) 95B.
 v2026.12.0006
 - NemoChonk: AVX1 CPU expert kernel for GGUF IQ quants (was scalar); the engine is rebuilt once.
 v2026.12.0005
@@ -68,6 +72,8 @@ Releases: https://github.com/FirstEverTech/Strata-AVX-Installer/releases
     which installs that repository as a custom model. Default: No. 1.
     'nemochonk' (experimental) builds the NemoChonk engine and installs NemoChonk-Nano-95B-A7B
     GSQ-RCO IQ2_XXS; NVIDIA only.
+    'glimmer' (experimental) builds the strata-glimmer engine and installs Muse Glimmer 1.5 30B
+    GSQ-RCO IQ3_XXS; NVIDIA only.
 
 .PARAMETER Root
     Installation root. Default: C:\AI
@@ -170,7 +176,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0006" # v2026.12.0006: AVX1 CPU expert kernel for NemoChonk
+$ScriptVersion = "2026.12.0007" # v2026.12.0007: Muse Glimmer 1.5 30B; NemoChonk renamed
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -1329,6 +1335,10 @@ function Get-BuiltInModelDatabase {
 function Test-ModelInstalled {
     # A model counts as installed when its trunk view and expert pack are already prepared.
     param([string]$RootDir, [string]$Id)
+    if ($Id -match '^(?i)muse-glimmer') { # v2026.12.0007
+        return (Test-Path -LiteralPath (Join-Path $RootDir ('Strata-data\glimmer\' + $GlimmerModelFile))) -and
+            (@(Get-ChildItem -Path (Join-Path $RootDir 'Glimmer-*\glimmer.json') -ErrorAction SilentlyContinue).Count -gt 0)
+    }
     if ($Id -match '^(?i)nemochonk') { # v2026.12.0005: model file in Strata-data\nemochonk and a run config
         return (Test-Path -LiteralPath (Join-Path $RootDir ('Strata-data\nemochonk\' + $NemoModelFile))) -and
             (@(Get-ChildItem -Path (Join-Path $RootDir 'NemoChonk-*\nemochonk.json') -ErrorAction SilentlyContinue).Count -gt 0)
@@ -1418,12 +1428,26 @@ function Get-OtherModels { # v2026.12.0002: R2 new function
             $result += ,$obj
         }
     }
+    $gliFile = Get-ChildItem -LiteralPath $otherRoot -Recurse -File -Filter $GlimmerModelFile -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($gliFile) { # v2026.12.0007
+        $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $GlimmerId
+        if ($IncludeInstalled -or -not $isInstalled) {
+            $obj = [pscustomobject]@{
+                No = 0; Title = $GlimmerTitle; Id = $GlimmerId; Quant = 'IQ3_XXS'; Tag = ''
+                Size = (Format-Size ([double]$gliFile.Length)); Params = 'n/a'; Context = 'n/a'; Publisher = ''; Date = ''; Files = @()
+                Local = $true; PleName = ''; MmprojName = ''; MaxContext = ''; Port = 0
+                MmprojPath = ''; MmprojSource = ''; NeedsMmproj = $false; SourceFiles = @()
+            }
+            if ($isInstalled) { $obj | Add-Member -NotePropertyName Installed -NotePropertyValue $true -Force }
+            $result += ,$obj
+        }
+    }
     foreach ($d in @(Get-ChildItem -LiteralPath $otherRoot -Directory | Sort-Object Name)) {
         $id = $d.Name
         $isInstalled = Test-ModelInstalled -RootDir $RootDir -Id $id
         if ($isInstalled -and -not $IncludeInstalled) { continue } # v2026.12.0002: R2 skip installed folders
         $ggufs = @(Get-ChildItem -LiteralPath $d.FullName -Recurse -Filter '*.gguf' -File |
-            Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk' } | Sort-Object Name)
+            Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk|muse-glimmer' } | Sort-Object Name)
         if ($ggufs.Count -eq 0) { continue }
         $sourceFiles = @($ggufs | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Name = $_.FullName.Substring($d.FullName.Length).TrimStart('\') } })
         $obj = New-OtherModelObject -Id $id -FolderName $d.Name -SourceRoot $d.FullName -Ggufs $ggufs -SourceFiles $sourceFiles -SharedDir $sharedDir
@@ -1431,7 +1455,7 @@ function Get-OtherModels { # v2026.12.0002: R2 new function
     }
     # v2026.12.0002: GGUF files placed loose directly in _other - the shards of one model share the
     # prefix in front of -0000N-of- (e.g. Model-X-IQ3_XXS-00001-of-00002.gguf and ...-00002-of-...)
-    $loose = @(Get-ChildItem -LiteralPath $otherRoot -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk' } | Sort-Object Name)
+    $loose = @(Get-ChildItem -LiteralPath $otherRoot -Filter '*.gguf' -File | Where-Object { $_.Name -notlike 'trunk40-*' -and $_.Name -notmatch '(?i)nemochonk|muse-glimmer' } | Sort-Object Name)
     $groups = [ordered]@{}
     $attached = @()
     foreach ($f in $loose) {
@@ -2526,7 +2550,7 @@ function Set-AllConfigsContext([int]$ContextTokens) {
             } catch { Write-Log ('Context rewrite failed for {0}: {1}' -f $cf, $_.Exception.Message) }
         }
     }
-    foreach ($m in @($script:M.models | Where-Object { [string]$_.id -like 'nemochonk*' })) { # v2026.12.0005: ncx takes --ctx
+    foreach ($m in @($script:M.models | Where-Object { [string]$_.id -match '^(nemochonk|muse-glimmer)' })) { # v2026.12.0005: ncx and strata-glimmer take --ctx
         try {
             $j = Get-Content -LiteralPath ([string]$m.config) -Raw -Encoding UTF8 | ConvertFrom-Json
             $a = @($j.args)
@@ -2535,7 +2559,7 @@ function Set-AllConfigsContext([int]$ContextTokens) {
             $j.args = $a
             [IO.File]::WriteAllText([string]$m.config, ($j | ConvertTo-Json -Depth 10), $utf8)
             $changed++
-        } catch { Write-Log ('Context rewrite failed for NemoChonk: {0}' -f $_.Exception.Message) }
+        } catch { Write-Log ('Context rewrite failed for {0}: {1}' -f $m.id, $_.Exception.Message) }
     }
     return $changed
 }
@@ -2554,6 +2578,26 @@ function Get-ConfiguredContext {
     return 131072
 }
 
+# picture input of strata-glimmer is the --mmproj argument; switched off, its path is parked in glimmer_mmproj_off
+function Set-GlimmerImages($j, [bool]$On) {
+    $from = if ($On) { 'glimmer_mmproj_off' } else { 'glimmer_mmproj' }
+    if (-not $j.PSObject.Properties[$from]) { return }
+    $path = [string]$j.$from
+    $a = @($j.args); $new = @()
+    for ($k = 0; $k -lt $a.Count; $k++) {
+        if ($a[$k] -eq '--mmproj' -or $a[$k] -eq '--vision-mode') { $k++; continue }
+        $new += $a[$k]
+    }
+    if ($On) {
+        $device = if ($j.PSObject.Properties['glimmer_vision_device']) { [string]$j.glimmer_vision_device } else { 'cpu' }
+        $new += @('--mmproj', $path, '--vision-mode', $device)
+    }
+    $j.args = $new
+    $to = if ($On) { 'glimmer_mmproj' } else { 'glimmer_mmproj_off' }
+    $j | Add-Member -NotePropertyName $to -NotePropertyValue $path -Force
+    $j.PSObject.Properties.Remove($from)
+}
+
 # v2026.12.0002: [IMAGES] / [WEB] / [FILES] menu toggles - the feature is switched off or on for
 # ALL models; the removed parts are parked in *_off keys of the run config, so switching back
 # restores them exactly, and a running model is closed and started again.
@@ -2569,7 +2613,7 @@ function Get-AllModelConfigs {
 
 function Test-ModelFeatureOn($j, [string]$Feature) {
     # is the feature present in this run config?
-    if ($Feature -eq 'images') { return [bool]($j.PSObject.Properties['vision'] -or $j.PSObject.Properties['nemochonk_vision']) }
+    if ($Feature -eq 'images') { return [bool]($j.PSObject.Properties['vision'] -or $j.PSObject.Properties['nemochonk_vision'] -or $j.PSObject.Properties['glimmer_mmproj']) }
     $mc = $j.mcp_servers
     if (-not $mc) { return $false }
     if ($Feature -eq 'web') { return [bool]$mc.PSObject.Properties['web'] }
@@ -2599,7 +2643,9 @@ function Toggle-ModelFeature {
     foreach ($c in $cfgs) {
         try {
             $j = Get-Content -LiteralPath $c -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($Feature -eq 'images' -and ($j.PSObject.Properties['nemochonk_vision'] -or $j.PSObject.Properties['nemochonk_vision_off'])) {
+            if ($Feature -eq 'images' -and ($j.PSObject.Properties['glimmer_mmproj'] -or $j.PSObject.Properties['glimmer_mmproj_off'])) {
+                Set-GlimmerImages $j (-not $on) # v2026.12.0007
+            } elseif ($Feature -eq 'images' -and ($j.PSObject.Properties['nemochonk_vision'] -or $j.PSObject.Properties['nemochonk_vision_off'])) {
                 # v2026.12.0005: NemoChonk - serve adds --vision only while the key nemochonk_vision exists
                 $from = if ($on) { 'nemochonk_vision' } else { 'nemochonk_vision_off' }
                 $to = if ($on) { 'nemochonk_vision_off' } else { 'nemochonk_vision' }
@@ -2873,7 +2919,7 @@ function Remove-InstalledModels($menuItems) {
     $installed = @(Get-ChildItem -LiteralPath $modelsRoot -Directory | Where-Object { $_.Name -ne '_shared' -and $_.Name -ne '_other' } | Sort-Object Name | ForEach-Object { $_.Name })
     # v2026.12.0002: model folders inside _other are listed one by one (_other\<name>); the _other folder itself stays
     $installed += @(Get-ChildItem -LiteralPath (Join-Path $modelsRoot '_other') -Directory -ErrorAction SilentlyContinue | Sort-Object Name | ForEach-Object { '_other\' + $_.Name })
-    $installed += @($script:M.models | Where-Object { [string]$_.id -like 'nemochonk*' } | ForEach-Object { [string]$_.id }) # v2026.12.0005
+    $installed += @($script:M.models | Where-Object { [string]$_.id -match '^(nemochonk|muse-glimmer)' } | ForEach-Object { [string]$_.id }) # v2026.12.0005
     if ($installed.Count -eq 0) {
         $script:TrayIcon.ShowBalloonTip(4000, 'Strata AVX Installer', 'No models are installed.', [System.Windows.Forms.ToolTipIcon]::Info)
         return
@@ -2923,6 +2969,7 @@ function Remove-InstalledModels($menuItems) {
         $id = $entry
         $removePaths = @((Join-Path $modelsRoot $id), (Join-Path (Join-Path $dataDir 'packs') $id))
         if ($id -like 'nemochonk-*-gsq-rco') { $removePaths = @(Join-Path $dataDir 'nemochonk') } # v2026.12.0005: the engine build stays
+        if ($id -like 'muse-glimmer-*-gsq-rco') { $removePaths = @(Join-Path $dataDir 'glimmer') } # v2026.12.0007
         if ($id -like '_other\*') {
             $id = $id.Substring('_other\'.Length)
             $removePaths = @((Join-Path $modelsRoot ('_other\' + $id)), (Join-Path (Join-Path $dataDir 'packs') $id))
@@ -3961,6 +4008,7 @@ function Install-StrataTray {
                     }
                 }
                 if (Test-Path -LiteralPath ([string]$o.config)) {
+                    if ([string]$o.id -like 'nemochonk*') { $o | Add-Member -NotePropertyName title -NotePropertyValue $NemoTitle -Force } # v2026.12.0007: renamed
                     $newIcon = Resolve-ModelIcon $o # v2026.12.0005: entries of earlier runs get the current icon
                     if ($newIcon) { $o | Add-Member -NotePropertyName icon -NotePropertyValue $newIcon -Force }
                     $models += $o
@@ -4117,12 +4165,13 @@ function Get-InstalledModels([string]$RootDir) {
     return @($result | Sort-Object No, Id)
 }
 
-function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir, [string]$NemoDir = '') {
+function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir, [string]$NemoDir = '', [string]$GliDir = '') {
     # Asks once, then deletes every other build folder, its running processes and shortcuts that point to it.
     $old = @(Get-ChildItem -LiteralPath $RootDir -Directory -ErrorAction SilentlyContinue |
         Where-Object {
             ($CurrentDir -and $_.Name -match '^Strata-\d+(\.\d+)+-avx-(cuda-\d+(\.\d+)+|hip-gfx[0-9a-f]+)$' -and $_.FullName -ne $CurrentDir) -or
-            ($NemoDir -and $_.Name -match '^NemoChonk-\d+(\.\d+)+-avx-cuda-\d+(\.\d+)+$' -and $_.FullName -ne $NemoDir)
+            ($NemoDir -and $_.Name -match '^NemoChonk-\d+(\.\d+)+-avx-cuda-\d+(\.\d+)+$' -and $_.FullName -ne $NemoDir) -or
+            ($GliDir -and $_.Name -match '^Glimmer-\d+(\.\d+)+-avx-cuda-\d+(\.\d+)+$' -and $_.FullName -ne $GliDir)
         })
     if ($old.Count -eq 0) { return }
     Write-Host ''
@@ -4144,7 +4193,7 @@ function Remove-OldBuildFolders([string]$RootDir, [string]$CurrentDir, [string]$
         try {
             $procs = Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
                 $_.ProcessId -ne $PID -and
-                @('powershell.exe', 'cmd.exe', 'python.exe', 'strata.exe', 'strata-vision.exe', 'strata-nemochonk.exe') -contains $_.Name -and
+                @('powershell.exe', 'cmd.exe', 'python.exe', 'strata.exe', 'strata-vision.exe', 'strata-nemochonk.exe', 'strata-glimmer.exe') -contains $_.Name -and
                 (([string]$_.CommandLine).IndexOf($prefix, $ic) -ge 0 -or ([string]$_.ExecutablePath).StartsWith($prefix, $ic))
             }
             foreach ($p in @($procs)) { Start-Process -FilePath 'taskkill.exe' -ArgumentList @('/PID', [string]$p.ProcessId, '/T', '/F') -WindowStyle Hidden -Wait }
@@ -4312,13 +4361,13 @@ function Show-FinalSummary {
 $NemoStrataTag = 'v0.2.42'
 $NemoBuild     = 'GSQ-RCO-IQ2_XXS'
 $NemoId        = 'nemochonk-nano-95b-gsq-rco'   # the ID of the model list
-$NemoTitle     = 'NemoChonk 95B (IQ2_XXS)'
+$NemoTitle     = 'Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS)' # v2026.12.0007
 $NemoModelFile = 'NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf'
 
 # v2026.12.0005: icons and the benchmark script are shared by the Qwen4 and the NemoChonk path
 $script:IconDir = ''
 $IconBase = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/assets/'
-$IconAliases = @{ hy = 'tencent'; hunyuan = 'tencent'; inkling = 'thinkingmachines' }
+$IconAliases = @{ hy = 'tencent'; hunyuan = 'tencent'; inkling = 'thinkingmachines'; muse = 'meta' }
 
 function Get-IconFile([string]$Name) {
     if (-not $script:IconDir) { return $null }
@@ -5227,8 +5276,10 @@ function Install-NemoChonk {
         $icon = Resolve-ModelIcon ([pscustomobject]@{ id = $NemoId; title = $title })
         if ($icon) { $lnk.IconLocation = ($icon + ',0') }
         $lnk.Save()
-        # v2026.12.0006: the title got parentheses; the shortcut under the old name is removed
-        Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) ('NemoChonk 95B IQ2_XXS AVX CUDA {0}.lnk' -f $cudaLabel)) -Force -ErrorAction SilentlyContinue
+        # v2026.12.0007: the shortcuts under the two earlier titles are removed
+        foreach ($old in 'NemoChonk 95B IQ2_XXS', 'NemoChonk 95B (IQ2_XXS)') {
+            Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) ('{0} AVX CUDA {1}.lnk' -f $old, $cudaLabel)) -Force -ErrorAction SilentlyContinue
+        }
         Write-Status pass 'Shortcut' $lnkPath
     }
     Write-Host ''
@@ -5241,6 +5292,330 @@ function Install-NemoChonk {
         FilesDir = $(if ($filesOn) { $filesDir } else { '' }); Web = $webOn; Images = $imagesOn; Engine = $engineVersion; Tag = $tag
         Link = ('{0} AVX CUDA {1}' -f $title, $cudaLabel)
     }
+}
+
+# =============================================
+# v2026.12.0007: Muse Glimmer 1.5 30B (ISTA-DASLab GSQ-RCO IQ3_XXS) on the strata-glimmer engine of Strata.
+# =============================================
+$GlimmerStrataTag = 'v0.2.44'
+$GlimmerBuild     = 'GSQ-RCO-IQ3_XXS'
+$GlimmerId        = 'muse-glimmer-1.5-30b-gsq-rco'   # the ID of the model list
+$GlimmerTitle     = 'Muse Glimmer 1.5 30B (IQ3_XXS)'
+$GlimmerModelFile = 'Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf'
+
+function Get-GlimmerConfig([string]$RootDir) {
+    $f = @(Get-ChildItem -Path (Join-Path $RootDir 'Glimmer-*\glimmer.json') -ErrorAction SilentlyContinue |
+        Sort-Object LastWriteTime -Descending) | Select-Object -First 1
+    if (-not $f) { return $null }
+    try { return (Get-Content -LiteralPath $f.FullName -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return $null }
+}
+
+# picture input of strata-glimmer is the --mmproj argument; switched off, its path is parked in glimmer_mmproj_off
+function Set-GlimmerImages($j, [bool]$On) {
+    $from = if ($On) { 'glimmer_mmproj_off' } else { 'glimmer_mmproj' }
+    if (-not $j.PSObject.Properties[$from]) { return }
+    $path = [string]$j.$from
+    $a = @($j.args); $new = @()
+    for ($k = 0; $k -lt $a.Count; $k++) {
+        if ($a[$k] -eq '--mmproj' -or $a[$k] -eq '--vision-mode') { $k++; continue }
+        $new += $a[$k]
+    }
+    if ($On) {
+        $device = if ($j.PSObject.Properties['glimmer_vision_device']) { [string]$j.glimmer_vision_device } else { 'cpu' }
+        $new += @('--mmproj', $path, '--vision-mode', $device)
+    }
+    $j.args = $new
+    $to = if ($On) { 'glimmer_mmproj' } else { 'glimmer_mmproj_off' }
+    $j | Add-Member -NotePropertyName $to -NotePropertyValue $path -Force
+    $j.PSObject.Properties.Remove($from)
+}
+
+# v2026.12.0007: desktop shortcuts of an earlier NemoChonk install get the new title (file name and window title)
+function Update-NemoShortcutName {
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    foreach ($old in 'NemoChonk 95B IQ2_XXS', 'NemoChonk 95B (IQ2_XXS)') {
+        foreach ($f in @(Get-ChildItem -LiteralPath $desktop -Filter ($old + ' AVX CUDA *.lnk') -File -ErrorAction SilentlyContinue)) {
+            try {
+                $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($f.FullName)
+                $lnk.Arguments = $lnk.Arguments.Replace(('-Title "{0}"' -f $old), ('-Title "{0}"' -f $NemoTitle))
+                $lnk.Save()
+                Move-Item -LiteralPath $f.FullName -Destination (Join-Path $desktop $f.Name.Replace($old, $NemoTitle)) -Force
+                Write-Status pass 'Shortcut' ('Renamed to {0}' -f $NemoTitle)
+            } catch { Write-Status warn 'Shortcut' ('Not renamed: {0}' -f $_.Exception.Message) }
+        }
+    }
+}
+
+# tray entry of the Glimmer install ($script:GlimmerResult is set by Install-Glimmer)
+function New-GlimmerTrayEntry([string]$MenuTag, [string]$BenchPath) {
+    $r = $script:GlimmerResult
+    return [pscustomobject]@{
+        tag = $MenuTag
+        id = $GlimmerId; title = $GlimmerTitle; modelName = $r.ModelName; quant = 'IQ3_XXS'; config = $r.Config; launcher = $r.Launcher; buildDir = $r.BuildDir
+        python = $r.Python; port = $r.Port; filesDir = $r.FilesDir; web = $r.Web; images = $r.Images
+        icon = (Resolve-ModelIcon ([pscustomobject]@{ id = $GlimmerId; title = $GlimmerTitle })); benchmark = $BenchPath
+        site = 'https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF'
+    }
+}
+
+$GlimmerHelperSource = @'
+import json
+import sys
+from pathlib import Path
+
+spec = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8-sig"))
+sys.path.insert(0, spec["terminal"])
+from strata_control import glimmer_family as fam
+from strata_control import glimmer_fit as fit
+
+if sys.argv[2] == "files":
+    rows = []
+    for name in [fam.build_file(spec["build"]), fam.MMPROJ_FILE]:
+        size, sha = fam.pin_of(name)
+        rows.append({"Name": name, "Path": name, "Url": fam.urls_for(name)[0], "Size": size, "Sha": sha})
+    print(json.dumps(rows))
+else:
+    model = Path(spec["model"])
+    mmproj = Path(spec["mmproj"])
+    hw = {"build": spec["build"], "context": spec["ctx"], "parallel": 1, "sm_major": spec["sm_major"], "draft": False}
+    plan = fit.plan(spec["vram_gb"], spec["ram_gib"], **hw)
+    args = fit.launch_plan(model, spec["vram_gb"], spec["ram_gib"], mmproj_path=mmproj,
+                           vision_mode=plan.vision_mode, kv=plan.kv_global, **hw)
+    cfg = {
+        "exe": spec["exe"],
+        "args": args,
+        "cwd": spec["terminal"],
+        "tokenizer": spec["tokenizer"],
+        "model_name": fam.TAG + spec["build"].lower(),
+        "arch": fam.ARCH,
+        "family": fam.FAMILY,
+        "log": spec["log"],
+        "lib_dirs": spec["lib_dirs"],
+        "port": spec["port"],
+        "drafting": "off",
+        "gpu": 0,
+        "gpus_asked": True,
+        "sampling": dict(fam.SAMPLING_DEFAULTS),
+        fam.VISION_CONFIG_KEY: str(mmproj),
+        fam.VISION_DEVICE_KEY: plan.vision_mode,
+    }
+    if spec["mcp_servers"]:
+        cfg["mcp_servers"] = spec["mcp_servers"]
+        cfg["mcp"] = {"start_timeout_s": 180}
+    Path(spec["config"]).write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    print(plan.note + ": " + " ".join(args[2:]))
+'@
+
+function Install-Glimmer {
+    param(
+        [string]$RootDir, [string]$Python, [string]$VsPath, $Cuda, [int]$GpuArch, [string]$GpuName,
+        [double]$GpuMemGb, [double]$RamGb, [string]$NpxExe, [string]$UvxExe,
+        [string]$Release = ''   # -Update: the release the other engines are built from
+    )
+
+    Show-ScreenTitle '6' '7' 'STRATA SOURCES AND GLIMMER ENGINE'
+
+    if ($GpuArch -lt 75) { throw ('The strata-glimmer path of this installer needs compute capability 7.5 or newer; this GPU is sm_{0}.' -f $GpuArch) }
+    $tag = $GlimmerStrataTag
+    if ($Release) { $tag = $Release }
+    elseif ($script:BoundParams.ContainsKey('StrataVersion') -and $StrataVersion -match '^v?\d+(\.\d+){2,3}$') { $tag = 'v' + $StrataVersion.TrimStart('v') }
+    if ($tag -ne $GlimmerStrataTag) { Write-Status warn 'Strata' ('{0}: the Glimmer path was written against {1} only' -f $tag, $GlimmerStrataTag) }
+
+    $cudaLabel = $Cuda.Version.ToString()
+    $dir = Join-Path $RootDir ('Glimmer-{0}-avx-cuda-{1}' -f $tag.TrimStart('v'), $cudaLabel)
+    $terminal = Join-Path $dir 'terminal'
+    $logDir = Join-Path $dir 'install-logs'
+    $dataDir = Join-Path $RootDir 'Strata-data'
+    $gliDir = Join-Path $dataDir 'glimmer'     # outside models\, so the Qwen4 scans never see it
+    $filesDir = Join-Path $dataDir 'files'
+    Write-Status pass 'Folder' $dir
+    $prev = $null
+    if ($Update) { # -Update keeps context, port and tray switches (read before anything is written)
+        $prev = Get-GlimmerConfig $RootDir
+        if ($prev) {
+            $i = [Array]::IndexOf([object[]]@($prev.args), '--ctx')
+            if ($i -ge 0 -and -not $script:BoundParams.ContainsKey('Context')) { $Context = [int]@($prev.args)[$i + 1] }
+            if ($prev.PSObject.Properties['port'] -and -not $script:BoundParams.ContainsKey('Port')) { $Port = [int]$prev.port }
+        }
+    }
+
+    $script:InstallStage = 'Glimmer sources'
+    $srcCml = Join-Path $dir 'engine\src\glimmer\CMakeLists.txt'
+    if (-not (Test-Path -LiteralPath $srcCml)) {
+        if (Test-Path -LiteralPath $dir) { throw "$dir exists but holds no Glimmer sources. Move or delete it and run the script again." }
+        Write-Status info 'Download' ('Cloning Strata {0} ...' -f $tag)
+        Invoke-Streaming -CommandLine ('git -c advice.detachedHead=false clone --depth 1 --branch "{0}" "{1}" "{2}"' -f $tag, $StrataRepo, $dir) -LogFile (Join-Path $env:TEMP 'strata-avx-clone.log') -OnLine { param($line) }
+        if ($script:LastExit -ne 0 -or -not (Test-Path -LiteralPath $srcCml)) { throw ('git clone of Strata {0} failed; log: {1}' -f $tag, (Join-Path $env:TEMP 'strata-avx-clone.log')) }
+    }
+    New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+    $script:StepLogDir = $logDir
+    Write-Status pass 'Sources' ('Strata {0}' -f $tag)
+
+    # ---- engine: standalone build of target strata-glimmer
+    $script:InstallStage = 'Glimmer engine'
+    $buildDir = Join-Path $dir 'build-glimmer'
+    $exe = Join-Path $buildDir 'strata-glimmer.exe'
+    $infoFile = Join-Path $dir 'glimmer-build.json'
+    $env:CUDA_PATH = $Cuda.Path
+    $env:Path = (Join-Path $Cuda.Path 'bin') + ';' + (Join-Path $Cuda.Path 'bin\x64') + ';' + $env:Path
+    $current = $false
+    if ((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $infoFile) -and -not $Rebuild) {
+        try {
+            $info = Get-Content -LiteralPath $infoFile -Raw | ConvertFrom-Json
+            $current = ($info.tag -eq $tag -and $info.cuda -eq $cudaLabel -and [int]$info.arch -eq $GpuArch)
+        } catch { }
+    }
+    if ($current) {
+        Write-Status pass 'Engine' 'Already built (use -Rebuild to compile again)'
+    } else {
+        if (Test-Path -LiteralPath $buildDir) { Remove-Item -LiteralPath $buildDir -Recurse -Force }
+        $vcvars = Join-Path $VsPath 'VC\Auxiliary\Build\vcvars64.bat'
+        $jobs = $Jobs
+        if ($jobs -le 0) { $jobs = [math]::Max(2, [math]::Min(12, [Environment]::ProcessorCount)) }
+        $cudaF = $Cuda.Path.Replace('\', '/')
+        Write-Status info 'Compile' ('Configuring strata-glimmer (sm_{0}, CUDA {1}) ...' -f $GpuArch, $cudaLabel)
+        # STRATA_GLIMMER_AVX2 stays OFF (upstream default): the AVX2 / AVX-512 files are chosen at run time
+        $cfgCmd = ('call "{0}" >nul && cd /d "{1}" && set "CUDAFLAGS=-Xcompiler=/Zc:preprocessor" && cmake -S engine\src\glimmer -B build-glimmer -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_CUDA_ARCHITECTURES={2} "-DCMAKE_CUDA_COMPILER={3}/bin/nvcc.exe" "-DCUDAToolkit_ROOT={3}"' -f $vcvars, $dir, $GpuArch, $cudaF)
+        [void](Invoke-Tool -What 'configure' -CommandLine $cfgCmd -LogFile (Join-Path $logDir 'cmake-configure.log'))
+        Write-Status pass 'Configure' 'Done'
+        Write-Status info 'Compile' ('Building with {0} parallel jobs' -f $jobs)
+        $buildCmd = ('call "{0}" >nul && cd /d "{1}" && cmake --build build-glimmer --target strata-glimmer -j {2}' -f $vcvars, $dir, $jobs)
+        $span = Invoke-Tool -What 'compile' -CommandLine $buildCmd -LogFile (Join-Path $logDir 'cmake-build.log')
+        if (-not (Test-Path -LiteralPath $exe)) { throw 'strata-glimmer.exe was not produced. See install-logs\cmake-build.log.' }
+        [ordered]@{ tag = $tag; cuda = $cudaLabel; arch = $GpuArch; built = (Get-Date).ToString('s') } | ConvertTo-Json | Set-Content -LiteralPath $infoFile -Encoding ASCII
+        Write-Status pass 'Compile' ('Done in {0:N0} min {1:N0} s' -f [math]::Floor($span.TotalMinutes), $span.Seconds)
+    }
+    $engineVersion = [string](@(& $exe --version) | Select-Object -First 1)
+    if ($engineVersion -notmatch '^strata-glimmer ') { throw ('The built engine does not answer --version (got: "{0}", exit code {1}).' -f $engineVersion, $LASTEXITCODE) }
+    Write-Status pass 'Engine' $engineVersion
+
+    # ---- python environment
+    $script:InstallStage = 'Glimmer packages'
+    $venvPy = Join-Path $terminal '.venv\Scripts\python.exe'
+    if (-not (Test-Path -LiteralPath $venvPy)) {
+        & $Python -m venv (Join-Path $terminal '.venv')
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create the Python environment.' }
+    }
+    [void](Invoke-Tool -What 'requirements' -CommandLine ('"{0}" -m pip install --disable-pip-version-check -r "{1}"' -f $venvPy, (Join-Path $terminal 'requirements.txt')) -LogFile (Join-Path $logDir 'pip-requirements.log'))
+    Write-Status pass 'Packages' 'Strata requirements installed'
+    Wait-Screen
+
+    # =========================================================
+    Show-ScreenTitle '7' '7' 'GLIMMER MODEL, CONFIG AND LAUNCHER'
+    # =========================================================
+    $script:InstallStage = 'Glimmer model'
+    $script:InstallModelId = 'glimmer'
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $helper = Join-Path $logDir 'glimmer_helper.py'
+    $specPath = Join-Path $logDir 'glimmer-spec.json'
+    [IO.File]::WriteAllText($helper, $GlimmerHelperSource, $utf8)
+    $script:GlimmerResult = $null
+    [IO.File]::WriteAllText($specPath, (@{ terminal = $terminal; build = $GlimmerBuild } | ConvertTo-Json), $utf8)
+    $rowsJson = (& $venvPy $helper $specPath files) -join "`n"
+    if ($LASTEXITCODE -ne 0 -or -not $rowsJson) { throw 'Could not read the Glimmer file list from the Strata sources.' }
+    $rows = ConvertFrom-Json $rowsJson
+
+    New-Item -ItemType Directory -Force -Path $gliDir | Out-Null
+    $missing = 0.0
+    foreach ($r in $rows) {
+        $dest = Join-Path $gliDir $r.Name
+        if (-not (Test-Path -LiteralPath $dest)) {
+            # a copy the user already put into models\_other is hard-linked instead of downloaded again
+            $other = Get-ChildItem -LiteralPath (Join-Path $dataDir 'models\_other') -Recurse -File -Filter $r.Name -ErrorAction SilentlyContinue |
+                Where-Object { $_.Length -eq $r.Size } | Select-Object -First 1
+            if ($other) { Link-File -Source $other.FullName -Dest $dest } else { $missing += [double]$r.Size }
+        }
+    }
+    $free = (Get-PSDrive -Name (Split-Path $gliDir -Qualifier).TrimEnd(':')).Free
+    if ($missing -gt 0 -and $free -lt ($missing + 2GB) -and -not $Force) { throw ('Not enough free disk space for Muse Glimmer: {0} to download, {1} free.' -f (Format-Size $missing), (Format-Size $free)) }
+    foreach ($r in $rows) { Get-RemoteFile -Entry $r -Dest (Join-Path $gliDir $r.Name) }
+    $modelPath = Join-Path $gliDir $rows[0].Name
+
+    # tokenizer and chat template come out of the GGUF
+    $tokDir = Join-Path $gliDir 'tokenizer'
+    if (-not (Test-Path -LiteralPath (Join-Path $tokDir 'tokenizer.json'))) {
+        New-Item -ItemType Directory -Force -Path $tokDir | Out-Null
+        & $exe --export-tokenizer $modelPath $tokDir | Out-Null
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $tokDir 'tokenizer.json'))) { throw ('strata-glimmer could not export the tokenizer (exit code {0}).' -f $LASTEXITCODE) }
+    }
+    Write-Status pass 'Tokenizer' $tokDir
+
+    New-Item -ItemType Directory -Force -Path $filesDir | Out-Null
+    $mcp = [ordered]@{}
+    if ($NpxExe) { $mcp['files'] = [ordered]@{ command = $NpxExe; args = @('-y', '@modelcontextprotocol/server-filesystem', $filesDir) } }
+    if ($UvxExe) { $mcp['web'] = [ordered]@{ command = $UvxExe; args = @('mcp-server-fetch') } }
+    $cfgPath = Join-Path $dir 'glimmer.json'
+    $spec = [ordered]@{
+        terminal = $terminal; build = $GlimmerBuild; model = $modelPath; mmproj = (Join-Path $gliDir $rows[1].Name); tokenizer = $tokDir
+        exe = $exe; config = $cfgPath; ctx = $Context; port = $Port; ram_gib = $RamGb; vram_gb = $GpuMemGb
+        sm_major = [int][math]::Floor($GpuArch / 10); log = (Join-Path $dir 'glimmer.log')
+        lib_dirs = @((Join-Path $Cuda.Path 'bin\x64'), (Join-Path $Cuda.Path 'bin') | Where-Object { Test-Path -LiteralPath $_ })
+        mcp_servers = $mcp
+    }
+    [IO.File]::WriteAllText($specPath, ($spec | ConvertTo-Json -Depth 6), $utf8)
+    $planText = (& $venvPy $helper $specPath config) -join ' '
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $cfgPath)) { throw 'Could not write the Glimmer run config.' }
+    $new = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($prev) {
+        Copy-NemoSwitches -From $prev -To $new   # web / files switches; its picture keys do not exist here
+        if ($prev.PSObject.Properties['glimmer_mmproj_off']) { Set-GlimmerImages $new $false }
+        [IO.File]::WriteAllText($cfgPath, ($new | ConvertTo-Json -Depth 10), $utf8)
+    }
+    $imagesOn = [bool]$new.PSObject.Properties['glimmer_mmproj']
+    $webOn = [bool]($new.PSObject.Properties['mcp_servers'] -and $new.mcp_servers.PSObject.Properties['web'])
+    $filesOn = [bool]($new.PSObject.Properties['mcp_servers'] -and $new.mcp_servers.PSObject.Properties['files'])
+    Write-Status pass 'Config' $cfgPath -Detail $planText
+
+    $launcherPath = Join-Path $dir 'launch.ps1'
+    [IO.File]::WriteAllText($launcherPath, $LauncherSource, $utf8)
+    Write-Status pass 'Launcher' $launcherPath
+    $title = $GlimmerTitle
+    $script:IconDir = Join-Path $dataDir 'icons'
+    $arguments = ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Config "{1}" -Title "{2}" -Version "{3}" -FilesDir "{4}" -Web "{5}" -Port {6}' -f $launcherPath, $cfgPath, $title, $ScriptVersion, $(if ($filesOn) { $filesDir } else { '' }), $(if ($webOn) { 'On' } else { 'Off' }), $Port)
+    if (-not $NoShortcuts) {
+        $lnkPath = Join-Path ([Environment]::GetFolderPath('Desktop')) ('{0} AVX CUDA {1}.lnk' -f $title, $cudaLabel)
+        $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($lnkPath)
+        $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        $lnk.Arguments = $arguments
+        $lnk.WorkingDirectory = $dir
+        $icon = Resolve-ModelIcon ([pscustomobject]@{ id = $GlimmerId; title = $title })
+        if ($icon) { $lnk.IconLocation = ($icon + ',0') }
+        $lnk.Save()
+        Write-Status pass 'Shortcut' $lnkPath
+    }
+    Write-Host ''
+    Write-Host '  Muse Glimmer is installed (experimental).' -ForegroundColor Green
+    Write-Host ('  Start: powershell ' + $arguments) -ForegroundColor Gray
+    Write-Host ('  Engine log: ' + (Join-Path $dir 'glimmer.log')) -ForegroundColor Gray
+    $script:GlimmerResult = @{
+        ModelName = [string]$new.model_name
+        Config = $cfgPath; Launcher = $launcherPath; BuildDir = $dir; Python = $venvPy; Port = $Port
+        FilesDir = $(if ($filesOn) { $filesDir } else { '' }); Web = $webOn; Images = $imagesOn; Engine = $engineVersion; Tag = $tag
+        Link = ('{0} AVX CUDA {1}' -f $title, $cudaLabel)
+    }
+}
+
+# builds the engines that are not q4_lite (NemoChonk, Glimmer); a failure is fatal only when -Fatal is set
+function Install-SideEngines {
+    param([bool]$Nemo, [bool]$Glimmer, [hashtable]$Common, [string]$Release, [bool]$Fatal)
+    $script:NemoResult = $null
+    $script:GlimmerResult = $null
+    $todo = @()
+    if ($Nemo) { $todo += @{ Name = 'NemoChonk'; Min = $NemoStrataTag; Command = 'Install-NemoChonk' } }
+    if ($Glimmer) { $todo += @{ Name = 'Muse Glimmer'; Min = $GlimmerStrataTag; Command = 'Install-Glimmer' } }
+    foreach ($e in $todo) {
+        try {
+            if ($Release -and [version]$Release.TrimStart('v') -lt [version]$e.Min.TrimStart('v')) {
+                throw ('Strata {0} cannot run it ({1} or newer is needed): the installed one is left as it is' -f $Release, $e.Min)
+            }
+            & $e.Command @Common -Release $Release
+        } catch {
+            if ($Fatal -and $todo.Count -eq 1) { throw }
+            Write-Status warn $e.Name ('Not installed: {0}' -f $_.Exception.Message)
+            if ($e.Command -eq 'Install-NemoChonk') { $script:NemoResult = $null } else { $script:GlimmerResult = $null }
+        }
+    }
+    if ($Fatal -and -not $script:NemoResult -and -not $script:GlimmerResult) { throw 'No model was installed; see the warnings above.' }
 }
 
 function Resolve-StrataTag {
@@ -5522,9 +5897,15 @@ function Start-Installer {
     $nemo = (-not $Update -and $Model -match '^\s*(?i:nemochonk)\s*$')
     if ($nemo -and $script:GpuBackend -ne 'cuda') { throw '-Model nemochonk is implemented for NVIDIA (CUDA) only.' }
 
-    $nemoSel = @(); $nemoOnly = $nemo; $wanted = @(); $dbNoMap = @{}; $dbSiteMap = @{}
+    $gli = (-not $Update -and $Model -match '^\s*(?i:(muse-)?glimmer)\s*$') # v2026.12.0007
+    if ($gli -and $script:GpuBackend -ne 'cuda') { throw '-Model glimmer is implemented for NVIDIA (CUDA) only.' }
+    $side = ($nemo -or $gli)
 
-  if (-not $nemo) {
+    $nemoSel = @(); $gliSel = @(); $sideOnly = $side; $wanted = @(); $dbNoMap = @{}; $dbSiteMap = @{}
+    if ($nemo) { $nemoSel = @([pscustomobject]@{ Id = $NemoId }) }
+    if ($gli) { $gliSel = @([pscustomobject]@{ Id = $GlimmerId }) }
+
+  if (-not $side) {
     # =========================================================
     Show-ScreenTitle '3' '7' 'MODEL DATABASE AND SELECTION'
     # =========================================================
@@ -5539,6 +5920,13 @@ function Start-Installer {
             if ($prev -and $prev.PSObject.Properties['port']) { $nemoPort = [int]$prev.port }
             try { $nemoTag0 = [string](@((Get-Content -LiteralPath (Join-Path $rootFull 'Strata-data\tray\tray.json') -Raw -Encoding UTF8 | ConvertFrom-Json).models) | Where-Object { $_.id -eq $NemoId } | Select-Object -First 1).tag } catch { }
             $installedM += [pscustomobject]@{ No = 0; Title = $NemoTitle; Id = $NemoId; Tag = $nemoTag0; Port = $nemoPort; Size = '0 GB'; Local = $true }
+        }
+        if (Test-ModelInstalled -RootDir $rootFull -Id $GlimmerId) { # v2026.12.0007
+            $gliPort = 0; $gliTag0 = ''
+            $prevG = Get-GlimmerConfig $rootFull
+            if ($prevG -and $prevG.PSObject.Properties['port']) { $gliPort = [int]$prevG.port }
+            try { $gliTag0 = [string](@((Get-Content -LiteralPath (Join-Path $rootFull 'Strata-data\tray\tray.json') -Raw -Encoding UTF8 | ConvertFrom-Json).models) | Where-Object { $_.id -eq $GlimmerId } | Select-Object -First 1).tag } catch { }
+            $installedM += [pscustomobject]@{ No = 0; Title = $GlimmerTitle; Id = $GlimmerId; Tag = $gliTag0; Port = $gliPort; Size = '0 GB'; Local = $true }
         }
         $wanted = @($installedM + $otherM | Sort-Object Id -Unique)    # v2026.12.0002: R5 (Get-OtherModels skips installed folders, so no duplicates)
         if ($wanted.Count -eq 0) { throw "Update: no installed models were found under $rootFull\Strata-data\models." }
@@ -5652,23 +6040,25 @@ function Start-Installer {
     # the 5 s pause keeps the summary (e.g. the [R] reinstall list) readable; -Yes and -Update have no prompt to read
     if ($script:Reinstall -or $Yes -or $Update) { Wait-Screen }
 
-    # v2026.12.0005: NemoChonk has its own engine; it is taken out of the Qwen4 list here
+    # v2026.12.0005: NemoChonk (v2026.12.0007: and Glimmer) have their own engines; taken out of the Qwen4 list here
     $nemoSel = @($wanted | Where-Object { $_.Id -match '^(?i)nemochonk' })
-    if ($nemoSel.Count -gt 0) {
-        $wanted = @($wanted | Where-Object { $_.Id -notmatch '^(?i)nemochonk' })
+    $gliSel = @($wanted | Where-Object { $_.Id -match '^(?i)muse-glimmer' })
+    if ($nemoSel.Count -gt 0 -or $gliSel.Count -gt 0) {
+        $wanted = @($wanted | Where-Object { $_.Id -notmatch '^(?i)(nemochonk|muse-glimmer)' })
         if ($script:GpuBackend -ne 'cuda') {
-            Write-Status warn 'NemoChonk' 'NVIDIA (CUDA) only - skipped on this PC'
-            $nemoSel = @()
-            if ($wanted.Count -eq 0) { throw 'NemoChonk is implemented for NVIDIA (CUDA) only.' }
+            Write-Status warn 'Models' 'NemoChonk and Muse Glimmer are NVIDIA (CUDA) only - skipped on this PC'
+            $nemoSel = @(); $gliSel = @()
+            if ($wanted.Count -eq 0) { throw 'NemoChonk and Muse Glimmer are implemented for NVIDIA (CUDA) only.' }
         }
     }
-    $nemoOnly = ($nemoSel.Count -gt 0 -and $wanted.Count -eq 0)
+    $sideOnly = (($nemoSel.Count + $gliSel.Count) -gt 0 -and $wanted.Count -eq 0)
+    $sideNames = @($(if ($nemoSel.Count) { 'NemoChonk' }), $(if ($gliSel.Count) { 'Muse Glimmer' })) -join ' + '
 
     # =========================================================
     Show-ScreenTitle '4' '7' 'STRATA VERSION AND CONTEXT WINDOW'
     # =========================================================
 
-    if ($nemoOnly -and -not $Update) { Write-Status pass 'Strata' ('{0} (NemoChonk)' -f $NemoStrataTag) }
+    if ($sideOnly -and -not $Update) { Write-Status pass 'Strata' $(if ($nemoSel.Count -and $gliSel.Count) { '{0} (NemoChonk), {1} (Muse Glimmer)' -f $NemoStrataTag, $GlimmerStrataTag } elseif ($gliSel.Count) { '{0} (Muse Glimmer)' -f $GlimmerStrataTag } else { '{0} (NemoChonk)' -f $NemoStrataTag }) }
     else { Select-StrataVersion -RootDir $rootFull -GpuBackend $script:GpuBackend } # v2026.12.0004
     Write-Host ''
 
@@ -5703,8 +6093,8 @@ function Start-Installer {
     Write-Host ''
     if ($script:SkipModels) {
         Write-Wrapped ('Plan: build Strata for AVX + {0}, without models (add them later by running the installer again).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' })) 2 'White'
-    } elseif ($nemoOnly) {
-        Write-Wrapped 'Plan: compile the NemoChonk engine for this PC and set up NemoChonk.' 2 'White'
+    } elseif ($sideOnly) {
+        Write-Wrapped ('Plan: compile the engine for this PC and set up: {0}.' -f $sideNames) 2 'White'
     } else {
         Write-Wrapped ('Plan: build Strata for AVX + {0}, then set up: {1} model(s).' -f $(if ($script:GpuBackend -eq 'hip') { 'AMD HIP' } else { 'CUDA' }), @($wanted).Count) 2 'White'
     }
@@ -5717,7 +6107,7 @@ function Start-Installer {
 
     if ($Yes -or $Update) { Wait-Screen }
 
-  } # end of: if (-not $nemo)
+  } # end of: if (-not $side)
 
     # =========================================================
     Show-ScreenTitle '5' '7' 'TOOLS (MISSING ONES ARE INSTALLED)'
@@ -5810,16 +6200,14 @@ function Start-Installer {
 
     Wait-Screen
 
-    if ($nemoOnly) {
-        $nemoRelease = ''
+    $sideArgs = @{ RootDir = $rootFull; Python = $python; VsPath = $vs; Cuda = $cuda; GpuArch = $gpuArch; GpuName = $gpuName; GpuMemGb = $gpuMemGb; RamGb = $ramGb; NpxExe = $npxExe; UvxExe = $uvxExe }
+    if ($sideOnly) {
+        $sideRelease = ''
         if ($Update) {
-            $nemoRelease = (Resolve-StrataTag).Tag
+            $sideRelease = (Resolve-StrataTag).Tag
             Save-InstallerSettings -RootDir $rootFull -Mode $script:StrataMode -Version $script:StrataPin
-            if ([version]$nemoRelease.TrimStart('v') -lt [version]$NemoStrataTag.TrimStart('v')) {
-                throw ('Strata {0} cannot run NemoChonk ({1} or newer is needed); the installed NemoChonk is left as it is.' -f $nemoRelease, $NemoStrataTag)
-            }
         }
-        Install-NemoChonk -RootDir $rootFull -Python $python -VsPath $vs -Cuda $cuda -GpuArch $gpuArch -GpuName $gpuName -GpuMemGb $gpuMemGb -RamGb $ramGb -NpxExe $npxExe -UvxExe $uvxExe -Release $nemoRelease
+        Install-SideEngines -Nemo ($nemoSel.Count -gt 0) -Glimmer ($gliSel.Count -gt 0) -Common $sideArgs -Release $sideRelease -Fatal $true
         $tr = $null
         if ($makeFilesLnk -and -not $NoShortcuts) { # v2026.12.0005: the shared files shortcut asked for on screen 2/7
             try {
@@ -5828,6 +6216,7 @@ function Start-Installer {
                 $lnkF.Save()
             } catch { Write-Status warn 'Shortcut' ('Strata AVX Files: ' + $_.Exception.Message) }
         }
+        Update-NemoShortcutName
         if (-not $NoTray) {
             $dataDir = Join-Path $rootFull 'Strata-data'
             $script:IconDir = Join-Path $dataDir 'icons'
@@ -5836,21 +6225,28 @@ function Start-Installer {
                 $dbRaw3 = Get-RemoteText -Url $modelDbUrl
                 if ($dbRaw3 -and $dbRaw3 -match 'Latest Update\s*=\s*(\d{4}-\d{2}-\d{2})') { $dbDate = $Matches[1] }
             }
-            $menuTag = ''
-            if ($nemoSel.Count -gt 0 -and $dbNoMap.ContainsKey($NemoId)) { $menuTag = [string]$dbNoMap[$NemoId] }
-            else { try { $hit = @(Get-ModelDatabase -Url $modelDbUrl) | Where-Object { $_.Id -eq $NemoId } | Select-Object -First 1; if ($hit) { $menuTag = [string]$hit.No } } catch { } }
+            $entries = @()
+            foreach ($id in @($NemoId, $GlimmerId)) {
+                $done = if ($id -eq $NemoId) { $script:NemoResult } else { $script:GlimmerResult }
+                if (-not $done) { continue }
+                $menuTag = ''
+                if ($dbNoMap.ContainsKey($id)) { $menuTag = [string]$dbNoMap[$id] }
+                else { try { $hit = @(Get-ModelDatabase -Url $modelDbUrl) | Where-Object { $_.Id -eq $id } | Select-Object -First 1; if ($hit) { $menuTag = [string]$hit.No } } catch { } }
+                $entries += $(if ($id -eq $NemoId) { New-NemoTrayEntry $menuTag $bench.Path } else { New-GlimmerTrayEntry $menuTag $bench.Path })
+            }
+            $main = if ($script:NemoResult) { $script:NemoResult } else { $script:GlimmerResult }
             $trayDir = Join-Path $dataDir 'tray'
             # an existing menu keeps its Strata and engine versions (they describe the Qwen4 build)
             $fresh = -not (Test-Path -LiteralPath (Join-Path $trayDir 'tray.json'))
             try {
-                $tr = Install-StrataTray -TrayDir $trayDir -IconPath (Get-IconFile 'strata') -Entries @(New-NemoTrayEntry $menuTag $bench.Path) `
-                    -StrataTag $(if ($fresh -or $Update) { $script:NemoResult.Tag } else { '' }) -EngineVersion $(if ($fresh -or $Update) { [regex]::Match([string]$script:NemoResult.Engine, '\d+(?:\.\d+)+').Value } else { '' }) `
+                $tr = Install-StrataTray -TrayDir $trayDir -IconPath (Get-IconFile 'strata') -Entries $entries `
+                    -StrataTag $(if ($fresh -or $Update) { $main.Tag } else { '' }) -EngineVersion $(if ($fresh -or $Update) { [regex]::Match([string]$main.Engine, '\d+(?:\.\d+)+').Value } else { '' }) `
                     -HfIcon (Get-IconFile 'hugging-face') -DbNoMap @{} -NewBuildDir '' -BenchVersion $bench.Version
                 if ($tr.Started) { Write-Status pass 'Tray' 'Notification-area menu started' }
                 else { Write-Status warn 'Tray' 'The menu did not start; open "Strata AVX Tray" from the Start menu' }
             } catch { Write-Status warn 'Tray' ('Not set up: {0}' -f $_.Exception.Message) }
         }
-        if ($Update -and -not $Auto -and ($NoTray -or $tr)) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir '' -NemoDir $script:NemoResult.BuildDir }
+        if ($Update -and -not $Auto -and ($NoTray -or $tr)) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir '' -NemoDir $(if ($script:NemoResult) { $script:NemoResult.BuildDir } else { '' }) -GliDir $(if ($script:GlimmerResult) { $script:GlimmerResult.BuildDir } else { '' }) }
         if (-not $Auto) {
             Write-Host "`n Press any key to continue..." -ForegroundColor Gray
             $null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
@@ -6361,18 +6757,8 @@ function Start-Installer {
     [IO.File]::WriteAllText($launcherPath, $LauncherSource, (New-Object System.Text.UTF8Encoding($false)))
     Write-Status pass 'Launcher' $launcherPath
 
-    $script:NemoResult = $null
-    if ($nemoSel.Count -gt 0) { # v2026.12.0005: NemoChonk chosen together with Qwen4 models
-        try {
-            $nemoRelease = $(if ($Update) { $tag } else { '' })
-            if ($nemoRelease -and [version]$nemoRelease.TrimStart('v') -lt [version]$NemoStrataTag.TrimStart('v')) {
-                Write-Status warn 'NemoChonk' ('Strata {0} cannot run it ({1} or newer is needed): the installed NemoChonk is left as it is' -f $nemoRelease, $NemoStrataTag)
-            } else {
-                Install-NemoChonk -RootDir $rootFull -Python $python -VsPath $vs -Cuda $cuda -GpuArch $gpuArch -GpuName $gpuName -GpuMemGb $gpuMemGb -RamGb $ramGb -NpxExe $npxExe -UvxExe $uvxExe -Release $nemoRelease
-            }
-        }
-        catch { Write-Status warn 'NemoChonk' ('Not installed: {0}' -f $_.Exception.Message); $script:NemoResult = $null }
-    }
+    # v2026.12.0005: NemoChonk / Glimmer chosen together with Qwen4 models
+    Install-SideEngines -Nemo ($nemoSel.Count -gt 0) -Glimmer ($gliSel.Count -gt 0) -Common $sideArgs -Release $(if ($Update) { $tag } else { '' }) -Fatal $false
 
     $desktop = [Environment]::GetFolderPath('Desktop')
     $script:IconDir = Join-Path $dataDir 'icons'
@@ -6412,6 +6798,7 @@ function Start-Installer {
     $benchVersion = $bench.Version
     $trayNote = ''
     $trayResult = $null
+    Update-NemoShortcutName
     if (-not $NoTray) {
         # Menu tag: database models keep their number from the list ([1], [2], ...); models installed
         # outside the list get the first free letter ([A], [B], ...). Tags persist in tray.json.
@@ -6458,6 +6845,11 @@ function Start-Installer {
             if ($dbNoMap.ContainsKey($NemoId)) { $nemoTag = [string]$dbNoMap[$NemoId] }
             $entries += New-NemoTrayEntry $nemoTag $benchPath
         }
+        if ($script:GlimmerResult) {
+            $gliTag = ''
+            if ($dbNoMap.ContainsKey($GlimmerId)) { $gliTag = [string]$dbNoMap[$GlimmerId] }
+            $entries += New-GlimmerTrayEntry $gliTag $benchPath
+        }
         try {
             $engineNum = [regex]::Match([string]$engineVersion, '\d+(?:\.\d+)+').Value
             $trayResult = Install-StrataTray -TrayDir (Join-Path $dataDir 'tray') -IconPath (Get-IconFile 'strata') -Entries $entries -StrataTag $tag -EngineVersion $engineNum -HfIcon (Get-IconFile 'hugging-face') -DbNoMap $dbNoMap -NewBuildDir $dir -BenchVersion $benchVersion # v2026.12.0002: kept entries follow the new build folder; v2026.12.0002: benchmark version
@@ -6493,6 +6885,7 @@ function Start-Installer {
     Write-Host ('    Strata          ' + $tag + '  (' + $tagNote + ')') -ForegroundColor White
     foreach ($s in $summary) { Write-Host ('    Start (Desktop) ' + $s.Bat) -ForegroundColor Cyan }
     if ($script:NemoResult) { Write-Host ('    Start (Desktop) ' + $script:NemoResult.Link) -ForegroundColor Cyan }
+    if ($script:GlimmerResult) { Write-Host ('    Start (Desktop) ' + $script:GlimmerResult.Link) -ForegroundColor Cyan }
     if ($trayNote) { Write-Host ('    Tray menu       ' + $trayNote) -ForegroundColor Cyan }
     Write-Host ''
     Write-Host ('    Installer time  {0:N0} min {1:N0} s' -f [math]::Floor($total.TotalMinutes), $total.Seconds) -ForegroundColor DarkGray
@@ -6502,7 +6895,7 @@ function Start-Installer {
     Show-FinalSummary
     if ($Update -and -not $Auto) {
         # keep the old build while the tray menu may still point to it
-        if ($NoTray -or $trayResult) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir $dir -NemoDir $(if ($script:NemoResult) { $script:NemoResult.BuildDir } else { '' }) }
+        if ($NoTray -or $trayResult) { Remove-OldBuildFolders -RootDir $rootFull -CurrentDir $dir -NemoDir $(if ($script:NemoResult) { $script:NemoResult.BuildDir } else { '' }) -GliDir $(if ($script:GlimmerResult) { $script:GlimmerResult.BuildDir } else { '' }) }
         else { Write-Status warn 'Cleanup' 'The tray menu was not updated: the previous build folder is kept' }
     }
     Write-Host "`n Installation process completed. Any issues report at:" -ForegroundColor Cyan
