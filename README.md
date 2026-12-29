@@ -233,20 +233,39 @@ If this project helped you, please click the "Star" button at the top of this pa
 
 ---
 
+<a id="release-highlights"></a>
+## 🆕 **2. Release Highlights**
+
+<a id="latest-version"></a>
+### 2.1 Latest Version
+
+**v2026.12.0008** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0008) · 29 Dec 2026
+
+### 🆕 **Highlights**
+- **LLM IQ test 1.0.0** — tray "Run LLM IQ Test": 35 tasks per run on every chosen model, one comparison report.
+- **Muse Glimmer tool calls fixed** — Files and Web tools in the web chat no longer stop with `tool message has no name and no matching tool_call_id`.
+- **Honest benchmark numbers for Muse Glimmer** — suffix speculation is off (`--suffix 0`); the benchmark at `temperature 0` no longer reports a speed that the chat does not reach.
+
+### ✨ **Changes**
+- An existing Muse Glimmer installation gets both fixes with `-Update`.
+
+---
+
 [↑ Back to top](#top)
 
 <a id="previous-releases"></a>
 ### 2.2 Previous Releases
 
-**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006) · 26 Dec 2026
+**v2026.12.0007** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0007) · 28 Dec 2026
 
 ### 🆕 **Highlights**
-- **AVX1 CPU expert kernel for NemoChonk** — GGUF IQ quants (IQ1–IQ4, Q4_K, Q8_0) on the `ncx` engine had no AVX1 kernel and ran through the scalar loop. On the reference PC (Xeon E5-1680 v2 + RTX 4070 Ti 12 GB) decode 8k went from **3.9 to 27.9 t/s** (benchmark 1.4.1, mode quick, one run each). Write-up: [EN](docs/NEMOCHONK_AVX1_KERNEL_EN.md) · [PL](docs/NEMOCHONK_AVX1_KERNEL_PL.md).
-- **Automatic rebuild** — an installed NemoChonk engine is rebuilt once to include the kernel (`-Update`). No model download is needed.
+- **Muse Glimmer 1.5 30B (experimental, NVIDIA only)** — `-Model glimmer` compiles the `strata-glimmer` engine of Strata v0.2.44 and installs the ISTA-DASLab GSQ-RCO `IQ3_XXS` GGUF with picture input, a tray entry and a desktop shortcut (14.7 GB).
+- **Settings for 12 GB cards** — KV cache `q4_1` and the picture reader on the CPU, as chosen by the Strata planner; no drafter.
+- **New name** — NemoChonk is shown as `Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS)`.
 
 ### ✨ **Changes**
-- NemoChonk is shown as `NemoChonk 95B (IQ2_XXS)` in the tray and on the desktop; the shortcut with the old name is removed.
-- The kernel is added to the cloned Strata sources only when every expected line is found; otherwise the engine is built without it and a warning is printed.
+- `-Update` rebuilds the Glimmer engine together with the others.
+- Muse Glimmer gets the Meta icon.
 
 ---
 
@@ -255,6 +274,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 <a id="older-releases"></a>
 ### 2.3 Older Releases
 
+**v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006)  
 **v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005)  
 **v2026.12.0004** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0004)  
 **v2026.12.0003** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0003)  
