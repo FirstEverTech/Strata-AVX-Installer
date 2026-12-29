@@ -5,7 +5,7 @@ All notable changes of the Strata AVX Installer. Versions are `year.month.build`
 ## [2026.12.0008] - 2026-12-29
 
 ### Added
-- **LLM IQ test 1.0.0** (`src/strata-iq-test.ps1`, tray "Run LLM IQ Test"): asks which installed models to test and how many runs (1 SHORT, 5 DEFAULT, 10 LONG), starts and stops each model, runs 35 tasks (math, logic, traps, honesty, instructions, context, code) and writes `report.md`, `results.csv` and `results.json` to `Strata-data\files\iq-results`. The installer downloads the script from the repository; the tray refreshes it on every start of the test. Code tasks run model-written Python without a sandbox (temporary folder, 10 s timeout).
+- **LLM IQ test 2.0.0** (`src/strata-iq-test.ps1`, tray "Run LLM IQ Test"): asks which installed models to test and how many runs (1 SHORT, 5 DEFAULT, 10 LONG), starts and stops each model and asks 78 tasks (logic, math, code, honesty, instructions, context). Logic, math and context tasks are generated from a seed in four difficulty levels; the result is a weighted score 0-100 in `report.md`, `results.csv` and `results.json` in `Strata-data\files\iq-results`. The installer downloads the script from the repository; the tray refreshes it on every start of the test. Code tasks run model-written Python without a sandbox (temporary folder, 10 s timeout). Description: `docs/STRATA_IQ_TEST_EN.md` / `_PL.md`.
 
 ### Fixed
 - **Muse Glimmer:** a tool call in the web chat (Files or Web) ended with `tool message has no name and no matching tool_call_id`. The tool loop of Strata v0.2.44 sends the tool result without the function name, which the chat template of the model requires; the installer patches `terminal\serve\server.py` of the cloned Glimmer sources.
