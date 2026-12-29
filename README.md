@@ -55,7 +55,9 @@ For detailed comparison articles and technical notes, see:
 → **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
 → **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
 → **[Test: Does AVX2 matter for local LLM inference?
- (#2)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/2)**
+ (#2)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/2)**  
+ → **[Strata IQ Test (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_EN.md)**  
+ → **[Strata IQ Test (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_PL.md)**  
 
 👉 [Share your feedback or report an issue!](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
@@ -242,7 +244,7 @@ If this project helped you, please click the "Star" button at the top of this pa
 **v2026.12.0008** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0008) · 29 Dec 2026
 
 ### 🆕 **Highlights**
-- **LLM IQ test 1.0.0** — tray "Run LLM IQ Test": 35 tasks per run on every chosen model, one comparison report.
+- **LLM IQ test 2.0.0** — tray "Run LLM IQ Test": 78 tasks per run on every chosen model, generated difficulty levels, one comparison report with a score 0-100.
 - **Muse Glimmer tool calls fixed** — Files and Web tools in the web chat no longer stop with `tool message has no name and no matching tool_call_id`.
 - **Honest benchmark numbers for Muse Glimmer** — suffix speculation is off (`--suffix 0`); the benchmark at `temperature 0` no longer reports a speed that the chat does not reach.
 
