@@ -1,5 +1,5 @@
 <#PSScriptInfo
-.VERSION 2026.12.0007
+.VERSION 2026.12.0008
 .GUID c7a91f52-3d6e-4f8a-9b2c-51e0d8a4f613
 .NAME Strata-AVX-Installer
 .AUTHOR Marcin Grygiel
@@ -13,6 +13,12 @@
 .REQUIREDSCRIPTS
 .EXTERNALSCRIPTDEPENDENCIES
 .RELEASENOTES
+v2026.12.0008
+- Muse Glimmer: fixed "tool message has no name and no matching tool_call_id" after a tool call in
+  the web chat (patch of the cloned Strata server).
+- Muse Glimmer: suffix speculation is off (--suffix 0), so the benchmark shows the chat speed.
+- Tray: new "Run LLM IQ Test" (src/strata-iq-test.ps1); benchmark and IQ test in their own menu group.
+- Muse Glimmer is now listed as Meta Muse Glimmer 1.5.
 v2026.12.0007
 - Experimental: -Model glimmer installs Muse Glimmer 1.5 30B (ISTA-DASLab GSQ-RCO IQ3_XXS) on the
   strata-glimmer engine of Strata v0.2.44 (NVIDIA only).
@@ -176,7 +182,7 @@ $ProgressPreference = 'SilentlyContinue'
 # =============================================
 # SCRIPT VERSION
 # =============================================
-$ScriptVersion = "2026.12.0007" # v2026.12.0007: Muse Glimmer 1.5 30B; NemoChonk renamed
+$ScriptVersion = "2026.12.0008" # v2026.12.0008: Muse Glimmer tool calls and suffix speculation
 $DisplayVersion = $ScriptVersion
 # =============================================
 
@@ -197,6 +203,7 @@ $script:PerfRows = @()             # rows of strata-performance.md
 $script:PerfShown = $false         # the [PERFORMANCE] line was already printed
 $creditsUrl    = $githubBaseUrl + "strata-avx-message.txt"
 $benchmarkUrl  = $githubBaseUrl + "strata_benchmark.py"
+$iqTestUrl     = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-iq-test.ps1" # v2026.12.0008: LLM IQ test
 $verFileUrl    = "https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-avx-installer.ver"
 # id -> list-number map used for the tray menu tags (filled from the model database when available)
 $dbNoMap       = @{}
@@ -2518,6 +2525,35 @@ function Start-Benchmark($st) {
     Write-Log 'Benchmark started.'
 }
 
+# v2026.12.0008: LLM IQ test (<root>\Strata-data\files\strata-iq-test.ps1, refreshed from the repository on every start)
+function Get-IqScriptPath { return (Join-Path (Split-Path -Parent $script:TrayDir) 'files\strata-iq-test.ps1') }
+function Get-IqVersion {
+    try {
+        $m = [regex]::Match((Get-Content -LiteralPath (Get-IqScriptPath) -Raw), "(?m)^\`$script:IqVersion\s*=\s*'([^']+)'")
+        if ($m.Success) { return $m.Groups[1].Value }
+    } catch { }
+    return ''
+}
+function Start-IqTest {
+    $path = Get-IqScriptPath
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $url = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/src/strata-iq-test.ps1?t=' + (Get-Date -Format 'yyyyMMddHHmmss')
+        $text = [string](Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 8 -ErrorAction Stop).Content
+        if ($text.Contains('$script:IqVersion')) {
+            [IO.File]::WriteAllText($path, ($text.TrimStart([char]0xFEFF) -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+        }
+    } catch { Write-Log ('IQ test update not available: {0}' -f $_.Exception.Message) }
+    if (-not (Test-Path -LiteralPath $path)) {
+        $script:TrayIcon.ShowBalloonTip(5000, 'Strata AVX Installer', 'The IQ test script was not found. Run the installer again.', [System.Windows.Forms.ToolTipIcon]::Warning)
+        return
+    }
+    $root = Split-Path -Parent (Split-Path -Parent $script:TrayDir)
+    $argLine = ('-NoProfile -ExecutionPolicy Bypass -NoExit -Command "& ''{0}'' -Root ''{1}''"' -f $path.Replace("'", "''"), $root.Replace("'", "''"))
+    Start-Process -FilePath $script:PsExe -ArgumentList $argLine -WorkingDirectory (Split-Path -Parent $path)
+    Write-Log 'IQ test started.'
+}
+
 function Format-Context([int]$Tokens) {
     # 131072 -> '128K', 1048576 -> '1M'
     if ($Tokens -le 0) { return 'N/A' }
@@ -3190,11 +3226,24 @@ function Invoke-TrayMode {
     $benchLabel = 'Run LLM Benchmark'
     if ($script:M.PSObject.Properties['benchVersion'] -and [string]$script:M.benchVersion) { $benchLabel += ' v' + ([string]$script:M.benchVersion).TrimStart('v') }
     $miBench  = New-MenuItem $benchLabel
+    # v2026.12.0008: LLM IQ test, both test entries with their own icons
+    $iqLabel = 'Run LLM IQ Test'
+    $iqVer = Get-IqVersion
+    if (-not $iqVer) { $iqVer = '1.0.0' }
+    $miIq = New-MenuItem ($iqLabel + ' v' + $iqVer)
+    foreach ($pair in @(@($miBench, 'benchIcon'), @($miIq, 'iqIcon'))) {
+        if (-not $script:M.PSObject.Properties[$pair[1]]) { continue }
+        $pic = New-IconObject ([string]$script:M.($pair[1])) 16
+        if ($pic) { try { $pair[0].Image = $pic.ToBitmap() } catch { } }
+    }
+    $miIq.Enabled = ($modelItems.Count -gt 0)
     $miRemove = New-MenuItem 'Remove installed model(s)' # v2026.12.0002: shorter label
     $miStop.Enabled = $false; $miBench.Enabled = $false
     [void]$menu.Items.Add($miStop)
-    [void]$menu.Items.Add($miBench)
     [void]$menu.Items.Add($miRemove)
+    [void]$menu.Items.Add((New-MenuSep))
+    [void]$menu.Items.Add($miBench)
+    [void]$menu.Items.Add($miIq)
     [void]$menu.Items.Add((New-MenuSep))
     $miConfig = New-MenuItem 'Configure Strata AVX'
     $miConfig.Add_Click({
@@ -3235,7 +3284,7 @@ function Invoke-TrayMode {
     [void]$menu.Items.Add($miExit)
     $script:TrayIcon.ContextMenuStrip = $menu
 
-    $script:Menu = @{ Info = $info; Stop = $miStop; Bench = $miBench; Startup = $miStartup; Models = $modelItems }
+    $script:Menu = @{ Info = $info; Stop = $miStop; Bench = $miBench; Iq = $miIq; Startup = $miStartup; Models = $modelItems }
 
     $refresh = {
         try {
@@ -3298,6 +3347,7 @@ function Invoke-TrayMode {
             foreach ($t in @($inf.Keys)) { $inf[$t].Text = ('{0,-12}{1}' -f $t, $v[$t]) }
             $script:Menu.Stop.Enabled = ($st.Ready -or $st.Loading)
             $script:Menu.Bench.Enabled = $st.Ready
+            $script:Menu.Iq.Enabled = (-not $st.Loading -and @($script:Menu.Models).Count -gt 0) # v2026.12.0008
             foreach ($mi in $script:Menu.Models) {
                 $mi.Checked = ($st.Ready -and $st.Entry -and [string]$st.Entry.id -eq [string]$mi.Tag.id)
             }
@@ -3368,6 +3418,7 @@ function Invoke-TrayMode {
     # v2026.12.0002: the title's click handler is set next to the menu header (above); nothing to do here
     $miStop.Add_Click({ try { Stop-Model } catch { Write-Log ('Stop failed: {0}' -f $_.Exception.Message) } })
     $miBench.Add_Click({ try { Start-Benchmark (Get-ModelState) } catch { Write-Log ('Benchmark failed: {0}' -f $_.Exception.Message) } })
+    $miIq.Add_Click({ try { Start-IqTest } catch { Write-Log ('IQ test failed: {0}' -f $_.Exception.Message) } })
     $miRemove.Add_Click({ try { Remove-InstalledModels $script:Menu.Models } catch { Write-Log ('Remove failed: {0}' -f $_.Exception.Message) } })
     $miStartup.Add_Click({
         try {
@@ -4009,6 +4060,7 @@ function Install-StrataTray {
                 }
                 if (Test-Path -LiteralPath ([string]$o.config)) {
                     if ([string]$o.id -like 'nemochonk*') { $o | Add-Member -NotePropertyName title -NotePropertyValue $NemoTitle -Force } # v2026.12.0007: renamed
+                    if ([string]$o.id -like 'muse-glimmer*') { $o | Add-Member -NotePropertyName title -NotePropertyValue $GlimmerTitle -Force } # v2026.12.0008: renamed
                     $newIcon = Resolve-ModelIcon $o # v2026.12.0005: entries of earlier runs get the current icon
                     if ($newIcon) { $o | Add-Member -NotePropertyName icon -NotePropertyValue $newIcon -Force }
                     $models += $o
@@ -4069,6 +4121,8 @@ function Install-StrataTray {
         installer  = $PSCommandPath
         icon       = $(if ($IconPath) { $IconPath } else { '' })
         hfIcon     = $(if ($HfIcon) { $HfIcon } else { '' })
+        benchIcon  = [string](Get-IconFile 'stopwatch') # v2026.12.0008
+        iqIcon     = [string](Get-IconFile 'brain') # v2026.12.0008
         models     = $models
     }
     [IO.File]::WriteAllText($manifestPath, (ConvertTo-Json -InputObject $manifest -Depth 6), $utf8)
@@ -4417,7 +4471,22 @@ function Install-BenchmarkScript([string]$FilesDir) {
         $m = [regex]::Match([string]$text, '(?m)^BENCH_VERSION\s*=\s*"([^"]+)"')
         if ($m.Success) { $version = $m.Groups[1].Value }
     } catch { }
+    Install-IqTestScript $FilesDir # v2026.12.0008
     return @{ Path = $path; Version = $version }
+}
+
+# v2026.12.0008: the LLM IQ test (src/strata-iq-test.ps1); without the repository the local copy is kept
+function Install-IqTestScript([string]$FilesDir) {
+    $path = Join-Path $FilesDir 'strata-iq-test.ps1'
+    $content = Get-RemoteText -Url $iqTestUrl
+    if ($content -and $content.Contains('$script:IqVersion')) {
+        [IO.File]::WriteAllText($path, ($content.TrimStart([char]0xFEFF) -replace "`r?`n", "`r`n"), (New-Object System.Text.UTF8Encoding($false)))
+        Write-Status pass 'IQ test' ('{0} (from the repository)' -f $path)
+    } elseif (Test-Path -LiteralPath $path) {
+        Write-Status warn 'IQ test' ('Repository copy unavailable: keeping {0}' -f $path)
+    } else {
+        Write-Status warn 'IQ test' ('Repository copy unavailable ({0}): the tray downloads it on first use' -f $script:LastDownloadError)
+    }
 }
 
 # newest NemoChonk run config of any build folder; $null when there is none
@@ -5300,7 +5369,7 @@ function Install-NemoChonk {
 $GlimmerStrataTag = 'v0.2.44'
 $GlimmerBuild     = 'GSQ-RCO-IQ3_XXS'
 $GlimmerId        = 'muse-glimmer-1.5-30b-gsq-rco'   # the ID of the model list
-$GlimmerTitle     = 'Muse Glimmer 1.5 30B (IQ3_XXS)'
+$GlimmerTitle     = 'Meta Muse Glimmer 1.5 30B (IQ3_XXS)' # v2026.12.0008
 $GlimmerModelFile = 'Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf'
 
 function Get-GlimmerConfig([string]$RootDir) {
@@ -5330,17 +5399,18 @@ function Set-GlimmerImages($j, [bool]$On) {
     $j.PSObject.Properties.Remove($from)
 }
 
-# v2026.12.0007: desktop shortcuts of an earlier NemoChonk install get the new title (file name and window title)
+# v2026.12.0007: desktop shortcuts of an earlier NemoChonk (v2026.12.0008: and Muse Glimmer) install get the new title (file name and window title)
 function Update-NemoShortcutName {
     $desktop = [Environment]::GetFolderPath('Desktop')
-    foreach ($old in 'NemoChonk 95B IQ2_XXS', 'NemoChonk 95B (IQ2_XXS)') {
+    foreach ($pair in @(@('NemoChonk 95B IQ2_XXS', $NemoTitle), @('NemoChonk 95B (IQ2_XXS)', $NemoTitle), @('Muse Glimmer 1.5 30B (IQ3_XXS)', $GlimmerTitle))) {
+        $old = $pair[0]; $new = $pair[1]
         foreach ($f in @(Get-ChildItem -LiteralPath $desktop -Filter ($old + ' AVX CUDA *.lnk') -File -ErrorAction SilentlyContinue)) {
             try {
                 $lnk = (New-Object -ComObject WScript.Shell).CreateShortcut($f.FullName)
-                $lnk.Arguments = $lnk.Arguments.Replace(('-Title "{0}"' -f $old), ('-Title "{0}"' -f $NemoTitle))
+                $lnk.Arguments = $lnk.Arguments.Replace(('-Title "{0}"' -f $old), ('-Title "{0}"' -f $new))
                 $lnk.Save()
-                Move-Item -LiteralPath $f.FullName -Destination (Join-Path $desktop $f.Name.Replace($old, $NemoTitle)) -Force
-                Write-Status pass 'Shortcut' ('Renamed to {0}' -f $NemoTitle)
+                Move-Item -LiteralPath $f.FullName -Destination (Join-Path $desktop $f.Name.Replace($old, $new)) -Force
+                Write-Status pass 'Shortcut' ('Renamed to {0}' -f $new)
             } catch { Write-Status warn 'Shortcut' ('Not renamed: {0}' -f $_.Exception.Message) }
         }
     }
@@ -5381,6 +5451,7 @@ else:
     plan = fit.plan(spec["vram_gb"], spec["ram_gib"], **hw)
     args = fit.launch_plan(model, spec["vram_gb"], spec["ram_gib"], mmproj_path=mmproj,
                            vision_mode=plan.vision_mode, kv=plan.kv_global, **hw)
+    args = list(args) + ["--suffix", "0"]  # v2026.12.0008: it runs only at temperature 0 (the benchmark)
     cfg = {
         "exe": spec["exe"],
         "args": args,
@@ -5405,6 +5476,23 @@ else:
     Path(spec["config"]).write_text(json.dumps(cfg, indent=2), encoding="utf-8")
     print(plan.note + ": " + " ".join(args[2:]))
 '@
+
+# v2026.12.0008: Strata's MCP tool loop sends tool results without "name"; the Muse template requires it
+function Repair-GlimmerServer {
+    param([string]$Terminal)
+    $path = Join-Path $Terminal 'serve\server.py'
+    $old = 'messages += [{"role": "tool", "content": r} for r in results]'
+    $new = 'messages += [{"role": "tool", "name": c.name, "content": r} for c, r in zip(calls, results)]'
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $text = [IO.File]::ReadAllText($path, $utf8)
+    if ($text.Contains($new)) { Write-Status pass 'Tool calls' 'Server already patched'; return }
+    if (-not $text.Contains($old)) {
+        Write-Status warn 'Tool calls' 'The line to patch is not in serve\server.py of this Strata version; not changed'
+        return
+    }
+    [IO.File]::WriteAllText($path, $text.Replace($old, $new), $utf8)
+    Write-Status pass 'Tool calls' 'Server patched'
+}
 
 function Install-Glimmer {
     param(
@@ -5450,6 +5538,7 @@ function Install-Glimmer {
     New-Item -ItemType Directory -Force -Path $logDir | Out-Null
     $script:StepLogDir = $logDir
     Write-Status pass 'Sources' ('Strata {0}' -f $tag)
+    Repair-GlimmerServer $terminal # v2026.12.0008
 
     # ---- engine: standalone build of target strata-glimmer
     $script:InstallStage = 'Glimmer engine'
@@ -5581,6 +5670,8 @@ function Install-Glimmer {
         $icon = Resolve-ModelIcon ([pscustomobject]@{ id = $GlimmerId; title = $title })
         if ($icon) { $lnk.IconLocation = ($icon + ',0') }
         $lnk.Save()
+        # v2026.12.0008: the shortcut under the earlier title is removed
+        Remove-Item -LiteralPath (Join-Path ([Environment]::GetFolderPath('Desktop')) ('Muse Glimmer 1.5 30B (IQ3_XXS) AVX CUDA {0}.lnk' -f $cudaLabel)) -Force -ErrorAction SilentlyContinue
         Write-Status pass 'Shortcut' $lnkPath
     }
     Write-Host ''
