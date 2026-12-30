@@ -1,6 +1,6 @@
 # # Top Trending GPT-Generated Unified Format (GGUF) LLMs
 
-Latest Update = 2026-12-28
+Latest Update = 2026-12-29
 
 ## Models
 
@@ -16,8 +16,9 @@ Latest Update = 2026-12-28
 | 8 | [Swift Qwen4 35B A3B GSQ-RCO (IQ3_XXS)](https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B-GSQ-RCO-GGUF) | swift-qwen4-35b-a3b-gsq-rco | IQ3_XXS + BF16 n-gram | 56.5 GB | 56.8B (3.8B active) | 1M | [ukisai](https://huggingface.co/ukisai) | 2 | 2026-12-14 |
 | 9* | [Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS)](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF) | nemochonk-nano-95b-gsq-rco | IQ2_XXS | 26.2 GB | 95B (7B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 1 | 2026-12-25 |
 | 10* | [Meta Muse Glimmer 1.5 30B (IQ3_XXS)](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF) | muse-glimmer-1.5-30b-gsq-rco | IQ3_XXS | 14.7 GB | 29.6B (dense) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 2 | 2026-12-28 |
+| 11* | [DeepSeek V4.1 Flash 1214 (IQ1_S)](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF) | deepseek-v4.1-flash-1214-gsq-rco | IQ1_S | 223.5 GB | 763B (16B active) | 1M | [ISTA-DASLab](https://huggingface.co/ISTA-DASLab) | 8 | 2026-12-29 |
 
-`9*` = experimental, NVIDIA only, needs Strata AVX Installer 2026.12.0005 or newer. `10*` = experimental, NVIDIA only, needs 2026.12.0007 or newer.
+`9*` = experimental, NVIDIA only, needs Strata AVX Installer 2026.12.0005 or newer. `10*` = experimental, NVIDIA only, needs 2026.12.0007 or newer. `11*` = experimental, NVIDIA only, 12 GB+ VRAM, needs 2026.12.0009 or newer; not part of "all".
 
 ## Download Links
 
@@ -68,6 +69,17 @@ Latest Update = 2026-12-28
 - [Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS.gguf)
 - [mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf](https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF/resolve/50d3ef7c9a9df569ab7ada95cb9bd816bb9279e1/mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf)
 
+### deepseek-v4.1-flash-1214-gsq-rco
+
+- [DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00001-of-00005.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00001-of-00005.gguf)
+- [DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00002-of-00005.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00002-of-00005.gguf)
+- [DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00003-of-00005.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00003-of-00005.gguf)
+- [DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00004-of-00005.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00004-of-00005.gguf)
+- [DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00005-of-00005.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S-00005-of-00005.gguf)
+- [DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf)
+- [dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf)
+- [mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf](https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf)
+
 ## Explanatory Notes
 
 ### Why split files?
@@ -108,6 +120,7 @@ The exact modification and its scope vary by publisher.
 - Swift Qwen4 GSQ-RCO: both IQ3_XXS shards are required; shard 2 contains the bundled BF16 n-gram table.
 - NemoChonk GSQ-RCO: one GGUF file. The installer also downloads the tokenizer files and the Strata Vision pack (1.6 GB) for picture input; GGUF `mmproj` files are not supported by its engine.
 - Muse Glimmer GSQ-RCO: one GGUF file plus the Q8_0 picture reader (mmproj); no drafter on 12 GB cards.
+- DeepSeek V4.1 Flash IQ1_S: five model shards (103.8 GB = 96.71 GiB), the Engram table (110.6 GB = 103.00 GiB), the DSpark-3 drafter (8.5 GB) and the Q8_0 mmproj (0.5 GB). The `Size` column is the total download.
 
 ### No. / ID
 `No.` = display order; **1 = default** (the one scripts should pick if no ID is given).
