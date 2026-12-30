@@ -2,6 +2,15 @@
 
 All notable changes of the Strata AVX Installer. Versions are `year.month.build`.
 
+## [2026.12.0009] - 2026-12-30
+
+### Added
+- **Experimental DeepSeek V4.1 Flash path** (`-Model deepseek` or No. `11*`, NVIDIA only, compute capability 7.5+, 12 GB+ VRAM): builds the `strata-dsv41` engine of Strata v0.2.46 in `DeepSeek-<version>-avx-cuda-<cuda>` and installs `DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S` with the Engram IQ4_NL table, the DSpark-3 drafter and the Q8_0 mmproj in `Strata-data\deepseek41` (223.5 GB).
+- DeepSeek in `models\_other` (all five shards), in the tray (context, Images, Web, Files, removal), with a desktop shortcut and the DeepSeek icon; `-Update` rebuilds its engine.
+
+### Changed
+- `all` / `[A]` does not include DeepSeek.
+
 ## [2026.12.0008] - 2026-12-29
 
 ### Added
