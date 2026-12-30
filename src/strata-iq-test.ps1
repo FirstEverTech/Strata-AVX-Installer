@@ -43,8 +43,18 @@
 .PARAMETER StopRunning
     Stop a running model without asking.
 
+.PARAMETER Publish
+    Publish the result without asking.
+
+.PARAMETER NoPublish
+    Keep the result local, do not ask.
+
+.PARAMETER Nick
+    Name shown in the public results table. Default: ask, else Anonymous.
+
 .NOTES
-    Version 2.0.0 (29 December 2026). Windows PowerShell 5.1 or PowerShell 7.
+    Version 2.1.0 (30 December 2026). Windows PowerShell 5.1 or PowerShell 7.
+    2.1.0 - optional publishing of full runs (seed 2026, default settings) to a GitHub issue.
     2.0.0 - generated tasks with a difficulty ladder, 78 tasks, weighted score 0-100, new code, honesty tasks.
     1.0.1 - code with "from __future__" no longer fails; the report shows the given answer of instruction tasks.
     1.0.0 - first version.
@@ -61,10 +71,14 @@ param(
     [ValidateRange(1, 1000000)][int]$Seed = 2026,
     [string]$DumpTasks = '',
     [int]$ReadyTimeoutMin = 20,
-    [switch]$StopRunning
+    [switch]$StopRunning,
+    [switch]$Publish,
+    [switch]$NoPublish,
+    [string]$Nick = ''
 )
 
-$script:IqVersion = '2.0.0'
+$script:IqVersion = '2.1.0'
+$script:EndpointUrl = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/strata-iq-endpoint.txt'
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -100,7 +114,7 @@ function Show-Banner {
     Write-BannerRow 'Author: Marcin Grygiel / GitHub.com/FirstEverTech' 'Green'
     Write-BannerRow
     Write-BannerRow 'Builds Strata for AVX CPUs and runs local GGUF models offline.'
-    Write-BannerRow 'Measures reasoning, instructions and code, publishes nothing.'
+    Write-BannerRow 'Measures reasoning, instructions and code. Publishes only if you agree.'
     Write-BannerRow 'Use at your own risk.'
     Write-BannerRow
     Write-Host (('*' * 73) + '/') -ForegroundColor Gray -BackgroundColor DarkBlue
@@ -1043,6 +1057,76 @@ function Save-Results([string]$Folder, $Records, $Settings, [string]$System) {
     if ($csv) { $csv | Export-Csv -LiteralPath (Join-Path $Folder 'results.csv') -NoTypeInformation -Encoding UTF8 }
 }
 
+# ================================================================ publishing
+function Test-Comparable {
+    return (-not $Only) -and $Seed -eq 2026 -and $MaxTokens -eq 16000 -and $Temperature -eq 0
+}
+function Get-PublicNick([string]$Text) {
+    $t = ($Text -replace '\s+', ' ').Trim()
+    if ($t.Length -gt 32) { $t = $t.Substring(0, 32).Trim() }
+    if ($t) { return $t }
+    return 'Anonymous'
+}
+function Read-PublishChoice {
+    # asked before the test, so that a long run needs nobody at the keyboard afterwards
+    $no = @{ Publish = $false; Nick = '' }
+    if ($NoPublish) { return $no }
+    if (-not (Test-Comparable)) {
+        if ($Publish) { Say warn 'Not publishable: -Only, -Seed, -MaxTokens and -Temperature must keep their defaults.' }
+        return $no
+    }
+    $name = $Nick
+    if (-not $Publish) {
+        if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected) { return $no }
+        Write-Host ''
+        Write-Host '  [SENT]  ' -ForegroundColor Green -NoNewline
+        Write-Host 'Nick, CPU, GPU, RAM, model names, scores and time.' -ForegroundColor White
+        $ans = (Read-Line 'Publish the result on GitHub? [Y/N]').Trim()
+        if ($ans -and $ans -notmatch '^(?i)y(es)?$') { return $no }
+        if (-not $name) { $name = Read-Line 'Your nick/name [Enter = Anonymous]' }
+    }
+    return @{ Publish = $true; Nick = (Get-PublicNick $name) }
+}
+function Get-Submission($Records, $Settings, [string]$Name) {
+    $models = @(foreach ($rec in $Records) {
+        if ($rec.Problem -or $rec.Runs.Count -ne $Settings.runs) { continue }
+        $s = Get-Summary $rec
+        if ($s.Errors -gt 0) { continue }
+        [ordered]@{ title = [string]$rec.Model.Title; score = [math]::Round([double]$s.Score, 1); passed = [math]::Round([double]$s.Passed, 1)
+            runs = [int]$rec.Runs.Count; minutes = [math]::Round([double]$s.Minutes, 1) }
+    })
+    $cpu = ''; $gpu = ''; $ram = 0
+    try { $cpu = ([string]@(Get-CimInstance Win32_Processor)[0].Name -replace '\s+', ' ').Trim() } catch { }
+    try { $ram = [int][math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB) } catch { }
+    try {
+        $q = [string](& nvidia-smi '--query-gpu=name,memory.total' '--format=csv,noheader,nounits' 2>$null | Select-Object -First 1)
+        $part = @($q -split ',')
+        if ($part.Count -eq 2) { $gpu = '{0} {1} GB' -f $part[0].Trim(), [int][math]::Round([double]$part[1] / 1024) }
+    } catch { }
+    return [ordered]@{ schema = 1; version = $script:IqVersion; nick = $Name; seed = [int]$Settings.seed; tasks = [int]$Settings.tasks
+        only = [string]$Settings.only; max_tokens = [int]$Settings.max_tokens; temperature = [double]$Settings.temperature
+        cpu = $cpu; gpu = $gpu; ram_gb = $ram; models = $models }
+}
+function Submit-Results($Records, $Settings, [string]$Name, [string]$Folder) {
+    $sub = Get-Submission $Records $Settings $Name
+    if (@($sub.models).Count -eq 0) { Say warn 'Not published: no model has all runs without server errors.'; return }
+    $file = Join-Path $Folder 'submission.json'
+    try {
+        $json = ConvertTo-Json -InputObject $sub -Depth 5
+        [IO.File]::WriteAllText($file, $json, $utf8)
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $url = ([string](Invoke-RestMethod -Uri $script:EndpointUrl -UseBasicParsing -TimeoutSec 15)).Trim([char[]]@([char]0xFEFF, ' ', "`r", "`n", "`t"))
+        if (-not $url.StartsWith('https://script.google.com/')) { throw 'invalid endpoint address' }
+        Say info ('Publishing as {0} ...' -f $Name)
+        $reply = Invoke-RestMethod -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ($utf8.GetBytes($json)) -UseBasicParsing -TimeoutSec 60
+        if (-not $reply.ok) { throw $(if ($reply.error) { [string]$reply.error } else { 'rejected by the server' }) }
+        Say pass ('Published: {0} row(s) written, {1} better or equal row(s) kept.' -f $reply.added, $reply.kept)
+    } catch {
+        Say warn ('Not published: ' + $_.Exception.Message)
+        Say info ('The submission is saved in: ' + $file)
+    }
+}
+
 # ================================================================ questions
 function ConvertTo-Picks([string]$Text, [int]$Count) {
     $Text = $Text.Trim()
@@ -1122,6 +1206,7 @@ if ($Models) {
     $chosen = @($picks | ForEach-Object { $list[$_] })
 } else { $chosen = @(Read-ModelChoice $list) }
 if ($Runs -le 0) { $Runs = Read-RunCount }
+$share = Read-PublishChoice
 
 foreach ($port in @($chosen | ForEach-Object { $_.Port } | Select-Object -Unique)) {
     if (-not (Test-PortOpen $port)) { continue }
@@ -1241,4 +1326,5 @@ foreach ($rec in $records) { if ($rec.Problem) { Say warn ('{0}: {1}' -f $rec.Mo
 Write-Host ''
 Say pass ('Report: ' + (Join-Path $folder 'report.md'))
 Say info ('Time: {0} min' -f [math]::Round(((Get-Date) - $started).TotalMinutes))
+if ($share.Publish) { Submit-Results $records $settings $share.Nick $folder }
 Write-Host ''
