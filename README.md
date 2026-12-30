@@ -53,12 +53,15 @@ For detailed comparison articles and technical notes, see:
 → **[Kernel AVX1 dla NemoChonk: z 3,9 do 27,9 t/s na CPU bez AVX2 (PL)](docs/NEMOCHONK_AVX1_KERNEL_PL.md)**  
 → **[Strata AVX vs Magnitude: Head-to-Head on Identical Hardware (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_EN_2026.md)**  
 → **[Strata AVX vs Magnitude: bezpośrednie porównanie na identycznym sprzęcie (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA-AVX-VS-MAGNITUDE_PL_2026.md)**  
+→ **[Strata IQ Test (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_EN.md)**  
+→ **[Strata IQ Test (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_PL.md)**  
+
+For community results, see:  
 → **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
 → **[Test: Does AVX2 matter for local LLM inference?
  (#2)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/2)**  
 → **[Test: Community results of the Strata AVX IQ Test for local LLMs (#3)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/3)**  
- → **[Strata IQ Test (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_EN.md)**  
- → **[Strata IQ Test (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_PL.md)**  
+
 
 👉 [Share your feedback or report an issue!](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
