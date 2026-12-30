@@ -56,6 +56,7 @@ For detailed comparison articles and technical notes, see:
 → **[Benchmark Results & Community Submissions (#1)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/1)**  
 → **[Test: Does AVX2 matter for local LLM inference?
  (#2)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/2)**  
+→ **[Test: Community results of the Strata AVX IQ Test for local LLMs (#3)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/3)**  
  → **[Strata IQ Test (EN)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_EN.md)**  
  → **[Strata IQ Test (PL)](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/docs/STRATA_IQ_TEST_PL.md)**  
 
