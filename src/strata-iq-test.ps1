@@ -53,7 +53,8 @@
     Name shown in the public results table. Default: ask, else Anonymous.
 
 .NOTES
-    Version 2.1.0 (30 December 2026). Windows PowerShell 5.1 or PowerShell 7.
+    Version 2.1.1 (30 December 2026). Windows PowerShell 5.1 or PowerShell 7.
+    2.1.1 - the [SENT] line says what will be published.
     2.1.0 - optional publishing of full runs (seed 2026, default settings) to a GitHub issue.
     2.0.0 - generated tasks with a difficulty ladder, 78 tasks, weighted score 0-100, new code, honesty tasks.
     1.0.1 - code with "from __future__" no longer fails; the report shows the given answer of instruction tasks.
@@ -77,7 +78,7 @@ param(
     [string]$Nick = ''
 )
 
-$script:IqVersion = '2.1.0'
+$script:IqVersion = '2.1.1'
 $script:EndpointUrl = 'https://raw.githubusercontent.com/FirstEverTech/Strata-AVX-Installer/main/data/strata-iq-endpoint.txt'
 $ErrorActionPreference = 'Stop'
 $inv = [Globalization.CultureInfo]::InvariantCulture
@@ -135,7 +136,8 @@ function Show-InfoBox([string[]]$Titles, [string]$Mode, [string]$Context, [strin
     Write-Host ' [EXIT]      ' -ForegroundColor White -NoNewline; Write-Host 'Press Ctrl+C to stop the test and the model.' -ForegroundColor DarkGray
     Write-Host $bar -ForegroundColor Green
     Write-Host ''
-    Write-Host ' [SENT]' -ForegroundColor Green -NoNewline; Write-Host '  Nothing. Results stay on this PC.' -ForegroundColor White
+    $sent = if ($script:share -and $script:share.Publish) { '  After the test, as {0}: CPU, GPU, RAM, models, scores, time.' -f $script:share.Nick } else { '  Nothing. Results stay on this PC.' }
+    Write-Host ' [SENT]' -ForegroundColor Green -NoNewline; Write-Host $sent -ForegroundColor White
 }
 
 # ================================================================ tasks (generated from -Seed; same seed = same tasks on every PC)
