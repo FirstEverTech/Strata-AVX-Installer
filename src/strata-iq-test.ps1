@@ -54,7 +54,8 @@
 
 .NOTES
     Version 2.1.1 (30 December 2026). Windows PowerShell 5.1 or PowerShell 7.
-    2.1.1 - the [SENT] line says what will be published.
+    2.1.1 - the [SENT] line says what will be published; cpu6502 accepts "MOS Technology, Inc." and a trailing
+            remark in parentheses (2.1.0 marked these correct answers as failed).
     2.1.0 - optional publishing of full runs (seed 2026, default settings) to a GitHub issue.
     2.0.0 - generated tasks with a difficulty ladder, 78 tasks, weighted score 0-100, new code, honesty tasks.
     1.0.1 - code with "from __future__" no longer fails; the report shows the given answer of instruction tasks.
@@ -666,6 +667,8 @@ function Test-Answer($Task, [string]$Reply) {
         }
         'exact' {
             $a = $a -replace '\u00B0\s*C?', ''
+            # company name: a trailing "(...)" and "Inc." are not part of the answer
+            if ($Task.Name -ceq 'cpu6502') { $a = $a -replace '\s*\(.*\)[\s.]*$', '' -replace ',?\s*\bInc\b\.?\s*$', '' }
             $n = Get-Norm $a
             foreach ($o in @($Task.Expect)) { if ($n -ceq (Get-Norm $o)) { return $true } }
             $first = [string]@($Task.Expect)[0]
