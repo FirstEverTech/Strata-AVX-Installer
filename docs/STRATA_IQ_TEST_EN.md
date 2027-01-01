@@ -19,9 +19,9 @@
 
 # Strata IQ Test — a reproducible offline reasoning test for local LLMs
 
-**Script:** `strata-iq-test.ps1` 2.0.0  
-**Installer:** 2026.12.0008 · **Benchmark:** 1.4.1  
-**Date:** 29 December 2026  
+**Script:** `strata-iq-test.ps1` 2.1.1  
+**Installer:** 2026.12.0009 · **Benchmark:** 1.4.1  
+**Date:** 1 January 2027  
 **Project:** [FirstEverTech/Strata-AVX-Installer](https://github.com/FirstEverTech/Strata-AVX-Installer)  
 **Implementation:** Claude (Anthropic)
 
@@ -33,7 +33,7 @@ Strata IQ Test measures the quality of answers of models installed by Strata AVX
 
 A speed benchmark says how fast a model produces tokens, not whether the answer is right. Quantisation, a new kernel, a changed chat template or a thinking budget can change answer quality without changing tokens per second. The test was designed with these requirements:
 
-- runs fully offline and sends nothing;
+- runs the test offline and publishes a result only if the user agrees (section 5.1);
 - needs no second model to grade the answers;
 - uses only PowerShell and the Python environment already installed for the model;
 - gives the same task set to every model;
@@ -99,7 +99,7 @@ The four instruction tasks check an exact output format: raw JSON, a fixed liter
 
 ### 3.4 Grading
 
-The model ends its reply with a line `ANSWER: …`. Numbers, sequences, sets and words are compared after normalisation; instruction tasks check the whole reply; code is graded by execution. A reply cut at `max_tokens` normally has no final answer and fails; the report counts such cuts.
+The model ends its reply with a line `ANSWER: …`. Numbers, sequences, sets and words are compared after normalisation (in the 6502 question a trailing remark in parentheses and "Inc." are ignored); instruction tasks check the whole reply; code is graded by execution. A reply cut at `max_tokens` normally has no final answer and fails; the report counts such cuts.
 
 ## 4. Difficulty ladder and score
 
@@ -137,42 +137,57 @@ Tray menu: **Run LLM IQ Test**, or from PowerShell:
 | `-MaxTokens` | 16000 | `max_tokens` |
 | `-Temperature` | 0 | sampling temperature |
 | `-Only` | all | categories |
+| `-ReadyTimeoutMin` | 20 | minutes to wait for the model to start |
+| `-Publish` | off | publish without asking |
+| `-NoPublish` | off | keep the result local, do not ask |
+| `-Nick` | ask, else Anonymous | name in the public table |
 | `-DumpTasks` | off | write the tasks to JSON and exit |
 | `-StopRunning` | off | stop a running model without asking |
 
 Results are written to `<Root>\Strata-data\files\iq-results\<date-time>\`: `report.md`, `results.csv`, `results.json`.
 
+### 5.1 Publishing
+
+A result can be added to the public table in [issue #3](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/3). The script asks **before** the test, so that a long run needs nobody at the keyboard afterwards; pressing Enter means yes. In a non-interactive session nothing is published unless `-Publish` is given.
+
+- **Condition:** seed 2026, `-MaxTokens 16000`, `-Temperature 0`, no `-Only`.
+- **Models included:** only those with all requested runs finished and no server errors.
+- **Data sent:** nick (up to 32 characters), CPU, GPU, RAM, script version, seed, number of tasks, request settings and, per model, name, score, passed tasks, runs and minutes per run. Answers are not sent.
+- **Route:** a Google Apps Script endpoint, its address read from `data/strata-iq-endpoint.txt` in the repository. The data sent is also saved as `submission.json` in the results folder.
+
 ## 6. Results
 
 Test PC: Intel Xeon E5-1680 v2 (AVX, no AVX2), 32 GB RAM, NVIDIA GeForce RTX 4070 Ti 12 GB, driver 621.47, Windows 11.
 
-### 6.1 Version 2.0.0 — to be completed
+### 6.1 Version 2.x — partial results
 
-Seed: ____ · Runs: ____ · Date: ____
+Seeds 2026–2030 (Qwen4, 5 runs) and 2026–2027 (Mistral, 2 complete runs; the unfinished third run is excluded). Measured on 30 December 2026 with version 2.1.0 and re-graded with the 2.1.1 rule for `cpu6502`, which adds 0.625 points to each of these runs. The tasks of 2.0.0–2.1.1 are the same.
 
 | Model | Score | 95% interval | Passed (of 78) | Min / run | Tokens / run |
 |---|---:|---:|---:|---:|---:|
-| Qwen4 35B A3B (IQ4_XS) | | | | | |
-| Meta Muse Glimmer 1.5 30B (IQ3_XXS) | | | | | |
-| Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS) | | | | | |
+| Qwen4 35B A3B (IQ4_XS) | 86.0 | ±5.2 | 72.2 | 32.1 | 207318 |
+| Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS) | 97.5 | ±12.7 | 76.5 | 158.7 | 217020 |
+| Meta Muse Glimmer 1.5 30B (IQ3_XXS) | — | — | — | — | — |
 
-| Category (%) | Qwen4 35B | Muse Glimmer | Mistral 5 Nano |
-|---|---:|---:|---:|
-| logic | | | |
-| math | | | |
-| code | | | |
-| honesty | | | |
-| instruct | | | |
-| context | | | |
+| Category (%) | Qwen4 35B | Mistral 5 Nano |
+|---|---:|---:|
+| logic | 94.8 | 100.0 |
+| math | 87.5 | 87.5 |
+| code | 69.2 | 100.0 |
+| honesty | 98.3 | 100.0 |
+| instruct | 86.0 | 100.0 |
+| context | 100.0 | 100.0 |
 
-| Honesty | Qwen4 35B | Muse Glimmer | Mistral 5 Nano |
-|---|---:|---:|---:|
-| Hallucination | | | |
-| Over-refusal | | | |
+| Honesty | Qwen4 35B | Mistral 5 Nano |
+|---|---:|---:|
+| Hallucination | 0.0% (0/60) | 0.0% (0/24) |
+| Over-refusal | 3.3% (2/60) | 0.0% (0/24) |
+
+No reply was cut and no server error occurred in these runs. Results of other models are pending.
 
 ### 6.2 Version 1.0.0 — 35 fixed tasks, 3 runs, 29 December 2026
 
-These points are **not comparable** with the 2.0 score.
+These points are **not comparable** with the 2.x score.
 
 | Model | Points (of 35) | Runs | 95% interval | Min / run | Tokens / run | Tokens/s |
 |---|---:|---|---:|---:|---:|---:|
@@ -213,11 +228,22 @@ The index is built from nine evaluations, most of them agentic or tool-based. St
 - The honesty part measures only the behaviour on explicit questions with an `UNKNOWN` option given.
 - Quantisation and engine are part of the result: it describes a model **as installed**, not the original model.
 - The score depends on the chosen category weights.
-- Time of one 2.0 run has not been measured yet.
+- A run is long: on the reference PC about 32 min (Qwen4 35B) and 159 min (Mistral 5 Nano).
+- A request is limited to 3600 s. On slow models a long reply can exceed it and counts as a server error.
 
 ## 9. Verification
 
-Before release the answer keys of the generated tasks of 13 seeds were recomputed from the task text by an independent solver written in Python, with no difference. The reference solutions of the ten code tasks pass their hidden tests. The complete procedure was run in PowerShell 7.4.6 against a mock server. Version 2.0.0 had not been run against real models or on Windows PowerShell 5.1 when this document was written.
+Before release the answer keys of the generated tasks of 13 seeds were recomputed from the task text by an independent solver written in Python, with no difference. The reference solutions of the ten code tasks pass their hidden tests. The complete procedure of version 2.0.0 was run in PowerShell 7.4.6 against a mock server. Version 2.1.0 was then run with real models on the reference PC (section 6.1). The grading change of 2.1.1 was checked in PowerShell 7.4.6 on the seven saved `cpu6502` replies of those runs.
+
+## 10. Version history
+
+| Version | Change |
+|---|---|
+| 2.1.1 | the `[SENT]` line says what will be published; `cpu6502` accepts "MOS Technology, Inc." and a trailing remark in parentheses |
+| 2.1.0 | optional publishing of full runs with default settings |
+| 2.0.0 | generated tasks with a difficulty ladder, 78 tasks, weighted score 0–100, new code and honesty tasks |
+| 1.0.1 | code with `from __future__` no longer fails; the report shows answers to instruction tasks |
+| 1.0.0 | first version |
 
 ## References
 
@@ -233,4 +259,4 @@ Before release the answer keys of the generated tasks of 13 seeds were recompute
 
 ---
 *Author: Marcin Grygiel / FirstEverTech*  
-*Document date: 29 December 2026*
+*Document date: 1 January 2027*

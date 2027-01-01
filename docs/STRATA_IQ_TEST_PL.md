@@ -19,9 +19,9 @@
 
 # Strata IQ Test — powtarzalny test rozumowania dla lokalnych modeli LLM
 
-**Skrypt:** `strata-iq-test.ps1` 2.0.0  
-**Instalator:** 2026.12.0008 · **Benchmark:** 1.4.1  
-**Data:** 29 grudnia 2026  
+**Skrypt:** `strata-iq-test.ps1` 2.1.1  
+**Instalator:** 2026.12.0009 · **Benchmark:** 1.4.1  
+**Data:** 1 stycznia 2027  
 **Projekt:** [FirstEverTech/Strata-AVX-Installer](https://github.com/FirstEverTech/Strata-AVX-Installer)  
 **Implementacja:** Claude (Anthropic)
 
@@ -33,7 +33,7 @@ Strata IQ Test mierzy jakość odpowiedzi modeli zainstalowanych przez Strata AV
 
 Benchmark prędkości mówi, jak szybko model generuje tokeny, a nie czy odpowiedź jest poprawna. Kwantyzacja, nowy kernel, zmieniony szablon czatu lub budżet myślenia mogą zmienić jakość odpowiedzi bez zmiany liczby tokenów na sekundę. Założenia testu:
 
-- działa w pełni offline i niczego nie wysyła;
+- wykonuje test offline i publikuje wynik tylko za zgodą użytkownika (rozdział 5.1);
 - nie wymaga drugiego modelu do oceny odpowiedzi;
 - używa tylko PowerShella i środowiska Python zainstalowanego już dla modelu;
 - daje każdemu modelowi ten sam zestaw zadań;
@@ -99,7 +99,7 @@ Cztery zadania instrukcyjne sprawdzają dokładny format wyjścia: czysty JSON, 
 
 ### 3.4 Ocenianie
 
-Model kończy odpowiedź linią `ANSWER: …`. Liczby, sekwencje, zbiory i słowa są porównywane po normalizacji; zadania instrukcyjne sprawdzają całą odpowiedź; kod jest oceniany przez wykonanie. Odpowiedź ucięta na `max_tokens` zwykle nie ma odpowiedzi końcowej i jest niezaliczona; raport liczy takie ucięcia.
+Model kończy odpowiedź linią `ANSWER: …`. Liczby, sekwencje, zbiory i słowa są porównywane po normalizacji (w pytaniu o 6502 pomijany jest końcowy dopisek w nawiasie i „Inc.”); zadania instrukcyjne sprawdzają całą odpowiedź; kod jest oceniany przez wykonanie. Odpowiedź ucięta na `max_tokens` zwykle nie ma odpowiedzi końcowej i jest niezaliczona; raport liczy takie ucięcia.
 
 ## 4. Drabina trudności i punktacja
 
@@ -137,42 +137,57 @@ Menu w zasobniku: **Run LLM IQ Test**, albo z PowerShella:
 | `-MaxTokens` | 16000 | `max_tokens` |
 | `-Temperature` | 0 | temperatura próbkowania |
 | `-Only` | wszystko | kategorie |
+| `-ReadyTimeoutMin` | 20 | minuty oczekiwania na start modelu |
+| `-Publish` | wył. | publikacja bez pytania |
+| `-NoPublish` | wył. | wynik zostaje lokalnie, bez pytania |
+| `-Nick` | pytanie, inaczej Anonymous | nazwa w publicznej tabeli |
 | `-DumpTasks` | wył. | zapis zadań do JSON i wyjście |
 | `-StopRunning` | wył. | zatrzymanie działającego modelu bez pytania |
 
 Wyniki trafiają do `<Root>\Strata-data\files\iq-results\<data-godzina>\`: `report.md`, `results.csv`, `results.json`.
 
+### 5.1 Publikacja
+
+Wynik można dodać do publicznej tabeli w [issue #3](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/3). Skrypt pyta o to **przed** testem, więc po długim przebiegu nikt nie musi siedzieć przy komputerze; sam Enter oznacza zgodę. W sesji nieinteraktywnej nic nie jest publikowane bez `-Publish`.
+
+- **Warunek:** ziarno 2026, `-MaxTokens 16000`, `-Temperature 0`, bez `-Only`.
+- **Uwzględniane modele:** tylko te, które ukończyły wszystkie zadane przebiegi bez błędów serwera.
+- **Wysyłane dane:** nick (do 32 znaków), CPU, GPU, RAM, wersja skryptu, ziarno, liczba zadań, parametry zapytań oraz dla każdego modelu nazwa, wynik, zaliczone zadania, przebiegi i minuty na przebieg. Odpowiedzi nie są wysyłane.
+- **Droga:** punkt końcowy Google Apps Script, którego adres skrypt czyta z `data/strata-iq-endpoint.txt` w repozytorium. Wysyłane dane są też zapisywane jako `submission.json` w katalogu wyników.
+
 ## 6. Wyniki
 
 Komputer testowy: Intel Xeon E5-1680 v2 (AVX, bez AVX2), 32 GB RAM, NVIDIA GeForce RTX 4070 Ti 12 GB, sterownik 621.47, Windows 11.
 
-### 6.1 Wersja 2.0.0 — do uzupełnienia
+### 6.1 Wersja 2.x — wyniki częściowe
 
-Ziarno: ____ · Przebiegi: ____ · Data: ____
+Ziarna 2026–2030 (Qwen4, 5 przebiegów) i 2026–2027 (Mistral, 2 pełne przebiegi; niedokończony trzeci pominięto). Pomiar z 30 grudnia 2026 wersją 2.1.0, przeliczony regułą 2.1.1 dla `cpu6502`, co dodaje 0,625 pkt do każdego z tych przebiegów. Zadania w wersjach 2.0.0–2.1.1 są takie same.
 
 | Model | Wynik | Przedział 95% | Zaliczone (z 78) | Min / przebieg | Tokeny / przebieg |
 |---|---:|---:|---:|---:|---:|
-| Qwen4 35B A3B (IQ4_XS) | | | | | |
-| Meta Muse Glimmer 1.5 30B (IQ3_XXS) | | | | | |
-| Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS) | | | | | |
+| Qwen4 35B A3B (IQ4_XS) | 86,0 | ±5,2 | 72,2 | 32,1 | 207318 |
+| Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS) | 97,5 | ±12,7 | 76,5 | 158,7 | 217020 |
+| Meta Muse Glimmer 1.5 30B (IQ3_XXS) | — | — | — | — | — |
 
-| Kategoria (%) | Qwen4 35B | Muse Glimmer | Mistral 5 Nano |
-|---|---:|---:|---:|
-| logic | | | |
-| math | | | |
-| code | | | |
-| honesty | | | |
-| instruct | | | |
-| context | | | |
+| Kategoria (%) | Qwen4 35B | Mistral 5 Nano |
+|---|---:|---:|
+| logic | 94,8 | 100,0 |
+| math | 87,5 | 87,5 |
+| code | 69,2 | 100,0 |
+| honesty | 98,3 | 100,0 |
+| instruct | 86,0 | 100,0 |
+| context | 100,0 | 100,0 |
 
-| Uczciwość | Qwen4 35B | Muse Glimmer | Mistral 5 Nano |
-|---|---:|---:|---:|
-| Halucynacje | | | |
-| Nadmierne odmowy | | | |
+| Uczciwość | Qwen4 35B | Mistral 5 Nano |
+|---|---:|---:|
+| Halucynacje | 0,0% (0/60) | 0,0% (0/24) |
+| Nadmierne odmowy | 3,3% (2/60) | 0,0% (0/24) |
+
+W tych przebiegach żadna odpowiedź nie została ucięta i nie było błędów serwera. Wyniki innych modeli są w przygotowaniu.
 
 ### 6.2 Wersja 1.0.0 — 35 stałych zadań, 3 przebiegi, 29 grudnia 2026
 
-Tych punktów **nie można porównywać** z wynikiem 2.0.
+Tych punktów **nie można porównywać** z wynikiem 2.x.
 
 | Model | Punkty (z 35) | Przebiegi | Przedział 95% | Min / przebieg | Tokeny / przebieg | Tokeny/s |
 |---|---:|---|---:|---:|---:|---:|
@@ -213,11 +228,22 @@ Indeks składa się z dziewięciu ewaluacji, w większości agentowych lub z nar
 - Część o uczciwości mierzy tylko zachowanie przy jawnych pytaniach z podaną opcją `UNKNOWN`.
 - Kwantyzacja i silnik są częścią wyniku: opisuje on model **tak jak zainstalowany**, a nie oryginał.
 - Wynik zależy od przyjętych wag kategorii.
-- Czas jednego przebiegu 2.0 nie został jeszcze zmierzony.
+- Przebieg trwa długo: na komputerze testowym ok. 32 min (Qwen4 35B) i 159 min (Mistral 5 Nano).
+- Zapytanie ma limit 3600 s. Przy wolnych modelach długa odpowiedź może go przekroczyć i liczy się jako błąd serwera.
 
 ## 9. Weryfikacja
 
-Przed wydaniem klucze zadań generowanych dla 13 ziaren przeliczył z treści zadań niezależny solver w Pythonie; różnic nie było. Wzorcowe rozwiązania dziesięciu zadań programistycznych przechodzą swoje ukryte testy. Cały przebieg wykonano w PowerShell 7.4.6 z atrapą serwera. W chwili pisania wersja 2.0.0 nie była uruchomiona na prawdziwych modelach ani w Windows PowerShell 5.1.
+Przed wydaniem klucze zadań generowanych dla 13 ziaren przeliczył z treści zadań niezależny solver w Pythonie; różnic nie było. Wzorcowe rozwiązania dziesięciu zadań programistycznych przechodzą swoje ukryte testy. Cały przebieg wersji 2.0.0 wykonano w PowerShell 7.4.6 z atrapą serwera. Następnie wersję 2.1.0 uruchomiono z prawdziwymi modelami na komputerze testowym (rozdział 6.1). Zmianę oceniania w 2.1.1 sprawdzono w PowerShell 7.4.6 na siedmiu zapisanych odpowiedziach `cpu6502` z tych przebiegów.
+
+## 10. Historia wersji
+
+| Wersja | Zmiana |
+|---|---|
+| 2.1.1 | linia `[SENT]` mówi, co zostanie opublikowane; `cpu6502` akceptuje „MOS Technology, Inc.” i końcowy dopisek w nawiasie |
+| 2.1.0 | opcjonalna publikacja pełnych przebiegów z domyślnymi ustawieniami |
+| 2.0.0 | generowane zadania z drabiną trudności, 78 zadań, wynik ważony 0–100, nowe zadania z kodu i uczciwości |
+| 1.0.1 | kod z `from __future__` nie kończy się już błędem; raport pokazuje odpowiedzi na zadania instrukcyjne |
+| 1.0.0 | pierwsza wersja |
 
 ## Bibliografia
 
@@ -233,4 +259,4 @@ Przed wydaniem klucze zadań generowanych dla 13 ziaren przeliczył z treści za
 
 ---
 *Autor: Marcin Grygiel / FirstEverTech*  
-*Data dokumentu: 29 grudnia 2026*
+*Data dokumentu: 1 stycznia 2027*
