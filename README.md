@@ -26,28 +26,19 @@
 <!--
 > ⚠️ **IMPORTANT – [ISSUE / COMPATIBILITY WARNING]**
 >
-> **Status:** [Investigating / Fix In Progress / Workaround Available]
->
-> **Affected versions:** [VERSION RANGE]
->
-> **Affected components:** [COMPONENTS / FEATURES]
->
-> **Description:**
-> [Brief description of the issue and its impact on users.]
->
-> **Workaround:**
-> [Temporary workaround or known working version.]
+> **Status:** [Investigating / Fix In Progress / Workaround Available]  
+> **Affected versions:** [VERSION RANGE]  
+> **Affected components:** [COMPONENTS / FEATURES]  
+> **Description:** [Brief description of the issue and its impact on users.]  
+> **Workaround:** [Temporary workaround or known working version.]  
 >
 > ```powershell
 > [WORKAROUND COMMAND]
 > ```
 >
-> **Permanent fix:**
-> [Planned solution and expected release version, if known.]
->
-> **Tracking:** [UPSTREAM ISSUE / PR URL]
->
-> **Last updated:** [YYYY-MM-DD]
+> **Permanent fix:** [Planned solution and expected release version, if known.]  
+> **Tracking:** [UPSTREAM ISSUE / PR URL]  
+> **Last updated:** [YYYY-MM-DD]  
 -->
 
 <a href="https://github.com/FirstEverTech">
