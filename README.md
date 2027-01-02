@@ -24,17 +24,30 @@
 [![CPU](https://img.shields.io/badge/CPU-AVX-orange?style=flat-square)](#system-requirements)[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-Pending-008631?style=flat-square)](https://www.virustotal.com/)<!-- TODO: Replace with exact VirusTotal scan URL/badge once SFX EXE is uploaded -->[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
 <!--
-> <span style="color:red">⚠️ **IMPORTANT – QWEN4 COMPATIBILITY ISSUE**</span>
+> ⚠️ **IMPORTANT – [ISSUE / COMPATIBILITY WARNING]**
 >
-> After updating the Strata engine to **v0.2.47 or newer**, **Qwen4 35B A3B** models will stop working.
-> I am currently working on a compatibility patch scheduled for **Strata AVX 2027.01.0010**.
-> If you encounter an error when launching Qwen4, please downgrade the Strata engine to **v0.2.46** by running:
+> **Status:** [Investigating / Fix In Progress / Workaround Available]
+>
+> **Affected versions:** [VERSION RANGE]
+>
+> **Affected components:** [COMPONENTS / FEATURES]
+>
+> **Description:**
+> [Brief description of the issue and its impact on users.]
+>
+> **Workaround:**
+> [Temporary workaround or known working version.]
 >
 > ```powershell
-> .\strata-avx-installer.ps1 -StrataVersion 0.2.46
+> [WORKAROUND COMMAND]
 > ```
 >
-> After downgrading, reinstall all previously installed models using installer option **[R]**.
+> **Permanent fix:**
+> [Planned solution and expected release version, if known.]
+>
+> **Tracking:** [UPSTREAM ISSUE / PR URL]
+>
+> **Last updated:** [YYYY-MM-DD]
 -->
 
 <a href="https://github.com/FirstEverTech">
