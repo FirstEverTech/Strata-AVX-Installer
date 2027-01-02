@@ -20,9 +20,10 @@
 <a id="top"></a>
 # 🚀 **Strata AVX Installer**
 
-[![Version](https://img.shields.io/badge/Version-2026.12.0009-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-CUDA%20%7C%20ROCm-76B900?style=flat-square)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
+[![Version](https://img.shields.io/badge/Version-2027.01.0010-red?style=flat-square)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![Windows](https://img.shields.io/badge/Windows-10%2F11-blue?style=flat-square&color=blueviolet)](https://www.microsoft.com/windows)[![PowerShell](https://img.shields.io/badge/PowerShell-5.1+-blueviolet?style=flat-square)](https://learn.microsoft.com/en-us/powershell/)[![GPU](https://img.shields.io/badge/GPU-CUDA%20%7C%20ROCm-76B900?style=flat-square)](https://developer.nvidia.com/cuda-toolkit)[![Downloads](https://img.shields.io/github/downloads/FirstEverTech/Strata-AVX-Installer/total?style=flat-square&color=gold&label=Downloads)](https://github.com/FirstEverTech/Strata-AVX-Installer/releases)[![GitHub Stars](https://img.shields.io/github/stars/FirstEverTech/Strata-AVX-Installer?style=flat-square&color=gold&label=Stars)](https://github.com/FirstEverTech/Strata-AVX-Installer)  
 [![CPU](https://img.shields.io/badge/CPU-AVX-orange?style=flat-square)](#system-requirements)[![Models](https://img.shields.io/badge/Models-GGUF-informational?style=flat-square)](https://huggingface.co/)[![License](https://img.shields.io/badge/License-MIT-0056b3?style=flat-square)](LICENSE.txt)[![PS Gallery Version](https://img.shields.io/powershellgallery/v/strata-avx-installer?style=flat-square&label=PowerShell+Gallery)](https://www.powershellgallery.com/packages/strata-avx-installer)[![VirusTotal](https://img.shields.io/badge/VirusTotal-Pending-008631?style=flat-square)](https://www.virustotal.com/)<!-- TODO: Replace with exact VirusTotal scan URL/badge once SFX EXE is uploaded -->[![Issues](https://img.shields.io/github/issues/FirstEverTech/Strata-AVX-Installer?style=flat-square&label=Issues)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues)
 
+<!--
 > <span style="color:red">⚠️ **IMPORTANT – QWEN4 COMPATIBILITY ISSUE**</span>
 >
 > After updating the Strata engine to **v0.2.47 or newer**, **Qwen4 35B A3B** models will stop working.
@@ -34,6 +35,7 @@
 > ```
 >
 > After downgrading, reinstall all previously installed models using installer option **[R]**.
+-->
 
 <a href="https://github.com/FirstEverTech">
   <img width="600" alt="Strata AVX Installer" title="Strata AVX Installer"
@@ -82,6 +84,28 @@ For community results, see:
 ## 📰 Latest News
 
 <sub>Short updates from the project — newest first.</sub>
+
+### 🆕 02 Jan 2027 - Strata AVX Installer v2027.01.0010 Hotfix + Strata AVX IQ Test v2.1.1
+
+- **Qwen4 starts again on a CPU without AVX2 with Strata 0.2.47 - 0.2.49.** 
+- **Community results of the **Strata AVX IQ Test** for local LLMs, 78 tasks, score 0-100.**
+
+[![Christmas - new 4K wallpapers](https://github.com/FirstEverTech/Strata-AVX-Installer/blob/main/assets/Strata_IQ_Test_2027.png?raw=true)](https://github.com/FirstEverTech/Strata-AVX-Installer/issues/3)
+
+### ⚠️ 01 Jan 2027 - Qwen4 35B A3B Compatibility Issue with Strata v0.2.47+
+
+After updating the Strata engine to **v0.2.47 or newer**, the **Qwen4 35B A3B** models will stop working due to a compatibility issue.
+I am currently working on a compatibility patch, which is scheduled for inclusion in **Strata AVX 2027.01.0010**.
+Until the patch is released, if you encounter an error when launching Qwen4 models, please downgrade the Strata engine to **v0.2.46** by running the installer with the following parameter:
+
+```powershell
+.\strata-avx-installer.ps1 -StrataVersion 0.2.46
+```
+
+After downgrading, you **must reinstall all previously installed models** using installer option **[R]**.
+This is a temporary workaround. The compatibility issue will be addressed in the upcoming Strata AVX release.  
+
+**Update (02 Jan 2027): It has been fixed in Strata AVX Installer v2027.01.0010!**
 
 ### 🆕 26 Dec 2026 - NemoChonk AVX1 kernel: 7.2× faster decode on CPUs without AVX2
 
