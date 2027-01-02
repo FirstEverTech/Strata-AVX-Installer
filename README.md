@@ -262,7 +262,24 @@ If this project helped you, please click the "Star" button at the top of this pa
 <a id="latest-version"></a>
 ### 2.1 Latest Version
 
+**v2027.01.0010** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2027.01.0010) · 02 Jan 2027
+
+### 🆕 **Highlights**
+- **Qwen4 starts again on a CPU without AVX2 with Strata 0.2.47 - 0.2.49.** Those releases added a lookup table that is filled before `main()` by instructions that need AVX2, so `strata.exe` ended at once with `0xC000001D`. The installer now makes the table `constexpr` in the cloned sources before the engine is compiled; the values are identical. Strata 0.2.46 is not affected.
+- **Screen 6/7 shows a `Source patch` line** (patched / already patched / not needed). A release without the table, or with it already fixed, is left alone; if the code looks different than expected, the installer warns and builds without the patch.
+- **An engine built earlier from unpatched sources is rebuilt** without `-Rebuild` (`avx-build.json` now records the patch).
+
+Full history: [CHANGELOG.md](CHANGELOG.md)
+
+
 **v2026.12.0009** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0009) · 30 Dec 2026
+
+---
+
+[↑ Back to top](#top)
+
+<a id="previous-releases"></a>
+### 2.2 Previous Releases
 
 ### 🆕 **Highlights**
 - **DeepSeek V4.1 Flash (experimental, NVIDIA only)** — `-Model deepseek` compiles the `strata-dsv41` engine of Strata v0.2.46 and installs the ISTA-DASLab GSQ-RCO `IQ1_S` GGUF (96.71 GiB) with its Engram table, DSpark-3 drafter and picture input, a tray entry and a desktop shortcut.
@@ -277,26 +294,10 @@ If this project helped you, please click the "Star" button at the top of this pa
 
 [↑ Back to top](#top)
 
-<a id="previous-releases"></a>
-### 2.2 Previous Releases
-
-**v2026.12.0008** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0008) · 29 Dec 2026
-
-### 🆕 **Highlights**
-- **LLM IQ test 2.0.0** — tray "Run LLM IQ Test": 78 tasks per run on every chosen model, generated difficulty levels, one comparison report with a score 0-100.
-- **Muse Glimmer tool calls fixed** — Files and Web tools in the web chat no longer stop with `tool message has no name and no matching tool_call_id`.
-- **Honest benchmark numbers for Muse Glimmer** — suffix speculation is off (`--suffix 0`); the benchmark at `temperature 0` no longer reports a speed that the chat does not reach.
-
-### ✨ **Changes**
-- An existing Muse Glimmer installation gets both fixes with `-Update`.
-
----
-
-[↑ Back to top](#top)
-
 <a id="older-releases"></a>
 ### 2.3 Older Releases
 
+**v2026.12.0008** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0008)  
 **v2026.12.0007** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0007)  
 **v2026.12.0006** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0006)  
 **v2026.12.0005** → [Release Notes](https://github.com/FirstEverTech/Strata-AVX-Installer/releases/tag/v2026.12.0005)  
