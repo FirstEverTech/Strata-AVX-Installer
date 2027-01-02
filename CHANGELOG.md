@@ -2,60 +2,42 @@
 
 All notable changes of the Strata AVX Installer. Versions are `year.month.build`.
 
-## [2026.12.0009] - 2026-12-30
-
-### Added
-- **Experimental DeepSeek V4.1 Flash path** (`-Model deepseek` or No. `11*`, NVIDIA only, compute capability 7.5+, 12 GB+ VRAM): builds the `strata-dsv41` engine of Strata v0.2.46 in `DeepSeek-<version>-avx-cuda-<cuda>` and installs `DeepSeek-V4.1-Flash-1214-GSQ-RCO-IQ1_S` with the Engram IQ4_NL table, the DSpark-3 drafter and the Q8_0 mmproj in `Strata-data\deepseek41` (223.5 GB).
-- DeepSeek in `models\_other` (all five shards), in the tray (context, Images, Web, Files, removal), with a desktop shortcut and the DeepSeek icon; `-Update` rebuilds its engine.
-
-### Changed
-- `all` / `[A]` does not include DeepSeek.
-
-## [2026.12.0008] - 2026-12-29
-
-### Added
-- **LLM IQ test 2.0.0** (`src/strata-iq-test.ps1`, tray "Run LLM IQ Test"): asks which installed models to test and how many runs (1 SHORT, 5 DEFAULT, 10 LONG), starts and stops each model and asks 78 tasks (logic, math, code, honesty, instructions, context). Logic, math and context tasks are generated from a seed in four difficulty levels; the result is a weighted score 0-100 in `report.md`, `results.csv` and `results.json` in `Strata-data\files\iq-results`. The installer downloads the script from the repository; the tray refreshes it on every start of the test. Code tasks run model-written Python without a sandbox (temporary folder, 10 s timeout). Description: `docs/STRATA_IQ_TEST_EN.md` / `_PL.md`.
+## [2027.01.0010] - 2027-01-02
 
 ### Fixed
-- **Muse Glimmer:** a tool call in the web chat (Files or Web) ended with `tool message has no name and no matching tool_call_id`. The tool loop of Strata v0.2.44 sends the tool result without the function name, which the chat template of the model requires; the installer patches `terminal\serve\server.py` of the cloned Glimmer sources.
-
-### Changed
-- Muse Glimmer is now `Meta Muse Glimmer 1.5 30B (IQ3_XXS)`; the tray entry and the desktop shortcut of an earlier install are renamed.
-- Tray: `Stop running LLM model` and `Remove installed model(s)` form one group; `Run LLM Benchmark` and `Run LLM IQ Test` (with icons) form the next one.
-- **Muse Glimmer:** suffix speculation is off (`--suffix 0`). It runs only at `temperature 0`, which the built-in benchmark uses, so the benchmark reported a decode speed (about 300 t/s on the reference PC) that the chat (`temperature 1.0`) does not reach. Real speedup on repetitive output at `temperature 0` is lost as well.
-
-## [2026.12.0007] - 2026-12-28
+- **Qwen4 of Strata 0.2.47 - 0.2.49 did not start on a CPU without AVX2** (`strata.exe` ended at once with exit code `0xC000001D`, "the engine exited before it was ready", nothing in the engine log). Strata 0.2.46 is not affected. Strata 0.2.47 added a 256-entry lookup table (`Mxfp4E8m0Lut`, `engine\src\quant\x86\dot_avx2.cpp`) that is filled by a dynamic initializer. The file is compiled with AVX2 enabled, so the compiler vectorizes the fill loop with AVX2 instructions, and they run before `main()`, ahead of any CPU check.
+- The installer now makes that table, and the similar `Ue4m3Table` of `engine\src\quant\internal.hpp`, `constexpr` in the cloned sources before the engine is compiled: the tables become data in the program file and no initializer runs at start. The values are identical to what the initializers produced (checked bit by bit for all 256 entries of each table).
 
 ### Added
-- **Experimental Muse Glimmer 1.5 path** (`-Model glimmer`, NVIDIA only, compute capability 7.5+): builds the `strata-glimmer` engine of Strata v0.2.44 in `Glimmer-<version>-avx-cuda-<cuda>` and installs `Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3_XXS` (ISTA-DASLab) with its `mmproj` in `Strata-data\glimmer` (14.7 GB). No drafter is installed.
-- Muse Glimmer on the model list (row `10*`), in `models\_other`, in the tray (context, Images, Web, Files, removal) and with a desktop shortcut and the Meta icon.
-- `-Update` rebuilds the Glimmer engine too; context, port and tray switches are kept.
+- Screen 6/7 prints a `Source patch` line: patched / already patched / not needed. A release that has no such table (0.2.46 and older) or has it already `constexpr` is left alone. The original files are saved in `<build folder>\install-logs\source-patch-backup`. When the code of a release has another form than expected, the installer warns and builds without the patch.
+- `avx-build.json` carries `"patch": "avx2-lut-1"` for an engine built from patched sources. An engine built earlier from unpatched sources (no such entry) is rebuilt without `-Rebuild`.
+- Only the q4_lite (Qwen4) engine is patched; the NemoChonk, Muse Glimmer and DeepSeek engines are built as before.
 
-### Changed
-- NemoChonk is now `Mistral 5 Nano (NemoChonk) 95B (IQ2_XXS)`. Any run of the installer renames the desktop shortcut of an earlier install; the tray entry is renamed when the tray is set up.
+## [2026.12.0009]
 
-## [2026.12.0006] - 2026-12-26
+- Experimental: `-Model deepseek` installs DeepSeek-V4.1-Flash-1214 (ISTA-DASLab GSQ-RCO IQ1_S) on the strata-dsv41 engine of Strata v0.2.46 (NVIDIA only; 12 GB+ VRAM; about 223.5 GB of downloads). DSpark drafting is off on PCs with less than 64 GB of RAM.
+- Tool calls: fixed the message without "name" after the tool-use limit (Strata 0.2.45 and newer).
 
-### Added
-- **AVX1 CPU expert kernel for NemoChonk** (`ncx_cpu_expert_iq_avx1.cpp`, embedded in the installer): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K and Q8_0. Before, these formats ran through the scalar loop on CPUs without AVX2. Reference PC, Strata 0.2.44, benchmark 1.4.1: decode 8k 3.9 → 27.9 t/s, decode 1k 4.0 → 30.9 t/s. Details: `docs/NEMOCHONK_AVX1_KERNEL_EN.md` / `_PL.md`.
-- The kernel is added to the cloned Strata sources only when every expected line is found; otherwise the engine is built without it, with a warning.
-- `nemochonk-build.json` records `avx1iq`, so an existing NemoChonk engine is rebuilt once.
+## [2026.12.0008]
 
-### Changed
-- Model title `NemoChonk 95B (IQ2_XXS)` (tray, desktop shortcut); the shortcut with the old name is removed.
-- The closing message of the NemoChonk installation no longer says that the IQ experts run as scalar code.
+- Muse Glimmer: fixed "tool message has no name and no matching tool_call_id" after a tool call in the web chat (patch of the cloned Strata server).
+- Muse Glimmer: suffix speculation is off (`--suffix 0`), so the benchmark shows the chat speed.
+- Tray: new "Run LLM IQ Test" (`src/strata-iq-test.ps1`); the benchmark and the IQ test are in their own menu group.
+- Muse Glimmer is now listed as Meta Muse Glimmer 1.5.
 
-## [2026.12.0005] - 2026-12-25
+## [2026.12.0007]
 
-### Added
-- **Experimental NemoChonk path** (`-Model nemochonk`, NVIDIA only, compute capability 6.1+): builds the `ncx` engine of Strata (v0.2.42 on a new installation) in `NemoChonk-<version>-avx-cuda-<cuda>` and installs `NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS` with the tokenizer and the Vision pack in `Strata-data\nemochonk`.
-- NemoChonk can be picked from the model list (row `9*`) or from `models\_other` (loose or in a subfolder).
-- Tray entry, desktop shortcut, Web and Files tools and picture input for NemoChonk.
-- `-Update` rebuilds every installed engine with the same Strata release; NemoChonk keeps its context, port and tray switches. A release older than v0.2.42 leaves NemoChonk unchanged.
+- Experimental: `-Model glimmer` installs Muse Glimmer 1.5 30B (ISTA-DASLab GSQ-RCO IQ3_XXS) on the strata-glimmer engine of Strata v0.2.44 (NVIDIA only).
+- NemoChonk is now listed as Mistral 5 Nano (NemoChonk) 95B.
 
-### Changed
-- Qwen models get the Qwen icon, NemoChonk the Mistral icon.
-- The NemoChonk build passes MSVC the standard preprocessor (`/Zc:preprocessor`); without it CUDA 13.5 stops with CCCL error C1189.
+## [2026.12.0006]
+
+- NemoChonk: AVX1 CPU expert kernel for GGUF IQ quants (it was scalar); the engine is rebuilt once.
+
+## [2026.12.0005]
+
+- Experimental: `-Model nemochonk` compiles the ncx engine of Strata v0.2.42 on this PC and installs NemoChonk-Nano-95B-A7B GSQ-RCO IQ2_XXS (NVIDIA only) with picture input and a tray entry; it can be picked from the model list or from `models\_other`. `-Update` rebuilds every installed engine with the same Strata release and keeps the NemoChonk context, port and tray switches.
+- Tray: Qwen models get the Qwen icon, NemoChonk the Mistral icon.
 
 ## [2026.12.0004] - 2026-12-21
 
